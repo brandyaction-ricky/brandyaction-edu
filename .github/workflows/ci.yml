@@ -14,39 +14,92 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Verify production promotion source
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
-        shell: bash
-        run: |
-          if [ "${{ github.head_ref }}" != "develop" ]; then
-            echo "Production PRs must promote the develop branch."
-            exit 1
-          fi
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Node
-        uses: actions/setup-node@v4
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: test "$HEAD_BRANCH" = develop
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Lint
-        run: npm run lint
-      - name: Typecheck
-        run: npx tsc --noEmit
-      - name: Content and achievement regression tests
-        run: npm test
-      - name: Install browser test runtime
-        run: npx playwright install --with-deps chromium
-      - name: Admin focus browser regression tests
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [platform, campus]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Platform browser regressions
+        if: matrix.suite == 'platform'
         run: npm run test:browser
-      - name: Production build
-        run: npm run build
+      - name: Campus browser regressions
+        if: matrix.suite == 'campus'
+        run: npx playwright test --config=playwright.campus.config.ts
+      - name: Preserve failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-${{ matrix.suite }}
+          path: test-results/
+          retention-days: 3
+
+  verify:
+    if: always()
+    needs: [validate, unit, build, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every check on this revision
+        env:
+          VALIDATE: ${{ needs.validate.result }}
+          UNIT: ${{ needs.unit.result }}
+          BUILD: ${{ needs.build.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          for result in "$VALIDATE" "$UNIT" "$BUILD" "$BROWSER"; do
+            test "$result" = success || exit 1
+          done
 
   migrate-dev:
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'

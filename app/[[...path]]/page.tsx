@@ -23,7 +23,8 @@ export default async function Page({params,searchParams}:{params:Promise<{path?:
  // The admin API verifies identity, account status and section permissions once.
  // Stream the admin shell immediately instead of repeating Auth + profile queries.
  const user = root === 'admin' ? null : await getAuthenticatedUser();
- return <Platform key={root === 'admin' ? 'admin' : path.join('/')} path={path} user={user}/>;
+ const LessonFocus = root==='learn'&&user&&process.env.EDU_CAMPUS_ENABLED==='true'&&process.env.EDU_CAMPUS_SPACE_ENABLED==='true' ? (await import('@/features/campus/space/lesson-focus')).LessonFocus : null;
+ return <><Platform key={root === 'admin' ? 'admin' : path.join('/')} path={path} user={user}/>{LessonFocus&&<LessonFocus/>}</>;
 }
 
 export async function generateMetadata({params}:{params:Promise<{path?:string[]}>}):Promise<Metadata> {
