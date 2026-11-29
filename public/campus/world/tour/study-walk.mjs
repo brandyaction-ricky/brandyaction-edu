@@ -19,12 +19,10 @@ let goal = null, sent = false, ready = false, failed = false;
 const keys = new Set();
 let showLine = () => {}, wake = () => {};
 
-const watch = document.querySelector('#watch');
 function openStage() {
   goal=null; keys.clear(); guide();
   window.parent.postMessage({type:'moonshot-watch-stage'}, location.origin);
 }
-watch.onclick=openStage;
 function arrive() {
   if (!destination || sent) return;
   sent = true; goal = null; keys.clear();
@@ -37,7 +35,6 @@ function guide() {
   if(seated)walk.textContent='수업을 열고 있어요…';
   walk.disabled = seating || seated;
   document.querySelector('#destinations').hidden=seated||seating;
-  watch.hidden=seated||seating;
   walk.hidden = !destination;
   track.hidden = !destination || seated || seating;
   hint.textContent = failed ? '3D 대신 선택한 공간으로 바로 들어갈 수 있어요.' :

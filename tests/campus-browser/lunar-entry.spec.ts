@@ -73,3 +73,35 @@ test('the lobby is walkable while its decorative textures are unavailable', asyn
   await expect(page.getByRole('button',{name:'멈추기'})).toBeVisible();
  } finally {release();}
 });
+
+test('room choices stay compact on first entry as the browser toolbar changes height', async ({page}) => {
+ let resume!: () => void;
+ const paused = new Promise<void>(resolve => { resume = resolve; });
+ await page.route('**/lunar-scene-fixture', async route => {
+  await route.fulfill({contentType: 'text/html', body: await getScene().text()});
+ });
+ await page.route('**/tour/study-walk.mjs', async route => {
+  await paused;
+  await route.continue();
+ });
+ const viewport = page.viewportSize()!;
+ const panel = page.getByRole('region', {name: '캠퍼스 길 안내'});
+ const buttons = panel.getByRole('group', {name: '이동할 공간'}).getByRole('button');
+ try {
+  await page.goto('/lunar-scene-fixture', {waitUntil: 'commit'});
+  await expect(buttons).toHaveCount(2);
+  const initial = (await panel.boundingBox())!;
+  expect(initial.height).toBeLessThan(viewport.height / 4);
+  for (const button of await buttons.all()) {
+   const bounds = (await button.boundingBox())!;
+   expect(bounds.height).toBeGreaterThanOrEqual(44);
+   expect(bounds.height).toBeLessThan(72);
+  }
+  await page.setViewportSize({...viewport, height: viewport.height - 92});
+  resume();
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await expect.poll(async () => Math.round((await panel.boundingBox())!.height)).toBe(Math.round(initial.height));
+ } finally {
+  resume();
+ }
+});

@@ -18,10 +18,10 @@ const html = `<!doctype html>
 <canvas id="walk-scene" tabindex="0" aria-label="이동할 공간을 고르세요. 걷는 동안 방향키로도 움직일 수 있어요."></canvas>
 <header><span class="wordmark">MOONSHOT</span><span class="divider"></span><span>캠퍼스</span></header>
 <section class="card" aria-label="캠퍼스 길 안내">
-<div class="panel-head"><h1 id="title">문샷 캠퍼스</h1><button id="watch" type="button"><span aria-hidden="true">▶</span> 라이브 보기</button></div>
-<fieldset id="destinations"><legend>이동할 공간</legend>
+<h1 id="title">문샷 캠퍼스</h1>
+<div id="destinations" role="group" aria-label="이동할 공간">
 <button type="button" data-room="study"><strong>공부방</strong><small>수업과 복습</small></button>
-<button type="button" data-room="office"><strong>내 AI 사무실</strong><small>AI 직원과 업무 관리</small></button></fieldset>
+<button type="button" data-room="office"><strong>내 AI 사무실</strong><small>AI 직원과 업무 관리</small></button></div>
 <div class="actions"><p id="hint" role="status">갈 곳을 누르면 파란 길을 따라 걸어요.</p><button id="next" type="button" hidden>따라 걷기</button></div>
 <div class="track" hidden aria-hidden="true"><span></span></div>
 </section></main><script>
@@ -39,7 +39,6 @@ const html = `<!doctype html>
   }
   for (const pick of picks) pick.onclick = () => select(pick);
   next.onclick = () => parent.postMessage({type:'moonshot-lobby-arrived', room:document.body.dataset.pendingRoom}, location.origin);
-  document.querySelector('#watch').onclick = () => parent.postMessage({type:'moonshot-watch-stage'}, location.origin);
   import('/campus/world/tour/study-walk.mjs').catch(() => {
     failed = true;
     hint.textContent = '공간을 골라 바로 들어가세요.';
