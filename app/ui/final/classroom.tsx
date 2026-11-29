@@ -23,7 +23,7 @@ import {
   Play,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   LiveSchedule,
   MissionForm,
@@ -79,6 +79,12 @@ export function Classroom({
     });
     return () => cancelAnimationFrame(frame);
   }, [enrollmentPathId, lessonPathId, navOpen, loading, data, navigationKey]);
+  // The route's #top can be processed while only the loading shell is mounted.
+  const startLesson = useCallback((header: HTMLElement | null) => {
+    if (header && !room && window.location.hash === '#top' && header.dataset.lesson === lessonPathId) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [lessonPathId, room]);
   const [completedHere, setCompletedHere] = useState<string[]>([]);
   const enrollment = (data.enrollments || []).find(
     (e) => e.id === path[1] && hasLearningAccess(e),
@@ -343,7 +349,7 @@ export function Classroom({
             {lesson && canOpen(lesson.id) ? (
               <>
                 {room?.question}
-                <header className="lesson-header">
+                <header ref={startLesson} data-lesson={lesson.id} className="lesson-header">
                   <div className="flex gap8">
                     <Badge>{lessonLabel(lesson.id, num(lesson, "day_number"))}</Badge>
                     <Badge color={done ? "green" : ""}>
@@ -428,6 +434,7 @@ export function Classroom({
                   {current > 0 ? room ? <button className="btn" disabled={!canOpen(lessons[current-1].id)} onClick={() => room.navigate(lessons[current-1].id)}><ArrowLeft/> 이전 학습</button> : (
                     <Link
                       className="btn"
+                      prefetch={canOpen(lessons[current - 1].id)}
                       href={lessonStartHref(lessons[current - 1].id)}
                     >
                       <ArrowLeft />
@@ -440,6 +447,7 @@ export function Classroom({
                   {current < lessons.length - 1 && ((graduate || done || selectedGate?.ongoing) && canOpen(lessons[current + 1].id) ? room ? <button className="btn" onClick={() => room.navigate(lessons[current+1].id)}>다음 학습 · {t(lessons[current+1], "title")} <ArrowRight/></button> : (
                     <Link
                       className="btn"
+                      prefetch={true}
                       href={lessonStartHref(lessons[current + 1].id)}
                     >
                       다음 학습 · {t(lessons[current + 1], 'title')}

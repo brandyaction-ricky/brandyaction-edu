@@ -62,6 +62,8 @@ test('hidden, archived, other-cohort and archived-course content cannot be opene
 });
 test('downloads require an asset referenced in the current published lesson, matching course and kind',async()=>{
  const f=fixture();assert.equal((await api.readReviewAsset(actor(),id(3),id(7),id(16),false,f.db)).path,'media/file');
+ assert.equal(f.reads.filter(table => table === 'cohorts').length, 1);
+ assert.ok(!f.reads.includes('lesson_contents'), 'private media reads do not reload the lesson text');
  await assert.rejects(api.readReviewAsset(actor(),id(3),id(7),id(17),false,f.db),{status:404});await assert.rejects(api.readReviewAsset(actor(),id(3),id(7),id(16),true,f.db),{status:403});
  f.tables.edu_lesson_media[0].course_id=id(80);await assert.rejects(api.readReviewAsset(actor(),id(3),id(7),id(16),false,f.db),{status:404});
 });

@@ -116,3 +116,43 @@ test('a failed campus access check can be retried without losing the current les
  await expect(nav.getByRole('link',{name:'작업 공간 입장 →'})).toHaveAttribute('href','/campus/workspace?enrollmentId='+id(10)+'&section=space');
  await expect(page.getByRole('heading',{name:'첫 수업 본문',exact:true})).toBeVisible();
 });
+
+test('turning a day from the bottom moves to the new lesson immediately and keeps its title in view after loading', async ({ page }) => {
+  const api = await backend(page);
+  await page.goto('/staff-curriculum-review-test');
+  await expect(page.getByRole('heading', { name: '첫 수업 본문' })).toBeVisible();
+  await page.addStyleTag({ content: '.lesson-blocks { min-height: 220vh }' });
+  const reader = page.getByRole('region', { name: '수업 본문' });
+  const next = reader.getByRole('button', { name: '다음 일차 · 2일차' });
+  await next.scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+
+  let resume!: () => void;
+  const pause = new Promise<void>(resolve => { resume = resolve; });
+  await page.route('**/api/platform/curriculum-review?**', async route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('lesson') === id(7) && !params.has('asset')) await pause;
+    await route.fallback();
+  });
+  try {
+    await next.click();
+    await expect(reader.getByRole('heading', { name: '둘째 수업', exact: true })).toBeInViewport();
+    await expect(reader).toBeFocused();
+    await expect(reader.getByRole('status')).toBeVisible();
+  } finally {
+    resume();
+  }
+  await expect(reader.getByRole('heading', { name: '둘째 수업 본문' })).toBeVisible();
+  await expect(reader.getByRole('heading', { name: '둘째 수업', exact: true })).toBeInViewport();
+  await reader.getByRole('button', { name: '이전 일차 · 1일차' }).click();
+  await expect(reader.getByRole('heading', { name: '첫 수업', exact: true })).toBeInViewport();
+  await next.scrollIntoViewIfNeeded();
+  await openNav(page);
+  await page.getByRole('button', { name: /DAY 2.*둘째 수업/ }).click();
+  await expect(reader.getByRole('heading', { name: '둘째 수업 본문' })).toBeVisible();
+  await expect(reader.getByRole('heading', { name: '둘째 수업', exact: true })).toBeInViewport();
+  await reader.getByRole('button', { name: '이전 일차 · 1일차' }).click();
+  await page.getByRole('button', { name: '학생 기준 잠금 보기' }).click();
+  await expect(next).toBeDisabled();
+  expect(api.writes).toEqual([]);
+});
