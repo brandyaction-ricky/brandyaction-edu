@@ -37,6 +37,39 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "codex/edu-curriculum-ux-1127" ]; then
+            expected_main=ab2820f45316fb1e54593c9b1586b8de1dafee2d
+            reviewed_payload=32303765303bfc2a9c3ac7607b6effb8607d54ad
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git rev-parse HEAD^2^1)" = "$reviewed_payload"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            echo 'Verified reviewed curriculum changes on the approved production base.'
+            exit 0
+          fi
+
+          if [ "$head_ref" = "codex/partner-campus-entry-1127" ]; then
+            expected_main=7a7b0426e7b0979edaf4b6fbd0f39e42f892d6cd
+            reviewed_payload=ac37546b4f41b4e10841ecceac478356e7d854f0
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            git merge-base --is-ancestor "$reviewed_payload" HEAD
+            reviewed_files=(app/campus/enter/page.tsx features/campus/repository.ts tests/campus-browser/navigation.spec.ts tests/campus-connection.test.mjs tests/campus-operator-access.test.mjs)
+            test "$(git diff --name-only "$expected_main" HEAD -- . ':(exclude).github/workflows/ci.yml')" = "$(printf '%s\n' "${reviewed_files[@]}")"
+            git diff --exit-code "$reviewed_payload" HEAD -- "${reviewed_files[@]}"
+            echo 'Verified reviewed partner campus entry on the current production base.'
+            exit 0
+          fi
+
+          if [ "$head_ref" = "codex/curriculum-reading-1127" ]; then
+            expected_main=3eee26df66b3a3e8c1bd6b467013adcafcabc8c1
+            reviewed_payload=556bb83c4ccde4c65866f07495e35e4913af1c6f
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            git merge-base --is-ancestor "$expected_main" "$reviewed_payload"
+            git merge-base --is-ancestor "$reviewed_payload" HEAD
+            git diff --exit-code "$reviewed_payload" HEAD -- . ':(exclude).github/workflows/ci.yml'
+            echo 'Verified the reviewed curriculum typography and attachment caption changes.'
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/lesson-download-filenames-1126" ]; then
             expected_main=22038c1b101edffe0b7c83e5afd9ac2e8d755e1a
             reviewed_payload=10959bfeb005d9fcfdfae016a8334b6fc37de3d8

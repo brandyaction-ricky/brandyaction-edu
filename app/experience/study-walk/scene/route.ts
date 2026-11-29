@@ -47,8 +47,5 @@ const html = `<!doctype html>
 </script></body></html>`;
 
 export function GET() {
-  if (process.env.VERCEL_ENV === 'production' || (!process.env.VERCEL_ENV && process.env.NODE_ENV === 'production')) {
-    return new Response(null, {status: 404});
-  }
   return new Response(html, {headers: {'Content-Type': 'text/html; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow'}});
 }

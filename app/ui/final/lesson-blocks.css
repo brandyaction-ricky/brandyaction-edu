@@ -58,6 +58,7 @@
 .lesson-blocks [data-image-columns] img { width:100%; object-fit:contain; }
 .lb-image-open { display:block; position:relative; width:100%; padding:0; border:0; background:transparent; color:inherit; cursor:zoom-in; text-align:left; font:inherit; }
 .lb-image-open img { display:block; }
+.lb-image-open img[data-pending] { min-height:5rem; width:100%; background:#f4f6f8; object-fit:contain; }
 .lb-image-open > span { display:block; font-size:12px; color:#586371; padding:4px 0; }
 .lb-image-dialog { width:min(1100px,calc(100vw - 24px)); max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); padding:16px; box-sizing:border-box; border:1px solid #d8dde3; border-radius:12px; background:#fff; color:#17212b; overscroll-behavior:contain; }
 .lb-image-dialog::backdrop { background:rgba(0,0,0,.65); }
@@ -125,3 +126,21 @@
 .lb-carry-audio{position:sticky;top:0;z-index:5;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.5rem .75rem;margin:.5rem 0;border:1px solid #d7e1ec;border-radius:12px;background:#f5f8fc}
 .lb-carry-audio small{flex-basis:100%;color:#4e5968}
 .lb-carry-audio audio{flex:1;min-width:200px;height:36px}
+
+.edu-front .lesson-blocks {
+  row-gap: .75rem;
+}
+.edu-front .lesson-blocks > [data-lesson-block] > :is(h2, h3) {
+  margin-block: 0;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.edu-front .lesson-blocks > [data-lesson-block] + [data-lesson-block]:has(> :is(h2, h3)) {
+  margin-block-start: 1.25rem;
+}
+.edu-front .lesson-blocks > [data-lesson-block]:has(> :is(h2, h3)) + [data-lesson-block] {
+  margin-block-start: -.25rem;
+}
+.edu-front .lesson-blocks .lb-prompt pre {
+  max-inline-size: 40em;
+}

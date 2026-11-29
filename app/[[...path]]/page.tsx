@@ -47,9 +47,8 @@ export default async function Page({params,searchParams}:{params:Promise<{path?:
  // The bar itself shows the entry only to someone with a campus-eligible enrollment.
  const CampusEntryBar=campusPage&&root==='my'?(await import('@/features/campus/ui/entry-bar')).CampusEntryBar:null;
  const returnTo=typeof campusBack==='string'?campusBack:undefined;
- const lunarEntry = process.env.VERCEL_ENV === 'preview' || process.env.NODE_ENV === 'development';
- const mission = root === 'learn' && lunarEntry ? (await searchParams)?.mission : undefined;
- const fromLesson = root === 'learn' && lunarEntry ? '/' + path.join('/') +
+ const mission = campusPage && root === 'learn' ? (await searchParams)?.mission : undefined;
+ const fromLesson = campusPage && root === 'learn' ? '/' + path.join('/') +
   (typeof mission === 'string' ? '?' + new URLSearchParams({mission}) : '') : undefined;
  const classroomCampus=campusPage&&root==='learn'?{returnTo,fromLesson}:undefined;
  // Crawlers read the server HTML: give public pages their name and summary before the client loads the rest.
