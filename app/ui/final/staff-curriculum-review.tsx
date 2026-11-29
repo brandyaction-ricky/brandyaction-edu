@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Play, ChevronDown } from 'lucide-react';
 import { type CurriculumReview, type ReviewContent, reviewUrl } from '@/lib/staff-curriculum-review';
 import { safeUrl } from '@/lib/platform';
@@ -44,6 +44,21 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
   const canOpen = Boolean(lesson && (!student || !data?.studentStateError && lesson.studentUnlocked));
   const url = data && lesson && canOpen ? reviewUrl(data.cohortId, lesson.id, student, partner) : '';
   const content = useReviewRead<ReviewContent>(url);
+  const reader = useRef<HTMLDivElement>(null);
+  const moveToStart = useRef(false);
+  function openLesson(id: string) {
+    moveToStart.current = true;
+    setLesson(id);
+    setNavOpen(false);
+  }
+  useLayoutEffect(() => {
+    if (!moveToStart.current || !reader.current) return;
+    moveToStart.current = false;
+    reader.current.focus({ preventScroll: true });
+    reader.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [selectedLesson, navOpen]);
+  const dayIndex = data?.lessons.findIndex(item => item.id === lesson?.id) ?? -1;
+  const previous = data?.lessons[dayIndex - 1], next = data?.lessons[dayIndex + 1];
   return <div className="learning-bg staff-curriculum-review"><div className="wrap">
     {!partner && data && classroomCampus && <CampusEntryBar key={data.cohortId} enrollmentId={data.enrollmentId || undefined} reviewCohort={data.cohortId} returnTo={classroomCampus.returnTo} fromLesson={classroomCampus.fromLesson}/>}
     <section className="staff-review-controls" aria-label={partner ? "협력자 커리큘럼" : "커리큘럼 검수 설정"}>
@@ -67,13 +82,17 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
           {[...new Set(data.lessons.map(l => l.week))].map(week => <section className="lesson-week" key={week}><div className="lesson-week-title">WEEK {week} · {data.lessons.find(l => l.week === week)?.weekTitle}</div>
             {data.lessons.filter(l => l.week === week).map(l => {
               const locked = student && (data.studentStateError || !l.studentUnlocked);
-              return <button key={l.id} className={'lesson-nav ' + (l.id === lesson?.id ? 'active' : '')} aria-current={l.id === lesson?.id ? 'page' : undefined} aria-disabled={locked} onClick={() => { if (!locked) { setLesson(l.id); setNavOpen(false); } }}>{l.completed ? <Check/> : <Play/>}<span><span className="meta">DAY {l.day}{locked ? ' · 잠김' : ''}</span><b>{l.title}</b></span></button>;
+              return <button key={l.id} className={'lesson-nav ' + (l.id === lesson?.id ? 'active' : '')} aria-current={l.id === lesson?.id ? 'page' : undefined} aria-disabled={locked} onClick={() => { if (!locked && (l.id !== lesson?.id || navOpen)) openLesson(l.id); }}>{l.completed ? <Check/> : <Play/>}<span><span className="meta">DAY {l.day}{locked ? ' · 잠김' : ''}</span><b>{l.title}</b></span></button>;
             })}</section>)}
         </aside>
-        <div id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
+        <div ref={reader} id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
           {!lesson ? <p>{selectedLesson ? '공개된 수업 목록에서 확인할 수 없는 수업입니다. 목록에서 다시 선택해 주세요.' : '이 기수에 공개된 수업이 없습니다.'}</p> : !canOpen ? <p role="status">학생 기준으로 잠긴 수업입니다. ‘전체 수업 열람’으로 전환하면 검수할 수 있습니다.</p> : <>
             <header className="lesson-header"><span>DAY {lesson.day}{!partner && (lesson.completed ? ' · 학습 완료' : ' · 미완료')} · 읽기 전용</span><h1>{lesson.title}</h1><p>{lesson.description}</p></header>
             {content.error ? <div role="alert">{content.error}<button className="btn" onClick={content.retry}>수업 다시 확인</button></div> : !content.data ? <p role="status">수업을 불러오고 있습니다.</p> : <ReviewBody key={url + ':' + content.data.revision} content={content.data} cohort={data.cohortId} lesson={lesson.id} student={student} partner={partner}/>}
+            {content.data && (previous || next) && <nav className="lesson-bottom" aria-label="일차 이동">
+              {previous && <button className="btn" disabled={student && (data.studentStateError || !previous.studentUnlocked)} onClick={() => openLesson(previous.id)}>이전 일차 · {previous.day}일차</button>}
+              {next && <button className="btn" disabled={student && (data.studentStateError || !next.studentUnlocked)} onClick={() => openLesson(next.id)}>다음 일차 · {next.day}일차</button>}
+            </nav>}
           </>}
         </div>
       </div>

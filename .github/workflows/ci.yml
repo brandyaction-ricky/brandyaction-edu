@@ -37,6 +37,18 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "release/mypage-scroll-f4a240fb" ]; then
+            expected_main=fcb1870ceac6580874046c439a3098b964642d7b
+            reviewed_payload=f4a240fb62577abbf2e167433866900872b78921
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git rev-parse "$reviewed_payload^1")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows supabase vercel.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "release/campus-afd9c8bd" ]; then
             expected_main=a7ae10f8d21f34759319cb349f215696155b319d
             reviewed_payload=afd9c8bddc82088372d4945d28d9874b717fd824

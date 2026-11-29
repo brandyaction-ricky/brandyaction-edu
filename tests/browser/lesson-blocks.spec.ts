@@ -359,7 +359,8 @@ test('guided lessons keep the selected step in the outline and load the leading 
   const images = ['first', 'later'].map(label => ({id: label, type: 'image', url: 'https://example.test/' + label + '.png', alt: label}));
   const blocks = Array.from({length: 12}, (_, n) => [
     {id: 'heading-' + n, type: 'heading', content: '실습 ' + (n + 1)},
-    ...(n === 7 ? images : [{id: 'body-' + n, type: 'text', content: '수업 본문'}]),
+    ...Array.from({length: n === 7 ? 3 : 1}, (_, i) => ({id: 'body-' + n + '-' + i, type: 'text', content: '수업 본문'})),
+    ...(n === 7 ? images : []),
   ]).flat();
   await page.route('https://example.test/*.png', route => route.fulfill({
     contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=', 'base64'),

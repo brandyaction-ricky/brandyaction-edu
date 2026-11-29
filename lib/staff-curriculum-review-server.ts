@@ -84,13 +84,15 @@ export async function readCurriculumReview(actor: Actor, options: { cohort?: str
     return { id: l.id, title: String(l.title || ''), description: String(l.description || ''), week: Number(week.week_number), weekTitle: String(week.title), day: days.get(l.id) || Number(l.day_number), completed: completed.has(l.id), studentUnlocked: unlocked.has(l.id) };
   }) };
 }
-export async function readReviewContent(actor: Actor, cohortId: string, lessonId: string, student = false, db = createAdminClient()): Promise<ReviewContent> {
+async function reviewCourseForLesson(actor: Actor, cohortId: string, lessonId: string, student: boolean, db: DB) {
   allow(actor);
   const cohorts = await rows(db.from('cohorts').select('course_id,archived_at').eq('id', cohortId));
   if (!cohorts[0] || cohorts[0].archived_at) reviewFailure('검수할 기수를 찾지 못했습니다.', 404);
-  const courses = await rows(db.from('courses').select('id,archived_at').eq('id', cohorts[0].course_id));
+  const [courses, visible] = await Promise.all([
+    rows(db.from('courses').select('id,archived_at').eq('id', cohorts[0].course_id)),
+    db.rpc('edu_cohort_lesson_visible', { p_cohort: cohortId, p_lesson: lessonId }),
+  ]);
   if (!courses[0] || courses[0].archived_at) reviewFailure('검수할 과정을 찾지 못했습니다.', 404);
-  const visible = await db.rpc('edu_cohort_lesson_visible', { p_cohort: cohortId, p_lesson: lessonId });
   if (visible.error) throw new Error('공개 상태를 확인하지 못했습니다.');
   if (visible.data !== true) reviewFailure('공개된 수업만 검수할 수 있습니다.', 404);
   if (student) {
@@ -98,34 +100,44 @@ export async function readReviewContent(actor: Actor, cohortId: string, lessonId
     if (snapshot.studentStateError) reviewFailure('학생 기준 잠금 상태를 확인하지 못했습니다.', 503);
     if (!snapshot.lessons.some(l => l.id === lessonId && l.studentUnlocked)) reviewFailure('학생 기준으로 아직 열리지 않은 수업입니다.');
   }
+  return String(courses[0].id);
+}
+
+export async function readReviewContent(actor: Actor, cohortId: string, lessonId: string, student = false, db = createAdminClient()): Promise<ReviewContent> {
+  await reviewCourseForLesson(actor, cohortId, lessonId, student, db);
   return publishedReviewContent(db, lessonId);
 }
 
-async function publishedReviewContent(db: DB, lessonId: string): Promise<ReviewContent> {
+async function publishedDocument(db: DB, lessonId: string) {
   const heads = process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true'
     ? await rows(db.from('edu_lesson_block_heads').select('revision').eq('lesson_id', lessonId)) : [];
   const revision = heads[0]?.revision ? String(heads[0].revision) : null;
-  const [versions, contents] = await Promise.all([
-    revision ? rows(db.from('edu_lesson_block_versions').select('document').eq('lesson_id', lessonId).eq('id', revision)) : Promise.resolve([]),
+  const versions = revision ? await rows(db.from('edu_lesson_block_versions').select('document').eq('lesson_id', lessonId).eq('id', revision)) : [];
+  if (revision && !versions[0]) throw new Error('게시된 수업 내용을 확인하지 못했습니다.');
+  return { document: versions[0] ? publicLessonBlocks(validateLessonBlocks(versions[0].document)) : null, revision };
+}
+
+async function publishedReviewContent(db: DB, lessonId: string): Promise<ReviewContent> {
+  const [published, contents] = await Promise.all([
+    publishedDocument(db, lessonId),
     rows(db.from('lesson_contents').select('body_text,vod_url,external_url,resource_name,resource_storage_path').eq('lesson_id', lessonId)),
   ]);
   const content = contents[0];
-  if (revision && !versions[0]) throw new Error('게시된 수업 내용을 확인하지 못했습니다.');
-  return { document: versions[0] ? publicLessonBlocks(validateLessonBlocks(versions[0].document)) : null, revision, body: String(content?.body_text || ''), video: String(content?.vod_url || ''), external: String(content?.external_url || ''), resourceName: content?.resource_storage_path ? String(content.resource_name || '학습 자료') : null };
+  return { ...published, body: String(content?.body_text || ''), video: String(content?.vod_url || ''), external: String(content?.external_url || ''), resourceName: content?.resource_storage_path ? String(content.resource_name || '학습 자료') : null };
 }
 export async function readReviewAsset(actor: Actor, cohort: string, lesson: string, asset: string | null, student = false, db = createAdminClient()) {
-  const content = await readReviewContent(actor, cohort, lesson, student, db);
-  const cohortRow = await rows(db.from('cohorts').select('course_id').eq('id', cohort));
-  return publishedReviewAsset(db, content, String(cohortRow[0]?.course_id || ''), lesson, asset);
+  const course = await reviewCourseForLesson(actor, cohort, lesson, student, db);
+  return publishedReviewAsset(db, course, lesson, asset);
 }
 
-async function publishedReviewAsset(db: DB, content: ReviewContent, course: string, lesson: string, asset: string | null) {
+async function publishedReviewAsset(db: DB, course: string, lesson: string, asset: string | null) {
+  const { document } = await publishedDocument(db, lesson);
   if (!asset) {
     const files = await rows(db.from('lesson_contents').select('resource_storage_path,resource_name').eq('lesson_id', lesson));
     if (!files[0]?.resource_storage_path) reviewFailure('학습 자료가 없습니다.', 404);
     return { bucket: 'course-resources', path: String(files[0].resource_storage_path), name: String(files[0].resource_name || '학습 자료'), kind: 'file', size: null };
   }
-  const block = content.document?.blocks.find(b => b.assetId === asset && ['image', 'audio', 'video', 'file'].includes(b.type));
+  const block = document?.blocks.find(b => b.assetId === asset && ['image', 'audio', 'video', 'file'].includes(b.type));
   if (!block) reviewFailure('이 수업에 게시된 자료만 열 수 있습니다.', 404);
   const files = await rows(db.from('edu_lesson_media').select('path,name,kind,size').eq('id', asset).eq('course_id', course).eq('kind', block.type).not('ready_at', 'is', null));
   if (!files[0]) reviewFailure('게시된 자료를 찾지 못했습니다.', 404);
@@ -162,7 +174,7 @@ export async function readPartnerCurriculum(actor: Actor, access?: string, db = 
   };
 }
 
-async function partnerPublishedContent(actor: Actor, access: string, lesson: string, db: DB) {
+async function partnerPublishedScope(actor: Actor, access: string, lesson: string, db: DB) {
   const { scope } = await partnerScope(actor, access, db);
   const visible = await rows(db.from('curriculum_lessons')
     .select('id,curriculum_weeks!inner(course_id)')
@@ -170,15 +182,15 @@ async function partnerPublishedContent(actor: Actor, access: string, lesson: str
     .eq('curriculum_weeks.course_id', scope.course_id).eq('curriculum_weeks.is_published', true)
     .is('curriculum_weeks.archived_at', null));
   if (!visible.length) reviewFailure('지정한 과정의 공개 수업만 열 수 있습니다.', 404);
-  return { scope, content: await publishedReviewContent(db, lesson) };
+  return scope;
 }
 
 export async function readPartnerContent(actor: Actor, access: string, lesson: string, db = createAdminClient()) {
-  const { content } = await partnerPublishedContent(actor, access, lesson, db);
-  return content;
+  await partnerPublishedScope(actor, access, lesson, db);
+  return publishedReviewContent(db, lesson);
 }
 
 export async function readPartnerAsset(actor: Actor, access: string, lesson: string, asset: string | null, db = createAdminClient()) {
-  const { scope, content } = await partnerPublishedContent(actor, access, lesson, db);
-  return publishedReviewAsset(db, content, scope.course_id, lesson, asset);
+  const scope = await partnerPublishedScope(actor, access, lesson, db);
+  return publishedReviewAsset(db, scope.course_id, lesson, asset);
 }

@@ -141,10 +141,10 @@ export function LessonBlockView({ document, values, onChange, readOnly = false, 
   const quizStart = useMemo(() => { const starts = new Map<string, number>(); let n = 0; for (const b of document.blocks) if (b.quiz) { starts.set(b.id, n); n += b.quiz.questions.length; } return starts; }, [document.blocks]);
   const imageColumns = lessonImageColumns(visibleBlocks);
   const displayed = pageBlocks ?? visibleBlocks;
-  // Start the first illustration near the beginning of this task immediately.
+  // Start the first illustration in this task immediately.
   // Leave later illustrations and images inside closed disclosures browser-lazy.
   const leadingImageId = useMemo(() => {
-    for (const block of displayed.slice(0, 3)) {
+    for (const block of displayed) {
       if (block.type === 'image') return block.id;
       if (block.type === 'text' && block.content?.includes('lessonImage')) {
         const id = firstInlineImage(parseLessonDocument(block.content));
