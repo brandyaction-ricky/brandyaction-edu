@@ -136,7 +136,9 @@ export async function POST(request: Request) {
     if (!['draft', 'practice-draft', 'grade', 'submit', 'reopen'].includes(body.action)) fail('요청 종류를 확인해 주세요.');
     const enrollment = requiredId(body.enrollmentId), revision = requiredId(body.revision);
     if (body.action !== 'practice-draft' && body.action !== 'grade') await assertParticipationOpen(user.id, enrollment);
-    const loaded = await db.rpc('edu_read_lesson_blocks', { p_actor: user.id, p_lesson: lesson, p_enrollment: enrollment, p_revision: revision });
+    // A learner who has not saved yet cannot read the retired revision. Check access
+    // against the current lesson first, then reject a stale write before using its values.
+    const loaded = await db.rpc('edu_read_lesson_blocks', { p_actor: user.id, p_lesson: lesson, p_enrollment: enrollment, p_revision: null });
     if (loaded.error) throw loaded.error;
     if (!loaded.data?.document) fail('학습 내용을 찾을 수 없습니다.', 404);
     if (loaded.data.currentRevision !== revision) throw new Error('BLOCK_CONTENT_CHANGED');

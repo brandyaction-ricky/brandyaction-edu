@@ -164,6 +164,12 @@ test('conflict preserves typed answers, offers download and guards navigation wi
   await input.fill('현재 화면에서 작성한 답변');
   await expect(page.getByRole('alert')).toContainText('다른 화면에서 저장');
   await input.fill('보존할 최종 답변');
+  const latest = page.getByRole('link', { name: '최신 수업 새 탭에서 열기' });
+  await expect(latest).toHaveAttribute('href', '/learn/33333333-3333-4333-8333-333333333333/11111111-1111-4111-8111-111111111111');
+  const popup = page.waitForEvent('popup');
+  await latest.click();
+  await (await popup).close();
+  await expect(input).toHaveValue('보존할 최종 답변');
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: '현재 답변 내려받기' }).click();
   const download = await downloaded;

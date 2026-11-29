@@ -37,6 +37,20 @@ test('stale content and other-device saves produce conflicts instead of overwrit
  const stale=harness({current:lesson});assert.equal((await stale.post(stale.draft)).status,409);assert.equal(stale.calls.length,1);
  const other=harness({saveError:{message:'BLOCK_DRAFT_CHANGED'}});const r=await other.post(other.draft);assert.equal(r.status,409);assert.equal((await r.json()).code,'BLOCK_DRAFT_CHANGED');
 });
+test('first save after republication reports changed content without reading a private historical revision', async () => {
+  const denyHistorical = args => args.p_revision === revision ? { message: 'BLOCK_FORBIDDEN' } : null;
+  const h = harness({ current: lesson, readError: denyHistorical });
+  const stale = await h.post(h.draft);
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).code, 'BLOCK_CONTENT_CHANGED');
+  assert.deepEqual(h.calls.map(call => call.name), ['edu_read_lesson_blocks']);
+
+  const historical = await h.get(`lesson=${lesson}&enrollment=${id}&revision=${revision}`);
+  assert.equal(historical.status, 403);
+  const denied = harness({ readError: { message: 'BLOCK_FORBIDDEN' } });
+  assert.equal((await denied.post(denied.draft)).status, 403);
+  assert.equal(denied.calls.length, 1);
+});
 test('quiz is graded on the server using validated choices, not a client-supplied score',async()=>{
  const h=harness();const r=await h.post({...h.draft,action:'grade',blockId:'quiz',values:{blocks:{quiz:{q:1}},checklist:[]},score:0});
  assert.equal(r.status,200);const result=await r.json();assert.equal(result.result.passed,true);assert.doesNotMatch(JSON.stringify(result),/correctIndex|options/);assert.equal(h.calls.length,1);
