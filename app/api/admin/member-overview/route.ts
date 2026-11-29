@@ -19,9 +19,10 @@ export async function GET(request: Request) {
     const profile = await db.from('profiles').select('id').eq('id', member).neq('status', 'withdrawn').maybeSingle();
     if (profile.error) throw profile.error;
     if (!profile.data) return reply({ error: '조회할 회원이 없거나 탈퇴한 회원입니다.' }, 404);
-    const enrollment = 'enrollments!inner(user_id,course_id,cohort_id,courses(id,title),cohorts(id,name))';
+    const courseAndCohort = 'courses(id,title),cohorts!enrollments_cohort_id_fkey(id,name)';
+    const enrollment = `enrollments!inner(user_id,course_id,cohort_id,${courseAndCohort})`;
     let query;
-    if (view === 'enrollments') query = db.from('enrollments').select('id,course_id,cohort_id,status,revoked_at,access_starts_at,access_ends_at,created_at,courses(id,title),cohorts(id,name)', { count: 'exact' }).eq('user_id', member).order('created_at', { ascending: false });
+    if (view === 'enrollments') query = db.from('enrollments').select(`id,course_id,cohort_id,status,revoked_at,access_starts_at,access_ends_at,created_at,${courseAndCohort}`, { count: 'exact' }).eq('user_id', member).order('created_at', { ascending: false });
     else if (view === 'progress') query = db.from('lesson_progress').select(`id,lesson_id,enrollment_id,progress_percent,completed_at,updated_at,curriculum_lessons(id,title,day_number),${enrollment}`, { count: 'exact' }).eq('enrollments.user_id', member).order('updated_at', { ascending: false });
     else if (view === 'submissions') query = db.from('mission_submissions').select(`id,enrollment_id,status,attempt_number,submitted_at,reviewed_at,reviewer_feedback,curriculum_missions(id,title),${enrollment}`, { count: 'exact' }).eq('enrollments.user_id', member).order('submitted_at', { ascending: false });
     else {

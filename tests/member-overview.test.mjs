@@ -79,6 +79,7 @@ test('all four member views scope before pagination, provide exact totals and st
     assert.equal(call.options.count, 'exact');
     assert.equal(call.orders.at(-1)[0], 'id');
     if (key.includes('.')) assert.match(call.columns, /enrollments!inner/);
+    if (view !== 'questions') assert.match(call.columns, /cohorts!enrollments_cohort_id_fkey\(id,name\)/);
   }
 });
 test('missing/withdrawn members and storage failures are safe, readonly responses', async () => {
