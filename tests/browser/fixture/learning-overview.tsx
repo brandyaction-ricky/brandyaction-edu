@@ -1,3 +1,4 @@
+import { Classroom } from '../../../app/ui/final/classroom';
 import { MemberViews } from '../../../app/ui/final/member-views';
 import type { Row } from '../../../lib/platform';
 import type { LessonGate } from '../../../lib/learning-overview';
@@ -24,6 +25,18 @@ export function LearningOverviewFixture() {
     lesson_progress: progress,
     learning_overviews: scenario === 'missing' ? [] : [{ id: enrollment.id, status: scenario === 'error' ? 'error' : 'ready', lessons: gates }],
   };
+  const alumniLessonRoute = location.pathname.startsWith('/learn/alumni-sample');
+  if (scenario === 'alumni' || alumniLessonRoute) {
+    enrollment.id = 'alumni-sample';
+    data.courses[0].title = 'AI 문샷 챌린지';
+    Object.assign(data.cohorts[0], { name: '4기', status: 'completed' });
+    Object.assign(data.curriculum_weeks[0], { week_number: 5, title: '마케팅 운영' });
+    data.curriculum_lessons = [
+      { id: 'reading-21', title: '첫 광고 집행하기', day_number: 1, curriculum_day_number: 21 },
+      { id: 'reading-23', title: '고객 관리 담당자 채용하기', day_number: 3, curriculum_day_number: 23 },
+    ].map(row => ({ ...row, week_id: 'sample-week', is_published: !(params.has('hidden') && row.id === 'reading-23') }));
+    if (alumniLessonRoute) return <main className="edu-front"><Classroom path={location.pathname.split('/').filter(Boolean)} data={withExistingCohortVisibility(data)} loading={false} pending={false} send={async () => ({})} missionId={null} blockLearningEnabled/></main>;
+  }
   if (params.has('couponStates')) data.customer_coupons = [
     { id: 'available', status: 'available', coupon: { name: '기한 미정 쿠폰', discount_type: 'percentage', discount_value: 10, code: 'SAMPLE' } },
     { id: 'used', status: 'used', coupon: { name: '사용한 쿠폰', discount_type: 'percentage', discount_value: 100, code: 'USED' } },

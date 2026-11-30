@@ -1,0 +1,14 @@
+.edu-front .alumni-resume { flex: 1; min-width: 0; margin-top: 16px; }
+.edu-front .alumni-place { padding: 14px 18px; border-left: 3px solid var(--ba-red, #bd2334); background: var(--surface-subtle, #f7f7f8); }
+.edu-front .alumni-place > strong { display: block; margin-top: 4px; line-height: 1.5; font-size: 1.15rem; }
+.edu-front .alumni-caption { font-weight: 700; margin-bottom: 8px; }
+.edu-front .alumni-task { margin-top: 4px; color: var(--text-secondary); }
+.edu-front .alumni-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.edu-front .alumni-contents { padding-block: 32px 64px; }
+.edu-front .alumni-contents h1 { margin: 20px 0 4px; }
+.edu-front .alumni-contents section { max-width: 780px; margin-top: 28px; }
+.edu-front .alumni-contents ul { list-style: none; margin: 12px 0; padding: 0; }
+.edu-front .alumni-contents li a { display: flex; align-items: center; gap: 12px; padding: 14px 4px; border-bottom: 1px solid var(--line); }
+.edu-front .alumni-contents li span { white-space: nowrap; color: var(--text-secondary); }
+.edu-front .alumni-contents li svg { margin-left: auto; flex-shrink: 0; width: 18px; }
+@media (max-width: 520px) { .edu-front .alumni-actions > .btn { width: 100%; justify-content: center; } }
