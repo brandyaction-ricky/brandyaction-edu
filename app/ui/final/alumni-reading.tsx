@@ -40,9 +40,9 @@ export function AlumniResume({ data, enrollment, lessons }: { data: Data; enroll
       <p className="meta">{text(week, 'week_number')}주차 · {curriculumDay(data, lesson)}일차</p>
       <strong>{text(lesson, 'title')}</strong>
       {typeof position?.label === 'string' && position.label && <p className="alumni-task">읽던 곳 · {position.label}</p>}
-    </div> : <p>{lessons.length ? '목차에서 복습할 수업을 선택하세요. 다음에는 이 기기에서 읽던 곳으로 이어집니다.' : '현재 공개된 수업이 없습니다.'}</p>}
+    </div> : <p>{lessons.length ? '목차에서 학습할 수업을 선택하세요. 다음에는 이 기기에서 읽던 곳으로 이어집니다.' : '현재 공개된 수업이 없습니다.'}</p>}
     {lessons.length > 0 && <div className="alumni-actions">
-      {lesson && <Link className="btn primary" href={href + '/' + lesson.id + (position?.label ? '#resume-reading' : '#top')}>이어서 복습하기 <ArrowRight/></Link>}
+      {lesson && <Link className="btn primary" href={href + '/' + lesson.id + (position?.label ? '#resume-reading' : '#top')}>이어서 학습하기 <ArrowRight/></Link>}
       <Link className={lesson ? 'btn' : 'btn primary'} href={href}><BookOpen/> 전체 커리큘럼 보기</Link>
     </div>}
   </div>;
