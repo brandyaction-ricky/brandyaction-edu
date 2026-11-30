@@ -2,6 +2,7 @@
 import './classroom-surface.css';
 import { legacyLessonUnlocked } from '@/lib/lesson-completion';
 import { curriculumDay } from '@/lib/curriculum-days';
+import { AlumniContents, AlumniReadingPosition } from './alumni-reading';
 import { LearningProgress } from './learning-progress';
 import { DiagnosisEntry } from './diagnosis-entry';
 import {
@@ -113,6 +114,9 @@ export function Classroom({
     .filter((w) => w.course_id === course?.id && cohortWeekVisible(data,String(enrollment.cohort_id),w))
     .sort((a, b) => num(a, "week_number") - num(b, "week_number"));
   const allLessons = enrollmentLessons(data, enrollment);
+  if (graduate && !room && !allLessons.some(item => item.id === lessonPathId)) {
+    return loading ? <p role="status">목차를 불러오고 있습니다.</p> : <AlumniContents data={data} enrollment={enrollment} lessons={allLessons}/>;
+  }
   const selectedId = allLessons.find(item => item.id === path[2])?.id || allLessons[0]?.id;
   const selectedGate = progression.lessons?.find(item => item.lessonId === selectedId);
   const lessonDay = (id: string, fallback: number) => progression.lessons?.find(item => item.lessonId === id)?.dayNumber ?? (allLessons.some(item => item.id === id) ? curriculumDay(data, allLessons.find(item => item.id === id)) : fallback);
@@ -348,6 +352,7 @@ export function Classroom({
             {!room && <LearningProgress complete={lessons.filter(l => completedIds.has(l.id)).length} total={lessons.length} label="현재 공개된 학습 진도"/>}
             {lesson && canOpen(lesson.id) ? (
               <>
+                {graduate && !room && <AlumniReadingPosition enrollment={enrollment.id} lesson={lesson.id}/>}
                 {room?.question}
                 <header ref={startLesson} data-lesson={lesson.id} className="lesson-header">
                   <div className="flex gap8">

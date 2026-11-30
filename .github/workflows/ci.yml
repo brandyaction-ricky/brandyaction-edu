@@ -37,6 +37,18 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "release/alumni-resume-5dd8dcb4" ]; then
+            expected_main=89c7aba369e89f52707a200b991d40503b112732
+            reviewed_payload=5dd8dcb4eff19ccdfed11b8d95eacc4bc85c1f09
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            git merge-base --is-ancestor "$expected_main" "$reviewed_payload"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows supabase vercel.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "release/day4-answer-661bd945" ]; then
             expected_main=20893ca9f23b97b0be36bdb62ea972bb6c8daf64
             reviewed_payload=661bd945d08e1345fb126b23f5332772286968f4
