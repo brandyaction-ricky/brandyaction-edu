@@ -28,6 +28,24 @@ test('payment questions need no lesson; suggestions failing never block writing'
  const h=await backend(page,{searchFail:true});await page.goto('/question-hub-test');await page.getByRole('tab',{name:'질문하기',exact:true}).click();await page.getByRole('textbox',{name:'질문 내용',exact:true}).fill('현재 문구가 궁금해요');await expect(page.getByText('비슷한 답변을 불러오지 못했습니다. 질문은 그대로 등록할 수 있습니다.')).toBeVisible();
  await page.getByLabel('문의 종류').selectOption('payment');await expect(page.getByLabel('관련 학습')).toHaveCount(0);await expect(page.getByRole('checkbox')).toHaveCount(0);await page.getByRole('button',{name:'질문 등록',exact:true}).click();expect(h.bodies[0]).toMatchObject({category:'payment',lessonId:null,enrollmentId:null,share:false,visibility:'private'});
 });
+test('일반·결제·계정 문의는 최근 수업이 있어도 비밀 문의로 등록된다', async ({ page }) => {
+  const { bodies } = await backend(page);
+  await page.goto('/curriculum-ai-test?hub=1');
+  const write = page.getByRole('tab', { name: '질문하기', exact: true });
+  await write.click();
+  await page.getByRole('button', { name: '일반·결제·계정 문의' }).click();
+  for (const category of ['general', 'payment', 'account']) {
+    if (category !== 'general') await page.getByLabel('문의 종류').selectOption(category);
+    await page.getByLabel('질문 제목 (선택)').fill('질문 테스트');
+    await page.getByLabel('질문 내용', { exact: true }).fill('테스트');
+    await page.getByRole('button', { name: '질문 등록', exact: true }).click();
+    await expect(page.getByRole('tab', { name: '내 질문' })).toHaveAttribute('aria-selected', 'true');
+    expect(bodies.at(-1)).toMatchObject({ title: '질문 테스트', content: '테스트', category, enrollmentId: null, lessonId: null, visibility: 'private', share: false });
+    await expect(page.getByText('질문을 등록했습니다.', { exact: false })).toBeVisible();
+    await write.click();
+    await expect(page.getByText('질문을 등록했습니다.', { exact: false })).toBeHidden();
+  }
+});
 test('lesson entry uses same title-first composer with current lesson already selected',async({page})=>{
  const h=await backend(page);await page.goto('/question-hub-test?lesson=1');await page.getByRole('button',{name:'이 학습에 질문하기',exact:true}).click();const dialog=page.getByRole('dialog',{name:'질문하기'});await expect(dialog.locator('.floating-question-context')).toContainText('문샷 4기 · 1일차');const mentor=dialog.getByRole('button',{name:'멘토에게 질문',exact:true});if(await mentor.count()){await expect(dialog.getByRole('button',{name:'AI에게 질문',exact:true})).toHaveAttribute('aria-pressed','true');await mentor.click();}await dialog.getByRole('textbox',{name:'질문 내용',exact:true}).fill('첫 학습의 질문입니다');await expect(dialog.getByRole('radio',{name:'비밀 질문',exact:true})).toBeChecked();await page.getByRole('button',{name:'질문 등록',exact:true}).click();expect(h.bodies[0]).toMatchObject({lessonId:id(4),share:false,visibility:'private'});await expect(dialog.getByRole('status')).toContainText('멘토 질문을 등록했어요.');
 });
