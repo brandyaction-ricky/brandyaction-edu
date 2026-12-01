@@ -32,8 +32,9 @@ export function RelatedAnswers({ query, context }: { query: string; context: Que
   return <aside className="question-related" aria-label="비슷한 질문의 답변"><b>먼저 확인해 보세요</b>{result.error ? <p role="status" className="meta">{result.error}</p> : !result.answers.length ? <p className="meta">아직 비슷한 답변이 없어요. 아래에서 질문을 등록해 주세요.</p> : result.answers.map(a => <SharedAnswerCard key={a.id} answer={a}/>)}</aside>;
 }
 export function QuestionComposer({ initialContext, initialContent = '', initialPrivate = true, initialImage, initialFile, initialCategory = 'learning', order, onCreated, quick = false, onStateChange }: { initialContext?: QuestionContext; initialContent?:string; initialPrivate?:boolean; initialImage?:ReadyQuestionImage; initialFile?:File; initialCategory?:QuestionCategory; order?: string | null; onCreated: () => void; quick?: boolean; onStateChange?: (state: { dirty: boolean; locked: boolean }) => void }) {
-  const [contexts, setContexts] = useState<QuestionContext[]>(initialContext ? [initialContext] : []), [context, setContext] = useState<QuestionContext | null>(initialContext || null);
+  const [contexts, setContexts] = useState<QuestionContext[]>(initialContext ? [initialContext] : []), [selectedContext, setContext] = useState<QuestionContext | null>(initialContext || null);
   const [category, setCategory] = useState<QuestionCategory>(order ? 'payment' : initialCategory), [title, setTitle] = useState(order ? '주문 ' + order + ' 문의' : ''), [content, setContent] = useState(initialContent), [visibility, setVisibility] = useState<'cohort' | 'private'>(initialPrivate ? 'private' : 'cohort');
+  const context = category === 'learning' ? selectedContext : null;
   const [image, setImage] = useState<{ id: string | null; busy: boolean; draft: boolean }>({ id: initialImage?.id || null, busy: false, draft: Boolean(initialImage || initialFile) }), [imageKey, setImageKey] = useState(0);
   const [busy, setBusy] = useState(false), [uncertain, setUncertain] = useState(false), [error, setError] = useState(''), [contextError, setContextError] = useState(''), [contextNote, setContextNote] = useState(''), [contextVersion, setContextVersion] = useState(0);
   const gate = useRef(false), retry = useRef<Record<string, unknown> | null>(null), imagePicker = useRef<QuestionImagePickerHandle>(null), touchedContext = useRef(Boolean(initialContext || order));
@@ -41,6 +42,7 @@ export function QuestionComposer({ initialContext, initialContent = '', initialP
   useUnsavedLearningChanges(Boolean(content || title || image.draft) || busy || uncertain, busy || image.busy);
   useEffect(() => { onStateChange?.({ dirty: Boolean(content || title || image.draft), locked: busy || uncertain || image.busy }); }, [content, title, image.draft, image.busy, busy, uncertain, onStateChange]);
   useEffect(() => {
+    if (category !== 'learning') return;
     const abort = new AbortController(); let alive = true;
     void questionRequest<{ contexts: QuestionContext[] }>('/api/platform/question-hub?mode=contexts', undefined, abort.signal).then(data => {
       if (!alive) return; setContexts(data.contexts); setContextError('');
@@ -53,7 +55,7 @@ export function QuestionComposer({ initialContext, initialContent = '', initialP
       if (!touchedContext.current) { setContext(data.contexts.find(c => c.recent) || data.contexts[0] || null); touchedContext.current = true; }
     }).catch(() => { if (alive) setContextError('학습 목록을 불러오지 못했습니다. 일반 문의로 등록하거나 다시 불러올 수 있어요.'); });
     return () => { alive = false; abort.abort(); };
-  }, [contextVersion]);
+  }, [contextVersion, category, initialContext]);
   function changeContext(next: QuestionContext | null) {
     if (image.draft && !window.confirm('학습을 바꾸면 첨부 이미지를 다시 올려야 합니다. 바꿀까요?')) return false;
     touchedContext.current = true; setContext(next); setVisibility('private'); setImage({ id: null, busy: false, draft: false }); setImageKey(v => v + 1); return true;
@@ -81,7 +83,7 @@ export function QuestionComposer({ initialContext, initialContent = '', initialP
   }}>
     {!quick && options}
     {contextNote && category === 'learning' && <p role="status" className="meta">{contextNote}</p>}
-    {contextError && <p role="status" className="meta">{contextError} <button type="button" className="link" disabled={locked} onClick={() => setContextVersion(v => v + 1)}>목록 다시 불러오기</button></p>}
+    {category === 'learning' && contextError && <p role="status" className="meta">{contextError} <button type="button" className="link" disabled={locked} onClick={() => setContextVersion(v => v + 1)}>목록 다시 불러오기</button></p>}
     <label className="field">질문 내용<textarea autoFocus={quick} required={!image.id} rows={quick ? 4 : 6} maxLength={10000} disabled={locked} value={content} onChange={e => { setContent(e.target.value); imagePicker.current?.clearValidation(); }} placeholder={'예: 이 수업의 프롬프트를 실행했는데 예시와 다른 결과가 나와요. 어떤 부분을 확인하면 될까요?'}/></label>
     {category === 'learning' && <RelatedAnswers query={content} context={context}/>}
     {imagesEnabled && <QuestionImagePicker dragAndDrop key={imageKey} ref={imagePicker} initialImage={imageKey === 0 ? initialImage : undefined} initialFile={imageKey === 0 ? initialFile : undefined} enrollmentId={context?.enrollmentId || null} lessonId={context?.lessonId || null} locked={locked} compact={quick} publicQuestion={Boolean(context && category === 'learning' && visibility === 'cohort')} changed={(id, uploading, draft) => setImage({ id, busy: uploading, draft })}/>}
