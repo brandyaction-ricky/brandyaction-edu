@@ -12,7 +12,7 @@ export async function editionAccess(actor: string, enrollment: string) {
   const { data: e, error } = await db
     .from('enrollments')
     .select(
-      'id,cohort_id,course_id,status,revoked_at,access_starts_at,access_ends_at,course:courses!inner(archived_at),cohort:cohorts!inner(archived_at)',
+      'id,cohort_id,course_id,status,revoked_at,access_starts_at,access_ends_at,course:courses!enrollments_course_id_fkey!inner(archived_at),cohort:cohorts!enrollments_cohort_id_fkey!inner(archived_at)',
     )
     .is('course.archived_at', null)
     .is('cohort.archived_at', null)
