@@ -1,4 +1,5 @@
 "use client";
+import { CurriculumEditionLink } from './curriculum-edition-link';
 import { PartnerCurriculumLink } from './partner-curriculum-link';
 import { CourseReviewButton } from "./product-reviews";
 import usability from './usability.module.css';
@@ -233,6 +234,7 @@ function EnrolledCard({
         </Link>
         </>}
       </div>
+      {allowed && <CurriculumEditionLink enrollment={e.id}/>}
     </article>
   );
 }
@@ -408,6 +410,7 @@ function Dashboard({
         </section>
         </>}
       </div>
+      {blockLearningEnabled && e && <CurriculumEditionLink enrollment={e.id} label={t(rows(data, "cohorts").find(c => c.id === e.cohort_id), "name")}/>}
       {blockLearningEnabled && (!active.length || participating.length > 0) && <MemberLearningCare key={user.id} excludeEnrollments={active.filter(item => !participating.includes(item)).map(item => item.id)}/>}
       <DiagnosisEntry key={user.id}/>
       <div className="member-stats">

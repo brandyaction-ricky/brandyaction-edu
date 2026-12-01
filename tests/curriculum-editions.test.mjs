@@ -1,0 +1,157 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { setup } from './helpers/interactive-curriculum-copy.mjs';
+
+test('cohort editions pin native lessons and preserve progress while explicitly publishing selected draft revisions', async (t) => {
+  const f = await setup(t);
+  const migration = readFileSync(
+    new URL('../supabase/migrations/20261201094000_cohort_curriculum_editions.sql', import.meta.url),
+    'utf8',
+  );
+  await f.owner(`create schema if not exists edu_private;
+    alter table cohorts add name text default '기수',add archived_at timestamptz;
+    create table edu_lesson_author_versions(id uuid primary key,lesson_id uuid,payload jsonb);
+    create table edu_lesson_author_heads(lesson_id uuid primary key,revision uuid);
+    grant all on edu_lesson_author_versions,edu_lesson_author_heads to service_role;
+    create table visible(cohort_id uuid,lesson_id uuid,primary key(cohort_id,lesson_id));
+    grant all on visible to service_role;
+    create function edu_private.edu_cohort_lesson_visible(uuid,uuid) returns boolean stable language sql as
+    $$ select exists(select 1 from public.visible where cohort_id=$1 and lesson_id=$2) $$;
+    grant usage on schema edu_private to service_role;`);
+  const cohortVisibility = readFileSync(
+    new URL('../supabase/migrations/20261001180000_cohort_curriculum_visibility.sql', import.meta.url),
+    'utf8',
+  );
+  const progression = cohortVisibility.match(
+    /create or replace function public\.edu_read_lesson_progression[\s\S]+?\$\$;/i,
+  )[0];
+  await f.owner(
+    'create function public.edu_is_graduate_enrollment(uuid) returns boolean language sql as $$ select false $$;',
+  );
+  await f.owner(progression);
+  await f.owner(migration);
+  const fourth = f.cohort,
+    fifth = randomUUID(),
+    a = f.lessonId,
+    revision = randomUUID(),
+    ref = randomUUID();
+  await f.db.query('insert into cohorts(id,course_id) values ($1,$2)', [fifth, f.course]);
+  await f.db.query('insert into visible values ($1,$3),($2,$3)', [fourth, fifth, a]);
+  await f.db.query('insert into edu_lesson_author_versions values ($1,$2,$3)', [
+    revision,
+    a,
+    { form: { basic: { title: '바뀐 실습' } } },
+  ]);
+  await f.db.query('insert into edu_lesson_author_heads values ($1,$2)', [a, revision]);
+  const publish = (id, notes, parent = null, actor = f.admin, audience = [fourth, fifth]) =>
+    f.rpc('edu_publish_curriculum_edition', [
+      actor,
+      id,
+      fifth,
+      '참고판',
+      audience,
+      JSON.stringify(notes),
+      false,
+      parent,
+    ]);
+  const note = {
+    lesson: a,
+    summary: '질문 출처 구분',
+    keep: '질문 목록',
+    steps: '실제·예상으로 표시',
+    authorRevision: revision,
+  };
+  await assert.rejects(() => publish(randomUUID(), [note], null, f.student), /FORBIDDEN/);
+  await assert.rejects(
+    () => publish(randomUUID(), [{ ...note, authorRevision: randomUUID() }]),
+    /EDITION_CONFLICT/,
+  );
+  assert.equal((await f.db.query('select count(*)::int n from edu_curriculum_editions')).rows[0].n, 0);
+  await f.draft();
+  await publish(ref, [note]);
+  await publish(ref, [note]);
+  const editions = (await f.db.query('select baseline,title from edu_curriculum_editions')).rows;
+  assert.equal(editions.filter((e) => e.baseline).length, 2);
+  assert.equal(editions.filter((e) => !e.baseline).length, 1);
+  const entries = (
+    await f.db.query(
+      'select e.baseline,l.* from edu_curriculum_edition_lessons l join edu_curriculum_editions e on e.id=l.edition_id',
+    )
+  ).rows;
+  assert(
+    entries.filter((e) => e.baseline).every((e) => e.author_revision === null && e.revision === f.revision),
+  );
+  assert.equal(entries.find((e) => !e.baseline).author_revision, revision);
+  assert.equal(
+    (await f.db.query('select revision from edu_lesson_block_heads where lesson_id=$1', [a])).rows[0]
+      .revision,
+    f.revision,
+  );
+  await f.draft(); // the same native enrollment and revision remain writable.
+  await f.submit();
+  const submission = (
+    await f.db.query(
+      'select lesson_id, enrollment_id, revision, values from edu_lesson_block_submissions where enrollment_id=$1',
+      [f.enrollment],
+    )
+  ).rows;
+  assert.equal(submission.length, 1);
+  assert.equal(submission[0].lesson_id, a);
+  assert.equal(submission[0].revision, f.revision);
+  assert.equal(submission[0].values.blocks.q, '나의 답변');
+  await assert.rejects(
+    () => f.db.query("update curriculum_lessons set title='전체 변경' where id=$1", [a]),
+    /EDITION_BASELINE_PINNED/,
+  );
+  await assert.rejects(() => publish(ref, [{ ...note, steps: '다른 요청' }]), /EDITION_CONFLICT/);
+  const next = randomUUID();
+  const guide = { ...note };
+  delete guide.authorRevision;
+  await publish(next, [{ ...guide, steps: '수정한 적용 순서' }], ref);
+  assert.equal(
+    (
+      await f.db.query('select author_revision from edu_curriculum_edition_lessons where edition_id=$1', [
+        next,
+      ])
+    ).rows[0].author_revision,
+    revision,
+  );
+  await assert.rejects(
+    () => publish(randomUUID(), [{ ...note, lesson: randomUUID() }]),
+    /EDITION_(CONFLICT|NOT_PUBLIC)/,
+  );
+  const read = (actor, edition, lesson = null) =>
+    f.db.query('select * from edu_read_curriculum_edition_outline($1,$2,$3,$4)', [
+      actor,
+      f.enrollment,
+      edition,
+      lesson,
+    ]);
+  assert.deepEqual(
+    (await read(f.student, ref)).rows.map((l) => l.lesson_id),
+    [a],
+  );
+  await assert.rejects(() => read(f.other, ref), /EDITION_FORBIDDEN/);
+  await assert.rejects(() => read(f.student, randomUUID()), /EDITION_FORBIDDEN/);
+  const newId = randomUUID(),
+    unlisted = randomUUID(),
+    withNew = randomUUID();
+  for (const item of [newId, unlisted]) {
+    await f.db.query(
+      "insert into curriculum_lessons(id,week_id,title,day_number,is_published) values ($1,$2,'새 수업',4,true)",
+      [item, f.week],
+    );
+    await f.db.query('insert into visible values ($1,$2)', [fifth, item]);
+  }
+  await publish(withNew, [{ ...guide, lesson: newId }], next);
+  assert.equal((await read(f.student, withNew, newId)).rows.length, 1);
+  assert.equal((await read(f.student, withNew, unlisted)).rows.length, 0);
+  await f.db.query('delete from public.visible where cohort_id=$1 and lesson_id=$2', [fourth, a]);
+  assert.equal((await read(f.student, withNew, a)).rows.length, 0);
+  await f.db.query('update enrollments set revoked_at=now() where id=$1', [f.enrollment]);
+  await assert.rejects(() => read(f.student, ref), /EDITION_FORBIDDEN/);
+  await f.db.exec('reset role; set role authenticated;');
+  await assert.rejects(() => f.db.query('select * from edu_curriculum_edition_lessons'), /permission denied/);
+});

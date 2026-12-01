@@ -138,7 +138,7 @@ export async function GET(request: Request) {
         if (productEditorRead && ['curriculum', 'missions'].includes(params.get('part') || '')) {
             const part = params.get('part');
             const [cohortResult, weekResult] = await Promise.all([
-                db.from('cohorts').select('id,course_id,name,cohort_code,status').eq('course_id', record!).order('created_at'),
+                db.from('cohorts').select('id,course_id,name,cohort_code,status,archived_at').eq('course_id', record!).order('created_at'),
                 db.from('curriculum_weeks').select('*').eq('course_id', record!).order('week_number'),
             ]);
             if (cohortResult.error) return reply({ error: '상품 기수를 불러오지 못했습니다.' }, 500);

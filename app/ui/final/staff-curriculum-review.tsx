@@ -1,7 +1,8 @@
 'use client';
 import Link from 'next/link';
+import { editionUrl } from '@/lib/curriculum-editions';
 import dynamic from 'next/dynamic';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Play, ChevronDown } from 'lucide-react';
 import { type CurriculumReview, type ReviewContent, reviewUrl } from '@/lib/staff-curriculum-review';
 import { safeUrl } from '@/lib/platform';
@@ -13,24 +14,8 @@ import './staff-curriculum-review.css';
 
 const CampusEntryBar = dynamic(() => import('@/features/campus/ui/entry-bar').then(module => module.CampusEntryBar));
 
-export function useReviewRead<T>(url: string, keepDuringRefresh = false) {
-  const [attempt, retry] = useState(0);
-  const [result, setResult] = useState<{ url: string; key: string; data?: T; error?: string }>();
-  const key = `${url}:${attempt}`;
-  useEffect(() => {
-    if (!url) return;
-    const abort = new AbortController();
-    void fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: abort.signal }).then(async response => {
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || '검수 화면을 불러오지 못했습니다.');
-      if (!abort.signal.aborted) setResult({ url, key, data });
-    }).catch(error => { if (!abort.signal.aborted) setResult({ url, key, error: error.message }); });
-    return () => abort.abort();
-  }, [url, key]);
-  // Refreshing progress must not unmount unsaved answers in another form in this lesson.
-  const display = result?.key === key || (keepDuringRefresh && result?.url === url && result.data !== undefined);
-  return { ...(display ? result : {}), retry: () => retry(n => n + 1) };
-}
+import { useReviewRead } from './use-review-read';
+export { useReviewRead } from './use-review-read';
 export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', initialLesson = '', partner = false, campusHref, classroomCampus }: { enrollmentId?: string; initialCohort?: string; initialLesson?: string; partner?: boolean; campusHref?: string; classroomCampus?: { returnTo?: string; fromLesson?: string } }) {
   const [cohort, setCohort] = useState(initialCohort);
   const [selectedLesson, setLesson] = useState(initialLesson);
@@ -99,7 +84,7 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
     </>}
   </div></div>;
 }
-export function ReviewBody({ content, cohort, lesson, student, partner }: { content: ReviewContent; cohort: string; lesson: string; student: boolean; partner: boolean }) {
+export function ReviewBody({ content, cohort, lesson, student, partner, edition }: { edition?: { id: string; enrollment: string }; content: ReviewContent; cohort: string; lesson: string; student: boolean; partner: boolean }) {
   return <>
     {content.document ? canRenderLessonBlocks(content.document) ? <LessonBlockView
       document={content.document}
@@ -109,7 +94,7 @@ export function ReviewBody({ content, cohort, lesson, student, partner }: { cont
       reviewPrompts
       filesReadOnly
       showOutline
-      fileContext={{ lessonId: lesson, enrollmentId: '', revision: content.revision || '', reviewCohortId: cohort, reviewStudent: student, reviewPartner: partner }}
+      fileContext={{ lessonId: lesson, enrollmentId: edition?.enrollment || '', editionId: edition?.id, revision: content.revision || '', reviewCohortId: cohort, reviewStudent: student, reviewPartner: partner }}
     /> : <p role="alert">이 수업의 학습 도구를 표시하지 못했습니다.</p> : <>
       {safeUrl(content.video) && <Video url={safeUrl(content.video)}/>}
       {safeUrl(content.external) && <a className="btn" target="_blank" rel="noopener noreferrer" href={safeUrl(content.external)}>외부 학습 열기</a>}
@@ -117,6 +102,6 @@ export function ReviewBody({ content, cohort, lesson, student, partner }: { cont
         <div className="reading-copy"><LessonText text={content.body || '학습 콘텐츠를 준비하고 있습니다.'}/></div>
       </section>
     </>}
-    {content.resourceName && <a className="btn" href={reviewUrl(cohort, lesson, student, partner) + '&resource=1'}>{content.resourceName} 내려받기</a>}
+    {content.resourceName && <a className="btn" href={(edition ? editionUrl(edition.enrollment, edition.id, lesson) : reviewUrl(cohort, lesson, student, partner)) + '&resource=1'}>{content.resourceName} 내려받기</a>}
   </>;
 }
