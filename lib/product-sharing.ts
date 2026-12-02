@@ -10,5 +10,5 @@ export function sharingOrigin(host: string | null) {
 
 export function productShareImage(metadata: Record<string, unknown>, origin: string, supabaseUrl: string) {
   const image = imagePreviewUrl(String(metadata.thumbnail_url || metadata.thumbnailUrl || ''), supabaseUrl);
-  return new URL(image || '/og', origin).href;
+  return new URL(image || '/moonshot-challenge-share.jpg', origin).href;
 }

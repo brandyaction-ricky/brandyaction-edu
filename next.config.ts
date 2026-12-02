@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "qitqxizuwmmlhlcgsrqe.supabase.co", pathname: "/storage/v1/object/public/course-assets/**" },
     ],
   },
+  async rewrites() {
+    return [{ source: "/og", destination: "/moonshot-challenge-share.jpg" }];
+  },
   async headers() {
     return [{ source: "/edu-push-sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }, {
       source: "/:path*",
