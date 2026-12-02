@@ -43,9 +43,11 @@
 .lesson-rich-body:not(.ldc-document) .lesson-toggle-drag { display:none; }
 
 /* The study-room reader can be narrow even on a desktop display. */
+.edu-front.edition-reader > section:has(> .edition-guide),
 .edu-front :is(.lesson-blocks, .reading:has(> .reading-copy)) {
   container: lesson-reader / inline-size;
 }
+.edu-front.edition-reader .edition-guide,
 .edu-front :is(.lesson-blocks, .reading) .reading-copy,
 .edu-front .lesson-blocks :is(.lb-prompt pre, .lb-field, .lb-download-info) {
   --lesson-body-size: 1.0625rem;
@@ -56,6 +58,7 @@
   overflow-wrap: anywhere;
 }
 @container lesson-reader (min-width: 38rem) {
+  .edu-front.edition-reader .edition-guide,
   .edu-front :is(.lesson-blocks, .reading) .reading-copy,
   .edu-front .lesson-blocks :is(.lb-prompt pre, .lb-field, .lb-download-info) {
     --lesson-body-size: 1.125rem;
