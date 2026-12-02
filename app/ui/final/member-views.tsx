@@ -191,6 +191,7 @@ function EnrolledCard({
       lessons[0],
     allowed = hasLearningAccess(e),
     graduate = isGraduate(e, c, cohort);
+  const schedule = t(c, "schedule_label") || t(c, "duration_label");
   const thumbnail = safeUrl(c?.thumbnailUrl) || safeUrl(c?.thumbnail_url);
   const [failedThumbnail, setFailedThumbnail] = useState('');
   return (
@@ -207,13 +208,11 @@ function EnrolledCard({
             <Badge>{t(cohort, "name")}</Badge>
           </div>
           <Heading className="mt8">{t(c, "title") || "클래스"}</Heading>
-          <p className="meta">
-            {t(c, "schedule_label") || t(c, "duration_label")}
-          </p>
+          {schedule && <p className="meta">{schedule}</p>}
         </div>
       </div>
       <div className="class-footer">
-        {graduate ? <AlumniResume data={data} enrollment={e} lessons={lessons}/> : blockLearningEnabled ? <EnrollmentLearningOverview data={data} enrollment={e} compact /> : <>
+        {!allowed ? <p className="meta">수강 기간이 끝났거나 수강 권한이 없습니다.</p> : graduate ? <AlumniResume data={data} enrollment={e} lessons={lessons}/> : blockLearningEnabled ? <EnrollmentLearningOverview data={data} enrollment={e} compact /> : <>
         <div className="progress-line">
           <span className="meta">
             {complete.length} / {lessons.length}개 학습 완료 · 현재 공개된 학습 기준
@@ -225,11 +224,10 @@ function EnrolledCard({
           />
         </div>
         <Link
-          className={"btn primary " + (!allowed ? "disabled" : "")}
-          aria-disabled={!allowed}
+          className="btn primary"
           href={"/learn/" + e.id + (next ? "/" + next.id : "")}
         >
-          {allowed ? "학습 이어가기" : "수강 기간 종료"}
+          이어서 학습하기
           <ArrowRight />
         </Link>
         </>}
@@ -1300,30 +1298,34 @@ export function MemberViews({
     case "dashboard":
       content = <><Dashboard data={data} user={user} active={active} blockLearningEnabled={blockLearningEnabled} /><AppInstallCard/></>;
       break;
-    case "classes":
+    case "classes": {
+      const ended = enrollments.filter(enrollment => !hasLearningAccess(enrollment));
       content = (
         <>
-          <Heading
-            title="내 클래스"
-            description="나의 배움과 다음 일정을 확인하세요."
-          />
+          <Heading title="내 클래스" />
           {user.role === 'student' && <PartnerCurriculumLink key={user.id} userId={user.id}/>}
-          {user.role === 'student' && active.some(enrollment => rows(data, 'courses').some(course =>
-            course.id === enrollment.course_id && course.category === 'paid_class')) && (
-            <Link className="btn small" href="/my/profile#learning-reminders">학습 알림 신청 내역</Link>
-          )}
-          {enrollments.map((e) => (
-            <div key={e.id}>
-              <EnrolledCard data={data} enrollment={e} blockLearningEnabled={blockLearningEnabled} heading="h2" />
-              {hasLearningAccess(e) && !isGraduate(e, rows(data, 'courses').find(course => course.id === e.course_id), rows(data, 'cohorts').find(cohort => cohort.id === e.cohort_id)) && (
-                <LiveSchedule data={data} cohortId={t(e, "cohort_id")} />
-              )}
-            </div>
-          ))}
-          {(active.length > 0 || hasMemberResources(data)) && <div className="member-resource-cta">
-            {hasMemberResources(data) && <Link className="btn" href="/my/resources"><Download/> 수강 자료·구매 파일 받기</Link>}
-            {active.length > 0 && <Link className="link" href="/my/missions">내 미션 확인</Link>}
-          </div>}
+          <div className={memberTheme.classList}>
+            {active.map(e => (
+              <div key={e.id}>
+                <EnrolledCard data={data} enrollment={e} blockLearningEnabled={blockLearningEnabled} heading="h2" />
+                {!isGraduate(e, rows(data, 'courses').find(course => course.id === e.course_id), rows(data, 'cohorts').find(cohort => cohort.id === e.cohort_id)) && (
+                  <LiveSchedule data={data} cohortId={t(e, "cohort_id")} />
+                )}
+              </div>
+            ))}
+            {ended.length > 0 && <details className={memberTheme.endedClasses} open={active.length === 0}>
+              <summary>종료된 수강권 ({ended.length})</summary>
+              {ended.map(e => <EnrolledCard key={e.id} data={data} enrollment={e} blockLearningEnabled={blockLearningEnabled} heading="h2" />)}
+            </details>}
+          </div>
+          {(active.length > 0 || hasMemberResources(data)) && <nav className={memberTheme.classTools} aria-label="수강 관리">
+            {hasMemberResources(data) && <Link href="/my/resources">수강 자료·구매 파일 받기</Link>}
+            {active.length > 0 && <Link href="/my/missions">내 미션 확인</Link>}
+            {user.role === 'student' && active.some(enrollment => rows(data, 'courses').some(course =>
+              course.id === enrollment.course_id && course.category === 'paid_class')) && (
+              <Link href="/my/profile#learning-reminders">학습 알림 신청 내역</Link>
+            )}
+          </nav>}
           {!enrollments.length && (
             <Empty title="신청한 클래스가 없습니다.">
               <Link href="/classes">클래스 찾아보기</Link>
@@ -1332,6 +1334,7 @@ export function MemberViews({
         </>
       );
       break;
+    }
     case "missions":
       content = <Missions data={data} active={active} />;
       break;

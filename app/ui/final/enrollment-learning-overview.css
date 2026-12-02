@@ -16,9 +16,11 @@
   inline-size: min(100%, 10rem);
   min-block-size: 3rem;
   padding: .5rem 1rem;
-  justify-content: space-between;
+  justify-content: center;
+  align-items: center;
   gap: .5rem;
 }
+.edu-front .elo-track > p:has(+ .btn.primary) { margin-bottom: .75rem; }
 .edu-front .elo-track > .btn.primary {
   align-self: flex-start;
   margin-top: auto;

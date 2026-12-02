@@ -295,3 +295,37 @@
 .workspace.workspace :global(.elo-course-next) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); }
 .workspace.workspace :global(.elo-course-summary summary) { cursor: pointer; padding-block: .75rem; }
 .workspace.workspace :global(.page-head) { padding-top: 0; margin-bottom: var(--space-5); }
+
+.classList { display: grid; gap: var(--space-5); }
+.workspace.workspace :global(.account-main .page-head):has(~ .classList) { padding-bottom: 0; margin-bottom: var(--space-5); }
+.workspace .classList :global(.class-enrolled) { margin: 0; }
+.classList :global(.class-footer) { min-width: 0; }
+.classList :global(.elo-course-next b) { min-width: 0; overflow-wrap: anywhere; }
+.classList :global(.elo-course-next .btn) { flex: none; }
+.workspace .classList :global(.curriculum-edition-entry) {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-default);
+}
+.classList :global(.curriculum-edition-entry small) { color: var(--text-secondary); }
+.endedClasses > summary {
+  padding-block: var(--space-3);
+  font-weight: 600;
+  cursor: pointer;
+}
+.endedClasses[open] > article { margin-top: var(--space-3); }
+.classTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  margin-top: var(--space-5);
+  border-top: 1px solid var(--border-default);
+}
+.classTools a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
+@media (max-width: 680px) {
+  .workspace .classList :global(.elo-course-next) { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .workspace .classList :global(.elo-course-next .btn) { width: 100%; }
+}

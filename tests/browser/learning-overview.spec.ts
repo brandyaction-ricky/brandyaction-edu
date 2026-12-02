@@ -33,6 +33,23 @@ test('dashboard separates 30-day tracks and offers review while the next week is
     expect(button.width).toBe(160);
     expect(button.height).toBe(48);
   }
+  for (const track of [daily, learning]) {
+    const spacing = await track.locator(':scope > .btn.primary').evaluate(button => {
+      const label = document.createRange();
+      label.selectNodeContents(button.firstChild!);
+      const text = label.getBoundingClientRect();
+      const icon = button.querySelector('svg')!.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      return {
+        gap: icon.left - text.right,
+        imbalance: Math.abs((text.left - box.left) - (box.right - icon.right)),
+        spaceAbove: box.top - button.previousElementSibling!.getBoundingClientRect().bottom,
+      };
+    });
+    expect(spacing.gap).toBeCloseTo(8, 0);
+    expect(spacing.imbalance).toBeLessThan(1);
+    expect(spacing.spaceAbove).toBeGreaterThanOrEqual(12);
+  }
   if ((page.viewportSize()?.width || 0) > 650) expect(Math.abs(reviewButton.y - resumeButton.y)).toBeLessThan(1);
   else expect(Math.abs(reviewButton.x - resumeButton.x)).toBeLessThan(1);
   await daily.getByText('주차별 학습 보기', { exact: true }).click();
@@ -73,10 +90,21 @@ test('failed or missing gate reads offer retry without opening a fallback lesson
   }
 });
 
-test('class cards keep enrollment progress separate and revoked classes cannot open lessons', async ({ page }) => {
+test('class cards keep enrollment progress separate and revoked classes cannot open lessons', async ({ page }, info) => {
+  await page.route('**/api/platform/curriculum-editions?**', route => {
+    const enrollment = new URL(route.request().url()).searchParams.get('enrollment');
+    return route.fulfill({json: {editions: enrollment === 'sample-enrollment' ? [{id: 'new', baseline: false}] : []}});
+  });
   await page.goto('/learning-overview-test?scenario=multiple&view=classes');
   const cards = page.locator('.class-enrolled');
   await expect(cards).toHaveCount(3);
+  const edition = cards.first().getByRole('link', {name:'새 커리큘럼 · 달라진 내용 보기'});
+  await expect(edition).toHaveAttribute('href', '/my/curriculum-editions?enrollment=sample-enrollment');
+  await expect(cards.nth(1).getByRole('link', {name:/새 커리큘럼/})).toHaveCount(0);
+  await expect(cards.nth(2)).toBeHidden();
+  await page.screenshot({path:info.outputPath('class-list-with-edition.png'), fullPage:true});
+  await page.getByText('종료된 수강권 (1)', {exact:true}).click();
+  await expect(cards.nth(2)).toBeVisible();
   const cover = cards.first().locator('img');
   await expect.poll(() => cover.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(cover).toHaveCSS('object-fit', 'contain');
@@ -104,4 +132,21 @@ test('an empty learning plan communicates preparation only once on my page', asy
   await page.goto('/learning-overview-test?scenario=empty');
   const overview = page.locator('.member-learning-intro');
   await expect(overview.getByText('공개된 학습을 준비하고 있습니다.', { exact: true })).toHaveCount(1);
+});
+
+test('scrolling over the class menu moves the page without trapping the wheel', async ({page}) => {
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({width:viewport.width, height:540});
+  await page.goto('/learning-overview-test?scenario=multiple&view=classes&role=admin');
+  const toggle = page.getByRole('button', {name:'마이페이지 메뉴'});
+  if (await toggle.isVisible()) await toggle.click();
+  const menu = page.getByRole('navigation', {name:'마이페이지', exact:true});
+  await menu.getByRole('link', {name:'내 클래스', exact:true}).hover();
+  const before = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+  for (const element of [menu, page.locator('.account-aside')]) {
+    expect(await element.evaluate(el => el.scrollTop)).toBe(0);
+    await expect(element).toHaveCSS('overflow-y', 'visible');
+  }
 });
