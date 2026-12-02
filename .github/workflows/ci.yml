@@ -37,6 +37,18 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "release/moonshot-share-690936b9" ]; then
+            expected_main=511d6c0c4e12699df0e79bc453b4ebb7932ad922
+            reviewed_payload=690936b9cdcae67c61ab126360f71f06227b0c08
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git rev-parse "$reviewed_payload^1")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows supabase vercel.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "release/alumni-resume-5dd8dcb4" ]; then
             expected_main=89c7aba369e89f52707a200b991d40503b112732
             reviewed_payload=5dd8dcb4eff19ccdfed11b8d95eacc4bc85c1f09

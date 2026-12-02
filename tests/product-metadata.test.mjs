@@ -371,7 +371,7 @@ test('published product metadata drives search and sharing titles while an empty
   assert.equal(metadata.title, '검색용 제목 | 브랜디에듀');
   assert.equal(metadata.description, '검색용 설명');
   assert.equal(metadata.openGraph.title, metadata.title);
-  assert.equal(metadata.openGraph.images[0].url, 'https://preview.vercel.app/og');
+  assert.equal(metadata.openGraph.images[0].url, 'https://preview.vercel.app/moonshot-challenge-share.jpg');
   assert.equal(metadata.twitter.card, 'summary_large_image');
   assert.match(columns, /thumbnail_url:metadata->>thumbnail_url/);
   assert.match(columns, /seo_title:metadata->>seo_title/);
@@ -387,7 +387,7 @@ test('published product metadata drives search and sharing titles while an empty
   assert.deepEqual(metadata.twitter.images, ['https://cdn.example/cover.jpg']);
   product = null;
   metadata = await page.generateMetadata({ params });
-  assert.equal(metadata.openGraph.images[0].url, 'https://preview.vercel.app/og');
+  assert.equal(metadata.openGraph.images[0].url, 'https://preview.vercel.app/moonshot-challenge-share.jpg');
   assert.deepEqual(await page.generateMetadata({params:Promise.resolve({path:['admin','products']})}), {title:'운영 관리 | BrandyAction EDU',robots:{index:false,follow:false}});
 });
 
@@ -442,9 +442,9 @@ test('sharing thumbnails resolve public storage and legacy paths; invalid images
   assert.equal(productShareImage({thumbnail_url:'edu/cover.webp'},origin,db),db+'/storage/v1/object/public/course-assets/edu/cover.webp');
   assert.equal(productShareImage({thumbnailUrl:'/images/cover.jpg'},origin,db),origin+'/images/cover.jpg');
   for (const value of ['', 'javascript:alert(1)', '//evil.test/image.jpg', 'https://user:secret@example.com/image.jpg', '../secret.png', '/api/private']) {
-    assert.equal(productShareImage({thumbnail_url:value},origin,db),origin+'/og');
+    assert.equal(productShareImage({thumbnail_url:value},origin,db),origin+'/moonshot-challenge-share.jpg');
   }
-  assert.equal(productShareImage({thumbnail_url:'edu/cover.webp'},origin,''),origin+'/og');
+  assert.equal(productShareImage({thumbnail_url:'edu/cover.webp'},origin,''),origin+'/moonshot-challenge-share.jpg');
 });
 
 
@@ -490,6 +490,8 @@ test('search basics (CEO 11-09): brand titles per section, plain canonical, stru
   const home = await meta([]);
   assert.equal(home.title, EDU_SEO_DEFAULT.title);
   assert.deepEqual(home.alternates, { canonical: '/' });
+  assert.equal(home.openGraph.images[0].url, 'https://preview.vercel.app/moonshot-challenge-share.jpg');
+  assert.deepEqual(home.twitter.images, [home.openGraph.images[0].url]);
   assert.equal(home.openGraph.siteName, '브랜디에듀');
   assert.equal((await meta(['classes'])).title, 'AI 마케팅·AI 자동화 클래스 | 브랜디에듀');
   assert.equal((await meta(['stories'])).title, '고객 이야기 | 브랜디에듀');
