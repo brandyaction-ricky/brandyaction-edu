@@ -49,6 +49,18 @@ jobs:
             exit 0
           fi
 
+          if [ "$head_ref" = "release/staff-question-9c9ac1f1" ]; then
+            expected_main=511d6c0c4e12699df0e79bc453b4ebb7932ad922
+            reviewed_payload=9c9ac1f1723734d9bb0dbcbb9b9b8d07be82ddc6
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git rev-parse "$reviewed_payload^1")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows supabase vercel.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "release/general-inquiry-785f5663" ]; then
             expected_main=63179530670aa81baf577422a19ecdecd10b0f3a
             reviewed_payload=785f56631768ab4358103209f887302e164bbbaa
