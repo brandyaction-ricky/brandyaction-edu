@@ -32,6 +32,7 @@ async function readBody(request: Request) {
 function failure(error: unknown) {
   const e = error as { status?: number; message?: string };
   const known: Record<string, [string, number]> = {
+    EDITION_BASELINE_PINNED: ['기수 기본판으로 고정된 수업입니다. 변경 내용을 초안에 저장한 후 기수별 커리큘럼 판 관리에서 발행해 주세요.',409],
     ALUMNI_PARTICIPATION_CLOSED: ['졸업 후 공식 제출과 멘토 검수는 종료됩니다. 개인 실습은 계속 이용할 수 있습니다.', 403],
     ONGOING_INVALID: ['지속 챌린지는 자체 완료 방식으로 설정하고 일차 진행 번호를 비워 주세요.', 400],
     ONGOING_PERIOD_REQUIRED: ['지속 챌린지의 기간별 답변 화면을 다시 열어 주세요.', 409],
