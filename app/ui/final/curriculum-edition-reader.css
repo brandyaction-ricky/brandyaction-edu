@@ -15,14 +15,14 @@
   width: 100%;
   min-height: 44px;
 }
-.edition-change {
+.edition-notice {
   padding: clamp(1rem, 3vw, 1.5rem);
   margin-block: 1rem;
   border: 1px solid #dbe1e8;
   border-radius: 0.75rem;
   background: white;
 }
-.edition-change h3 {
+.edition-notice h2 {
   margin-top: 0;
 }
 .edition-reader details {
@@ -32,7 +32,7 @@
   cursor: pointer;
   padding-block: 0.65rem;
 }
-.edition-change > p,
+.edition-notice > p,
 .edition-guide > p {
   white-space: pre-line;
 }
@@ -61,3 +61,21 @@
   min-height: 44px;
   white-space: normal;
 }
+
+.edition-outline {
+  list-style: none;
+  padding: 0;
+}
+.edition-outline li, .edition-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.edition-outline li {
+  padding-block: .5rem;
+  border-bottom: 1px solid var(--border-default);
+}
+.edition-outline .btn { flex-shrink: 0; }
+.edition-navigation { margin-block: 1rem; }
+.edition-lesson-title { scroll-margin-top: 5rem; }

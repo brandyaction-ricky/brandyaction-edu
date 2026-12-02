@@ -72,6 +72,9 @@ test('cohort editions pin native lessons and preserve progress while explicitly 
   await f.draft();
   await publish(ref, [note]);
   await publish(ref, [note]);
+  // Apply the upgrade after creating real legacy snapshots.
+  await f.owner(readFileSync(new URL('../supabase/migrations/20261202043250_curriculum_edition_notice.sql', import.meta.url),'utf8'));
+  await publish(ref,[note]);
   const editions = (await f.db.query('select baseline,title from edu_curriculum_editions')).rows;
   assert.equal(editions.filter((e) => e.baseline).length, 2);
   assert.equal(editions.filter((e) => !e.baseline).length, 1);
@@ -109,7 +112,14 @@ test('cohort editions pin native lessons and preserve progress while explicitly 
   const next = randomUUID();
   const guide = { ...note };
   delete guide.authorRevision;
-  await publish(next, [{ ...guide, steps: '수정한 적용 순서' }], ref);
+  const announced = (title, body) => f.rpc('edu_publish_curriculum_edition_with_notice',
+    [f.admin,next,fifth,'새 참고판',[fourth,fifth],JSON.stringify([{ ...guide, steps: '수정한 적용 순서' }]),false,ref,title,body]);
+  await assert.rejects(() => announced('제목',''), /EDITION_INVALID/);
+  await announced('제목','첫 문단\n둘째 문단');
+  await announced('제목','첫 문단\n둘째 문단');
+  await assert.rejects(() => announced('다른 제목','첫 문단\n둘째 문단'), /EDITION_CONFLICT/);
+  assert.deepEqual((await f.db.query('select notice_title,notice_body from edu_curriculum_editions where id=$1',[next])).rows[0],
+    {notice_title:'제목',notice_body:'첫 문단\n둘째 문단'});
   assert.equal(
     (
       await f.db.query('select author_revision from edu_curriculum_edition_lessons where edition_id=$1', [

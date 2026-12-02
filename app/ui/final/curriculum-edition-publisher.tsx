@@ -25,6 +25,8 @@ export function CurriculumEditionPublisher({
   const [baseline, setBaseline] = useState(false);
   const [parent, setParent] = useState('');
   const [title, setTitle] = useState('');
+  const [noticeTitle, setNoticeTitle] = useState('');
+  const [noticeBody, setNoticeBody] = useState('');
   const [selected, select] = useState('');
   const [notes, setNotes] = useState<EditionNote[]>([]);
   const [busy, setBusy] = useState(false);
@@ -44,6 +46,7 @@ export function CurriculumEditionPublisher({
   const complete = Boolean(
     source &&
     title.trim() &&
+    Boolean(noticeTitle.trim()) === Boolean(noticeBody.trim()) &&
     visible.length &&
     (baseline ||
       (audience.length &&
@@ -56,6 +59,8 @@ export function CurriculumEditionPublisher({
       parent: baseline ? null : parent || null,
       source,
       title: title.trim(),
+      noticeTitle: noticeTitle.trim(),
+      noticeBody: noticeBody.trim(),
       audience: baseline ? [source] : audience,
       baseline,
       notes: baseline ? [] : notes,
@@ -76,6 +81,8 @@ export function CurriculumEditionPublisher({
       setNotes([]);
       select('');
       setTitle('');
+      setNoticeTitle('');
+      setNoticeBody('');
       setAudience([]);
       request.current = null;
       listing.retry();
@@ -128,6 +135,16 @@ export function CurriculumEditionPublisher({
             수강생에게 보일 판 이름
             <input maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
+          <fieldset>
+            <legend>판 공지 (선택)</legend>
+            <label className="field">공지 제목
+              <input maxLength={160} value={noticeTitle} required={Boolean(noticeBody.trim())} onChange={(e) => setNoticeTitle(e.target.value)} />
+            </label>
+            <label className="field">공지 본문
+              <textarea rows={6} maxLength={6000} value={noticeBody} required={Boolean(noticeTitle.trim())} onChange={(e) => setNoticeBody(e.target.value)} />
+            </label>
+            {Boolean(noticeTitle.trim()) !== Boolean(noticeBody.trim()) && <p>공지 제목과 본문을 함께 입력해 주세요.</p>}
+          </fieldset>
           {source && (
             <p>
               {text(

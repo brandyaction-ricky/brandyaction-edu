@@ -23,7 +23,7 @@ export async function editionAccess(actor: string, enrollment: string) {
   if (!e || !hasLearningAccess(e)) throw forbidden();
   const query = db
     .from('edu_curriculum_edition_audiences')
-    .select('edition:edu_curriculum_editions!inner(id,title,course_id,created_at,baseline)')
+    .select('edition:edu_curriculum_editions!inner(id,title,course_id,created_at,baseline,notice_title,notice_body)')
     .eq('cohort_id', e.cohort_id)
     .eq('edition.course_id', e.course_id);
   const result = await query;

@@ -1,11 +1,15 @@
 'use client';
 import Link from 'next/link';
 import './curriculum-edition-reader.css';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { editionUrl, type EditionLesson, type EditionSummary } from '@/lib/curriculum-editions';
 import type { ReviewContent } from '@/lib/staff-curriculum-review';
 import { useReviewRead } from './use-review-read';
 import { ReviewBody } from './staff-curriculum-review';
+
+function dayLabel(lesson: EditionLesson) {
+  return lesson.week_number === 0 ? '0주차 OT' : lesson.day_number + '일차';
+}
 
 export function CurriculumEditionReader({ enrollment }: { enrollment: string }) {
   const list = useReviewRead<{ editions: EditionSummary[] }>(editionUrl(enrollment));
@@ -22,7 +26,26 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
     edition && lesson ? editionUrl(enrollment, edition.id, lesson.lesson_id) : '',
   );
   const failure = [list, outline, body].find((r) => r.error);
-  const comparison = lessons.filter((l) => l.summary);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const lastOpened = useRef('');
+  const index = lessons.findIndex((l) => l.lesson_id === selected);
+  useLayoutEffect(() => {
+    if (!selected || !heading.current) return;
+    heading.current.focus({ preventScroll: true });
+    heading.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [selected]);
+  function openLesson(id: string) {
+    lastOpened.current = id;
+    select(id);
+  }
+  function navigation(position: string) {
+    return (
+      <nav className="edition-navigation" aria-label={position + ' 수업 이동'}>
+        <button className="btn" disabled={index <= 0} onClick={() => openLesson(lessons[index - 1].lesson_id)}>← 이전 수업</button>
+        <button className="btn" disabled={index + 1 >= lessons.length} onClick={() => openLesson(lessons[index + 1].lesson_id)}>다음 수업 →</button>
+      </nav>
+    );
+  }
   return (
     <main className="edu-front edition-reader">
       <Link className="btn small" href="/my">
@@ -46,6 +69,7 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
             <select
               value={edition.id}
               onChange={(e) => {
+                lastOpened.current = '';
                 choose(e.target.value);
                 select('');
               }}
@@ -61,54 +85,41 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
           {!outline.data && !outline.error && <p role="status">수업 목록을 불러오고 있습니다.</p>}
           {!lesson && outline.data && (
             <>
-              {comparison.length > 0 && (
-                <section>
-                  <h2>달라진 수업 {comparison.length}개</h2>
-                  {comparison.map((l) => (
-                    <section className="edition-change" key={l.lesson_id}>
-                      <h3>
-                        {l.day_number}일차 · {l.title}
-                      </h3>
-                      <p>{l.summary}</p>
-                      <p>
-                        <b>그대로 쓰는 것</b> · {l.keep_work}
-                      </p>
-                      <p>
-                        <b>적용 순서</b> · {l.apply_steps}
-                      </p>
-                      <button className="btn" onClick={() => select(l.lesson_id)}>
-                        바뀐 수업 열기
-                      </button>
-                    </section>
-                  ))}
+              {edition.notice_title && (
+                <section className="edition-notice">
+                  <h2>{edition.notice_title}</h2>
+                  <p>{edition.notice_body}</p>
                 </section>
               )}
-              <details open={edition.baseline}>
-                <summary>전체 수업 {lessons.length}개</summary>
-                <ul>
-                  {lessons.map((l) => (
-                    <li key={l.lesson_id}>
-                      <button className="btn small" onClick={() => select(l.lesson_id)}>
-                        {l.week_number}주차 · {l.day_number}일차 · {l.title}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
+              <h2>수업 목록</h2>
+              {lessons.length === 0 && <p>현재 열람할 수 있는 수업이 없습니다.</p>}
+              <ol className="edition-outline">
+                {lessons.map((l) => (
+                  <li key={l.lesson_id}>
+                    <span>{dayLabel(l)} · {l.title}</span>
+                    <button className="btn small" aria-label={dayLabel(l) + ' · ' + l.title + ' 열기'}
+                      ref={(node) => { if (node && l.lesson_id === lastOpened.current) node.focus(); }}
+                      onClick={() => openLesson(l.lesson_id)}>열기</button>
+                  </li>
+                ))}
+              </ol>
             </>
           )}
           {lesson && (
             <section key={lesson.lesson_id}>
               <button className="btn small" onClick={() => select('')}>
-                ← 변경 목록
+                ← 수업 목록
               </button>
-              <h2>
-                {lesson.day_number}일차 · {lesson.title}
+              <h2 ref={heading} tabIndex={-1} className="edition-lesson-title">
+                {dayLabel(lesson)} · {lesson.title}
               </h2>
-              {lesson.apply_steps && (
+              {navigation('상단')}
+              {(lesson.summary || lesson.keep_work || lesson.apply_steps) && (
                 <details className="edition-guide">
                   <summary>기존 기수: 내 작업에 적용하기</summary>
-                  <p>{lesson.apply_steps}</p>
+                  {lesson.summary && <><h3>무엇이 바뀌었나요?</h3><p>{lesson.summary}</p></>}
+                  {lesson.keep_work && <><h3>그대로 쓰는 것</h3><p>{lesson.keep_work}</p></>}
+                  {lesson.apply_steps && <><h3>적용 순서</h3><p>{lesson.apply_steps}</p></>}
                 </details>
               )}
               {body.data?.firstChangedBlock && (
@@ -128,6 +139,7 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
               ) : (
                 !body.error && <p role="status">수업을 불러오고 있습니다.</p>
               )}
+              {navigation('하단')}
             </section>
           )}
         </>

@@ -13,13 +13,14 @@ test('a learner can compare a released edition, follow its instructions and retu
     const result = !q.has('edition')
       ? {
           editions: [
-            { id: 'new', title: '질문 실습 개정판', baseline: false },
+            { id: 'new', title: '질문 실습 개정판', baseline: false, notice_title: '새 실습 안내', notice_body: '첫 문단\n다음 문단' },
             { id: 'base', title: '4기 기본판', baseline: true },
           ],
         }
       : !q.has('lesson')
         ? {
             lessons: [
+              { lesson_id: 'ot', title: '시작 안내', week_number: 0, day_number: 1, summary: '', keep_work: '', apply_steps: '' },
               {
                 lesson_id: 'day27',
                 title,
@@ -40,24 +41,30 @@ test('a learner can compare a released edition, follow its instructions and retu
     await route.fulfill({ json: result });
   });
   await page.goto('/curriculum-edition-test');
-  await expect(page.getByRole('heading', { name: '달라진 수업 1개' })).toBeVisible();
-  await expect(page.getByText('작성한 질문 목록', { exact: false })).toBeVisible();
-  for (const text of ['✔ 실제 질문', '✔ 기존 사례', '✔ 출처 확인']) {
-    const note = page.locator('.edition-change > p').filter({ hasText: text });
-    await expect(note).toHaveCSS('white-space', 'pre-line');
-    expect(await note.textContent()).toContain('\n' + text);
-  }
-  await page.getByRole('button', { name: '바뀐 수업 열기' }).click();
+  await expect(page.getByRole('heading', { name: '새 실습 안내' })).toBeVisible();
+  await expect(page.getByText('첫 문단', {exact:false})).toHaveCSS('white-space', 'pre-line');
+  await expect(page.getByRole('heading', { name: '수업 목록' })).toBeVisible();
+  await expect(page.getByText('작성한 질문 목록', {exact:false})).toHaveCount(0);
+  await page.getByRole('button', {name:'0주차 OT · 시작 안내 열기'}).click();
+  await expect(page.getByRole('button', {name:'← 이전 수업'}).first()).toBeDisabled();
+  await page.getByRole('navigation', {name:'하단 수업 이동'}).getByRole('button',{name:'다음 수업 →'}).click();
+  await expect(page.getByRole('heading',{name:'27일차 · 질문 출처 구분하기'})).toBeFocused();
+  await expect(page.getByRole('button', {name:'다음 수업 →'}).first()).toBeDisabled();
   await expect(page.getByText('실제 질문에는 고객이 사용한 표현을 적습니다.')).toBeVisible();
   const guide = page.locator('details.edition-guide');
   const toggle = guide.locator('summary');
-  const steps = guide.locator('p');
+  const steps = guide.locator('p').last();
   await expect(toggle).toHaveText('기존 기수: 내 작업에 적용하기');
   await expect(steps).toBeHidden();
   await toggle.focus();
   await page.keyboard.press('Enter');
   await expect(steps).toBeVisible();
   await expect(steps).toHaveCSS('white-space', 'pre-line');
+  for (const line of ['✔ 실제 질문', '✔ 기존 사례', '✔ 출처 확인']) {
+    const paragraph = guide.locator('p').filter({hasText:line});
+    await expect(paragraph).toHaveCSS('white-space','pre-line');
+    expect(await paragraph.textContent()).toContain('\n'+line);
+  }
   const bodyStyle = await page.locator('.lesson-text-links').evaluate(el => {
     const style = getComputedStyle(el);
     return { size: style.fontSize, color: style.color };
@@ -69,7 +76,7 @@ test('a learner can compare a released edition, follow its instructions and retu
   await expect(steps).toBeHidden();
   await page.getByLabel('열람할 판').selectOption('base');
   await expect(page.getByText('실제 질문에는 고객이 사용한 표현을 적습니다.')).toHaveCount(0);
-  await page.getByRole('button', { name: '6주차 · 27일차 · 4기 질문 모으기' }).click();
+  await page.getByRole('button', { name: '27일차 · 4기 질문 모으기 열기' }).click();
   await expect(page.getByText('기존 질문을 모읍니다.')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
   await expect(page.getByRole('link', { name: '내 학습으로 돌아가기' })).toHaveAttribute('href', '/my');
@@ -90,6 +97,8 @@ test('the editor selects exact content, recipients and a practical transition gu
   await page.getByText('기수별 커리큘럼 판 관리').click();
   await page.getByRole('combobox', { name: '기준 기수', exact: true }).selectOption('five');
   await page.getByLabel('수강생에게 보일 판 이름').fill('질문 구분 개정판');
+  await page.getByLabel('공지 제목').fill('새 실습 안내');
+  await page.getByLabel('공지 본문').fill('첫 문단\n다음 문단');
   await page.getByRole('checkbox', { name: '가상 4기' }).check();
   await page.getByRole('checkbox', { name: '가상 5기' }).check();
   await page.getByLabel('변경 안내를 작성할 수업').selectOption('lesson');
@@ -104,8 +113,42 @@ test('the editor selects exact content, recipients and a practical transition gu
   expect(posts).toHaveLength(1);
   expect(posts[0]).toMatchObject({
     source: 'five',
+    noticeTitle: '새 실습 안내',
+    noticeBody: '첫 문단\n다음 문단',
     baseline: false,
     audience: ['four', 'five'],
     notes: [{ lesson: 'lesson', authorRevision: 'revision' }],
   });
+});
+
+test('all 31 released lessons open in order and the outline restores focus', async ({ page }) => {
+  const lessons = Array.from({ length: 31 }, (_, index) => ({
+    lesson_id: 'id-' + index,
+    title: '수업 ' + index,
+    week_number: Math.ceil(index / 5),
+    day_number: index || 1,
+    summary: '', keep_work: '', apply_steps: '',
+  }));
+  await page.route('**/api/platform/curriculum-editions?**', async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const lesson = query.get('lesson');
+    if (lesson) return route.fulfill({ json: { body: '읽는 본문 ' + lesson, document: null } });
+    if (query.has('edition')) return route.fulfill({ json: { lessons } });
+    return route.fulfill({ json: { editions: [{ id: 'ref', title: '참고판', baseline: false }] } });
+  });
+  await page.goto('/curriculum-edition-test');
+  const outline = page.getByRole('list');
+  await expect(outline.getByRole('button')).toHaveCount(31);
+  await outline.getByRole('button').first().click();
+  for (const [index, lesson] of lessons.entries()) {
+    await expect(page.getByText('읽는 본문 ' + lesson.lesson_id, {exact:true})).toBeVisible();
+    const next = page.getByRole('navigation', {name: index % 2 ? '상단 수업 이동' : '하단 수업 이동'})
+      .getByRole('button', {name:'다음 수업 →'});
+    if (index === lessons.length - 1) await expect(next).toBeDisabled();
+    else await next.click();
+  }
+  await page.getByRole('navigation', {name:'하단 수업 이동'}).getByRole('button', {name:'← 이전 수업'}).click();
+  await expect(page.getByText('읽는 본문 id-29', {exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'← 수업 목록'}).click();
+  await expect(outline.getByRole('button', {name:'29일차 · 수업 29 열기'})).toBeFocused();
 });

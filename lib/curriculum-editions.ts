@@ -5,7 +5,7 @@ export type EditionNote = {
   steps: string;
   authorRevision?: string;
 };
-export type EditionSummary = { id: string; title: string; created_at: string; baseline: boolean };
+export type EditionSummary = { id: string; title: string; created_at: string; baseline: boolean; notice_title: string; notice_body: string };
 export type EditionLesson = {
   lesson_id: string;
   title: string;

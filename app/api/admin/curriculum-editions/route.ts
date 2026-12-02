@@ -62,6 +62,13 @@ export async function POST(request: Request) {
     const actor = await getOperatorUser('products');
     if (!actor) return reply({ error: '상품 관리 권한이 필요합니다.' }, 403);
     const body = await request.json();
+    const noticeTitle = body.noticeTitle ?? '';
+    const noticeBody = body.noticeBody ?? '';
+    if (
+      typeof noticeTitle !== 'string' || typeof noticeBody !== 'string' ||
+      noticeTitle.length > 160 || noticeBody.length > 6000 ||
+      Boolean(noticeTitle.trim()) !== Boolean(noticeBody.trim())
+    ) return reply({ error: '판 공지 제목과 본문을 함께 입력해 주세요.' }, 400);
     if (
       (body.parent != null && !uuid(body.parent)) ||
       !uuid(body.id) ||
@@ -113,11 +120,13 @@ export async function POST(request: Request) {
       if (blocks.active && !blocks.document.blocks.length && !blocks.document.checklist.length)
         return reply({ error: '빈 수업입니다.' }, 400);
     }
-    const result = await db.rpc('edu_publish_curriculum_edition', {
+    const result = await db.rpc('edu_publish_curriculum_edition_with_notice', {
       p_actor: actor.id,
       p_id: body.id,
       p_source: body.source,
       p_title: body.title,
+      p_notice_title: noticeTitle.trim(),
+      p_notice_body: noticeBody.trim(),
       p_audience: body.audience,
       p_notes: body.notes,
       p_baseline: body.baseline,
