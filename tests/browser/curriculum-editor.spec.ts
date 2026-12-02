@@ -36,6 +36,7 @@ async function openLesson(page:Page, second=false) {
 
 test('product picker opens scoped document editing, full week rows work by keyboard and layout fits',async({page,viewport},info)=>{
   await setup(page);await page.goto('/curriculum-editor-test');await openLesson(page);
+  await expect(page.getByRole('button', {name:'질문하기', exact:true})).toHaveCount(0);
   await expect(page.getByRole('textbox',{name:'학습 내용',exact:true})).toBeVisible();
   const header=page.locator('.studio-week-disclosure > summary').first();await header.focus();await page.keyboard.press('Enter');await expect(page.getByRole('button',{name:'1일차 학습 목적 이해하기'})).toBeHidden();await page.keyboard.press('Enter');
   const bounds=await header.boundingBox();expect(bounds!.height).toBeGreaterThanOrEqual(44);

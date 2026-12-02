@@ -156,3 +156,31 @@ test('turning a day from the bottom moves to the new lesson immediately and keep
   await expect(next).toBeDisabled();
   expect(api.writes).toEqual([]);
 });
+
+test('staff can preview a question for the open lesson without submitting anything', async ({ page }) => {
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('/api/') && request.method() !== 'GET') writes.push(request.url());
+  });
+  await backend(page);
+  await page.goto('/staff-curriculum-review-test');
+  const button = page.getByRole('button', { name: '질문하기', exact: true });
+  await expect(button).toBeInViewport();
+  await button.click();
+  const dialog = page.getByRole('dialog', { name: '질문하기 미리보기' });
+  await expect(dialog).toContainText('1주차 · 1일차 · 첫 수업');
+  await dialog.getByLabel('질문 내용').fill('검수용 입력');
+  await expect(dialog.getByRole('button', { name: '질문 등록' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+  await openNav(page);
+  await page.getByRole('button', { name: /DAY 2.*둘째 수업/ }).click();
+  await button.click();
+  await expect(dialog).toContainText('1주차 · 2일차 · 둘째 수업');
+  await expect(dialog.getByLabel('질문 내용')).toHaveValue('');
+  await dialog.getByRole('button', { name: '닫기' }).click();
+  await page.getByRole('button', { name: '학생 기준 잠금 보기' }).click();
+  await expect(page.getByText(/학생 기준으로 잠긴 수업입니다/)).toBeVisible();
+  await expect(button).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
