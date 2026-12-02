@@ -32,6 +32,25 @@
   cursor: pointer;
   padding-block: 0.65rem;
 }
+.edition-change > p,
+.edition-guide > p {
+  white-space: pre-line;
+}
+.edition-reader .edition-guide {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 0 1rem;
+}
+.edition-reader .edition-guide > summary {
+  min-height: 44px;
+  font-weight: 600;
+}
+.edition-reader .edition-guide > p {
+  font-size: inherit;
+  color: inherit;
+  padding-bottom: 1rem;
+}
 .edition-reader li {
   margin-block: 0.5rem;
 }

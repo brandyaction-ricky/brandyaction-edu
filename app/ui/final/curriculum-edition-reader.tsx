@@ -73,7 +73,7 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
                       <p>
                         <b>그대로 쓰는 것</b> · {l.keep_work}
                       </p>
-                      <p style={{ whiteSpace: 'pre-line' }}>
+                      <p>
                         <b>적용 순서</b> · {l.apply_steps}
                       </p>
                       <button className="btn" onClick={() => select(l.lesson_id)}>
@@ -106,9 +106,10 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
                 {lesson.day_number}일차 · {lesson.title}
               </h2>
               {lesson.apply_steps && (
-                <p className="notice" style={{ whiteSpace: 'pre-line' }}>
-                  내 작업에 적용하기 · {lesson.apply_steps}
-                </p>
+                <details className="edition-guide">
+                  <summary>기존 기수: 내 작업에 적용하기</summary>
+                  <p>{lesson.apply_steps}</p>
+                </details>
               )}
               {body.data?.firstChangedBlock && (
                 <a className="btn" href={'#lesson-block-' + body.data.firstChangedBlock}>

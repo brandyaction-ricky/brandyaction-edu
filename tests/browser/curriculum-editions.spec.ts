@@ -25,9 +25,9 @@ test('a learner can compare a released edition, follow its instructions and retu
                 title,
                 week_number: 6,
                 day_number: 27,
-                summary: base ? '' : '실제 질문과 예상 질문을 구분합니다.',
-                keep_work: '작성한 질문 목록',
-                apply_steps: '기존 질문 옆에 출처를 적으세요.',
+                summary: base ? '' : '실제 질문과 예상 질문을 구분합니다.\n\n✔ 실제 질문',
+                keep_work: '작성한 질문 목록\n✔ 기존 사례',
+                apply_steps: '기존 질문 옆에 출처를 적으세요.\n✔ 출처 확인',
               },
             ],
           }
@@ -42,8 +42,31 @@ test('a learner can compare a released edition, follow its instructions and retu
   await page.goto('/curriculum-edition-test');
   await expect(page.getByRole('heading', { name: '달라진 수업 1개' })).toBeVisible();
   await expect(page.getByText('작성한 질문 목록', { exact: false })).toBeVisible();
+  for (const text of ['✔ 실제 질문', '✔ 기존 사례', '✔ 출처 확인']) {
+    const note = page.locator('.edition-change > p').filter({ hasText: text });
+    await expect(note).toHaveCSS('white-space', 'pre-line');
+    expect(await note.textContent()).toContain('\n' + text);
+  }
   await page.getByRole('button', { name: '바뀐 수업 열기' }).click();
   await expect(page.getByText('실제 질문에는 고객이 사용한 표현을 적습니다.')).toBeVisible();
+  const guide = page.locator('details.edition-guide');
+  const toggle = guide.locator('summary');
+  const steps = guide.locator('p');
+  await expect(toggle).toHaveText('기존 기수: 내 작업에 적용하기');
+  await expect(steps).toBeHidden();
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(steps).toBeVisible();
+  await expect(steps).toHaveCSS('white-space', 'pre-line');
+  const bodyStyle = await page.locator('.lesson-text-links').evaluate(el => {
+    const style = getComputedStyle(el);
+    return { size: style.fontSize, color: style.color };
+  });
+  await expect(steps).toHaveCSS('font-size', bodyStyle.size);
+  await expect(steps).toHaveCSS('color', bodyStyle.color);
+  expect((await steps.boundingBox())!.y).toBeGreaterThanOrEqual((await toggle.boundingBox())!.y + (await toggle.boundingBox())!.height);
+  await toggle.click();
+  await expect(steps).toBeHidden();
   await page.getByLabel('열람할 판').selectOption('base');
   await expect(page.getByText('실제 질문에는 고객이 사용한 표현을 적습니다.')).toHaveCount(0);
   await page.getByRole('button', { name: '6주차 · 27일차 · 4기 질문 모으기' }).click();
