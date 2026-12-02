@@ -14,14 +14,14 @@ test('member dashboard uses shared neutral cards and red actions without writes'
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) writes.push(request.url());
   });
   await page.goto('/learning-overview-test?scenario=multiple');
-  const care = page.getByRole('region', { name: '지금 할 일' });
+  const care = page.getByRole('region', { name: '제출한 학습과 피드백' });
   await expect(care).toBeVisible();
   await expect(care).toHaveCSS('background-image', 'none');
   await expect(care).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(care).toHaveCSS('border-radius', '8px');
-  await expect(care.locator('.care-eyebrow')).toHaveCSS('color', 'rgb(201, 35, 45)');
+  await expect(care.getByRole('heading', { name: '제출한 학습과 피드백' })).toBeVisible();
   await expect(care.getByRole('link', { name: '피드백 확인하기' })).toHaveAttribute('href', /\/learn\/enrollment-2\//);
-  await expect(care.getByRole('link', { name: '막혔나요? 질문하기' })).toHaveAttribute('href', '/my/questions');
+  await expect(care.getByRole('link', { name: '막혔나요? 질문하기' })).toHaveCount(0);
   await expect(page.locator('.member-stats .member-stat')).toHaveCount(4);
   for (const button of await care.locator('.btn').all()) {
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -35,9 +35,15 @@ for (const section of ['classes', 'missions', 'orders', 'coupons', 'reviews', 'p
   test(`member shared shell retains navigation and fits ${section}`, async ({ page }, info) => {
     await page.goto(`/learning-overview-test?view=${section}`);
     const nav = page.getByRole('navigation', { name: '마이페이지', exact: true });
+    if (info.project.name !== 'desktop') await page.getByRole('button', {name:'마이페이지 메뉴'}).click();
     await expect(nav).toBeVisible();
-    await expect(nav.locator('a[aria-current="page"]')).toHaveAttribute('href', `/my/${section}`);
+    if (section === 'missions') {
+      await expect(nav.getByRole('link', {name:'내 미션'})).toHaveCount(0);
+      await expect(page.getByRole('heading', {name:'내 미션',exact:true})).toBeVisible();
+    } else {
+      await expect(nav.locator('a[aria-current="page"]')).toHaveAttribute('href', `/my/${section}`);
     await expect(nav.locator('a[aria-current="page"]')).toHaveCSS('color', 'rgb(201, 35, 45)');
+    }
     const aside = page.locator('.account-aside');
     await expect(aside).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(aside).toHaveCSS('border-top-width', '1px');
@@ -47,10 +53,10 @@ for (const section of ['classes', 'missions', 'orders', 'coupons', 'reviews', 'p
       expect(Math.abs(panel.width - 208)).toBeLessThan(2);
       expect(content.x - panel.x - panel.width).toBeGreaterThanOrEqual(31);
     } else {
-      await expect(nav).toHaveCSS('overflow-x', 'auto');
+      await expect(nav).toHaveCSS('overflow-x', 'visible');
       expect(content.y - panel.y - panel.height).toBeGreaterThanOrEqual(15);
-      await nav.locator('a[aria-current="page"]').focus();
-      await expect(nav.locator('a[aria-current="page"]')).toBeFocused();
+      await nav.getByRole('link', {name:'내 클래스',exact:true}).focus();
+      await expect(nav.getByRole('link', {name:'내 클래스',exact:true})).toBeFocused();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`member-${section}.png`), fullPage: true });

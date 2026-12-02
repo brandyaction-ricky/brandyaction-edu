@@ -3,11 +3,11 @@ import { test, expect } from '@playwright/test';
 test('selected member menu stays visible and resources have a current location', async ({ page }, info) => {
   await page.goto('/learning-overview-test?view=resources');
   const nav = page.getByRole('navigation', { name: '마이페이지', exact: true });
-  const active = nav.getByRole('link', { name: '수강 자료·구매 파일' });
-  await expect(active).toHaveAttribute('aria-current', 'page');
-  const a = (await active.boundingBox())!, n = (await nav.boundingBox())!;
-  expect(a.x).toBeGreaterThanOrEqual(n.x - 1);
-  expect(a.x + a.width).toBeLessThanOrEqual(n.x + n.width + 1);
+  if (info.project.name !== 'desktop') await page.getByRole('button', {name:'마이페이지 메뉴'}).click();
+  await expect(nav.getByRole('link', {name:'수강 자료·구매 파일'})).toHaveCount(0);
+  await expect(page.getByRole('heading', {name:'수강 자료·구매 파일',exact:true})).toBeVisible();
+  await expect(page.locator('.account-aside')).toHaveCSS('position', 'static');
+  await expect(nav).toHaveCSS('overflow-y','visible');
   await page.screenshot({ path: info.outputPath('member-resources.png'), fullPage: true });
 });
 

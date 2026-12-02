@@ -49,6 +49,7 @@ export function LearningOverviewFixture() {
   }
   if (scenario === 'single') data.courses[0].has_resources = true;
   if (scenario === 'multiple') {
+    data.courses[0].thumbnail_url = '/brandy-action-logo.png';
     data.enrollments.push({ ...enrollment, id: 'second', course_id: 'second-course', cohort_id: 'second-cohort' }, { ...enrollment, id: 'expired', status: 'revoked' });
     data.courses.push({ id: 'second-course', title: '독립된 다른 과정' });
     data.cohorts.push({ id: 'second-cohort', course_id: 'second-course', name: '별도 기수' });

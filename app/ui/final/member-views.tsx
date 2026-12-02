@@ -43,6 +43,7 @@ import {
   ArrowRight,
   BookOpen,
   ChevronRight,
+  ChevronDown,
   Download,
   FileText,
   LayoutDashboard,
@@ -56,7 +57,7 @@ import {
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   LiveSchedule,
   type Data,
@@ -76,8 +77,6 @@ const accountGroups = [
     [
       ["", "마이페이지", LayoutDashboard],
       ["classes", "내 클래스", BookOpen],
-      ["missions", "내 미션", Target],
-      ["resources", "수강 자료·구매 파일", Download],
       ["questions", process.env.NEXT_PUBLIC_EDU_QUESTION_HUB_ENABLED === "true" ? "질문·답변" : "내 질문", MessageCircle],
     ],
   ],
@@ -192,12 +191,13 @@ function EnrolledCard({
       lessons[0],
     allowed = hasLearningAccess(e),
     graduate = isGraduate(e, c, cohort);
+  const thumbnail = safeUrl(c?.thumbnailUrl) || safeUrl(c?.thumbnail_url);
+  const [failedThumbnail, setFailedThumbnail] = useState('');
   return (
     <article className="class-enrolled">
-      <div className="flex">
-        <div className="cover-mini">
-          <span>BRANDYACTION EDU</span>
-          <b>{t(cohort, "name") || "CLASS"}</b>
+      <div className={memberTheme.classHeader}>
+        <div className={memberTheme.classThumbnail} aria-hidden="true">
+          {thumbnail && failedThumbnail !== thumbnail ? <img src={thumbnail} alt="" loading="lazy" onError={() => setFailedThumbnail(thumbnail)} /> : <BookOpen size={28} />}
         </div>
         <div className="row-text">
           <div className="flex gap8">
@@ -322,14 +322,9 @@ function Dashboard({
       <Heading
         title="마이페이지"
         description={`${user.full_name || "회원"}님, 오늘의 학습과 실행을 이어가세요.`}
-      >
-        <Link className="btn small" href="/my/profile">
-          <UserRound />
-          회원 정보
-        </Link>
-      </Heading>
+      />
       <div className="member-focus-grid">
-        {graduate && e ? <section className="member-learning-intro"><h2>{t(c, 'title')}</h2><p className="meta">{t(cohort, 'name')} · 졸업생</p><AlumniResume data={data} enrollment={e} lessons={lessons}/></section> : blockLearningEnabled && e ? <section className="member-learning-intro"><div className="member-journey-head"><div><span className="member-journey-eyebrow">나의 학습</span><h2>{t(c, "title")}</h2><p className="meta">{t(cohort, "name")} · 현재 공개된 학습을 이어가세요.</p></div>{primaryOverview?.status === 'ready' && <Link className="btn primary" href={'/learn/' + e.id + (upcomingLesson ? '/' + upcomingLesson.id : '')}>{upcomingLesson ? '이어서 학습하기' : '공개된 학습 보기'} <ArrowRight /></Link>}</div><div className="member-next-lesson"><span>다음 학습</span><b>{upcomingLesson ? `${nextAvailableItem?.day ? `DAY ${nextAvailableItem.day} · ` : ''}${t(upcomingLesson, 'title')}` : lessons.length && complete.length === lessons.length ? '현재 공개된 학습을 완료했습니다.' : lessons.length ? '다음 학습을 기다리고 있습니다.' : '공개된 학습을 준비하고 있습니다.'}</b><small>{upcomingLesson ? '이어보기를 눌러 학습을 시작하세요.' : '다음 학습이 열리면 이곳에서 확인할 수 있습니다.'}</small></div><MobileLearningDetails collapsible={primaryOverview?.status === 'ready' && primaryOverview.groups.length > 0}>{visibleWeeks.length > 0 && <><p className="member-scroll-hint">좌우로 밀어 다른 주차를 확인하세요.</p><div className="member-week-journey" aria-label="현재 공개된 주차">{visibleWeeks.map(week => { const weekLessons = lessons.filter(lesson => lesson.week_id === week.id); const weekDone = weekLessons.filter(lesson => complete.some(progress => progress.lesson_id === lesson.id)).length; return <div className={"member-week-step" + (upcomingLesson?.week_id === week.id ? " is-current" : "")} aria-current={upcomingLesson?.week_id === week.id ? "step" : undefined} key={week.id}><span>{num(week, 'week_number') === 0 ? 'W0' : `W${num(week, 'week_number')}`}</span><b>{t(week, 'title')}</b>{upcomingLesson?.week_id === week.id && <span className="member-current-week">현재 학습 주차</span>}<small>{weekDone} / {weekLessons.length}개 완료</small></div>; })}</div></>}{!(primaryOverview?.status === 'ready' && primaryOverview.groups.length === 0) && <EnrollmentLearningOverview data={data} enrollment={e}/>}</MobileLearningDetails></section> : <>
+        {graduate && e ? <section className="member-learning-intro"><h2>{t(c, 'title')}</h2><p className="meta">{t(cohort, 'name')} · 졸업생</p><AlumniResume data={data} enrollment={e} lessons={lessons}/></section> : blockLearningEnabled && e ? <section className="member-learning-intro"><div className="member-journey-head"><div><span className="member-journey-eyebrow">나의 학습</span><h2>{t(c, "title")}</h2><p className="meta">{t(cohort, "name")} · 현재 공개된 학습을 이어가세요.</p></div>{primaryOverview?.status === 'ready' && <Link className="btn primary" href={'/learn/' + e.id + (upcomingLesson ? '/' + upcomingLesson.id : '')}>{upcomingLesson ? '이어서 학습하기' : '공개된 학습 보기'} <ArrowRight /></Link>}</div><div className="member-next-lesson"><span>다음 학습</span><b>{upcomingLesson ? `${nextAvailableItem?.day ? `DAY ${nextAvailableItem.day} · ` : ''}${t(upcomingLesson, 'title')}` : lessons.length && complete.length === lessons.length ? '현재 공개된 학습을 완료했습니다.' : lessons.length ? '다음 학습을 기다리고 있습니다.' : '공개된 학습을 준비하고 있습니다.'}</b></div><MobileLearningDetails collapsible={primaryOverview?.status === 'ready' && primaryOverview.groups.length > 0}>{visibleWeeks.length > 0 && <><p className="member-scroll-hint">좌우로 밀어 다른 주차를 확인하세요.</p><div className="member-week-journey" aria-label="현재 공개된 주차">{visibleWeeks.map(week => { const weekLessons = lessons.filter(lesson => lesson.week_id === week.id); const weekDone = weekLessons.filter(lesson => complete.some(progress => progress.lesson_id === lesson.id)).length; return <div className={"member-week-step" + (upcomingLesson?.week_id === week.id ? " is-current" : "")} aria-current={upcomingLesson?.week_id === week.id ? "step" : undefined} key={week.id}><span>{num(week, 'week_number') === 0 ? 'W0' : `W${num(week, 'week_number')}`}</span><b>{t(week, 'title')}</b>{upcomingLesson?.week_id === week.id && <span className="member-current-week">현재 학습 주차</span>}<small>{weekDone} / {weekLessons.length}개 완료</small></div>; })}</div></>}{!(primaryOverview?.status === 'ready' && primaryOverview.groups.length === 0) && <EnrollmentLearningOverview data={data} enrollment={e}/>}</MobileLearningDetails></section> : <>
         <section className="member-continue">
           <div className="member-kicker">
             이어서 학습하기 <span>{t(cohort, "name") || "MY LEARNING"}</span>
@@ -411,8 +406,9 @@ function Dashboard({
         </>}
       </div>
       {blockLearningEnabled && e && <CurriculumEditionLink enrollment={e.id} label={t(rows(data, "cohorts").find(c => c.id === e.cohort_id), "name")}/>}
-      {blockLearningEnabled && (!active.length || participating.length > 0) && <MemberLearningCare key={user.id} excludeEnrollments={active.filter(item => !participating.includes(item)).map(item => item.id)}/>}
+      {blockLearningEnabled && (!active.length || participating.length > 0) && <MemberLearningCare feedbackOnly key={user.id} excludeEnrollments={active.filter(item => !participating.includes(item)).map(item => item.id)}/>}
       <DiagnosisEntry key={user.id}/>
+      <details className={memberTheme.statsDetails}><summary>학습 현황과 혜택</summary>
       <div className="member-stats">
         {[
           ["수강 중", participating.length, "개", "클래스별 학습 이어가기", "classes"],
@@ -455,10 +451,11 @@ function Dashboard({
           </Link>
         ))}
       </div>
-      <div className="member-lower-grid">
+      </details>
+      {(returned.length > 0 || todo.length > 0 || rows(data, "edu_questions").some(q => q.status === "answered")) && <div className="member-lower-grid">
         <section className="panel member-tasks">
           <div className="panel-head">
-            <h2>지금 확인할 일</h2>
+            <h2>미션과 질문 답변</h2>
             <Link className="link" href="/my/missions">
               내 미션
               <ChevronRight />
@@ -509,11 +506,8 @@ function Dashboard({
                 <ChevronRight />
               </Link>
             ))}
-          {!returned.length && !todo.length && (
-            <p className="panel-body muted">지금 처리할 미션이 없습니다.</p>
-          )}
         </section>
-      </div>
+      </div>}
       {(!blockLearningEnabled || active.length !== 1) && <section className="member-classes">
         <div className="section-head">
           <div>
@@ -1296,21 +1290,8 @@ export function MemberViews({
   ongoingLesson?: string;
   blockLearningEnabled?: boolean;
 }) {
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const showActive = () => {
-      const activeLink = nav.querySelector<HTMLElement>('[aria-current="page"]');
-      if (!activeLink || nav.scrollWidth <= nav.clientWidth) return;
-      const bounds = nav.getBoundingClientRect(), item = activeLink.getBoundingClientRect();
-      if (item.left < bounds.left) nav.scrollLeft += item.left - bounds.left;
-      else if (item.right > bounds.right) nav.scrollLeft += item.right - bounds.right;
-    };
-    showActive();
-    window.addEventListener('resize', showActive);
-    return () => window.removeEventListener('resize', showActive);
-  }, [section]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const staff = user.role === 'admin' || user.role === 'staff';
   const enrollments = rows(data, "enrollments"),
     active = enrollments.filter(enrollment => hasLearningAccess(enrollment));
   let content;
@@ -1339,7 +1320,10 @@ export function MemberViews({
               )}
             </div>
           ))}
-          {hasMemberResources(data) && <div className="member-resource-cta"><Link className="btn" href="/my/resources"><Download/> 수강 자료·구매 파일 받기</Link></div>}
+          {(active.length > 0 || hasMemberResources(data)) && <div className="member-resource-cta">
+            {hasMemberResources(data) && <Link className="btn" href="/my/resources"><Download/> 수강 자료·구매 파일 받기</Link>}
+            {active.length > 0 && <Link className="link" href="/my/missions">내 미션 확인</Link>}
+          </div>}
           {!enrollments.length && (
             <Empty title="신청한 클래스가 없습니다.">
               <Link href="/classes">클래스 찾아보기</Link>
@@ -1392,15 +1376,17 @@ export function MemberViews({
               <p>나의 배움과 실행</p>
             </div>
           </div>
-          <p className="member-scroll-hint" id="member-menu-hint">메뉴를 좌우로 밀어 더 보기 ↔</p>
-          <nav ref={navRef} className="account-nav" aria-label="마이페이지" aria-describedby="member-menu-hint">
-            {["admin", "staff"].includes(user.role) && <Link href="/my/curriculum-review">커리큘럼 전체 검수</Link>}
-            {["admin", "staff"].includes(user.role) && (
-              <Link className="member-mobile-admin-tab" href="/admin">
-                <Settings />
-                운영 관리자
-              </Link>
-            )}
+          <button type="button" className={memberTheme.menuToggle} aria-expanded={menuOpen}
+            aria-controls="member-navigation" onClick={() => setMenuOpen(value => !value)}>
+            마이페이지 메뉴 <ChevronDown size={18} aria-hidden="true" />
+          </button>
+          <div id="member-navigation" className={memberTheme.menuBody} data-open={menuOpen}>
+          <nav className="account-nav" aria-label="마이페이지" onClick={() => setMenuOpen(false)}>
+            {staff && <div className="member-nav-group">
+              <span className="member-nav-label">관리 업무</span>
+              <Link href="/my/curriculum-review"><BookOpen />커리큘럼 전체 검수</Link>
+              <Link href="/admin"><Settings />운영 관리자</Link>
+            </div>}
             {accountGroups.map(([title, links]) => (
               <div className="member-nav-group" key={title}>
                 <span className="member-nav-label">{title}</span>
@@ -1436,12 +1422,7 @@ export function MemberViews({
               <LogOut />
               로그아웃
             </button>
-            {["admin", "staff"].includes(user.role) && (
-              <Link className="btn ghost small" href="/admin">
-                <Settings />
-                운영 관리자
-              </Link>
-            )}
+          </div>
           </div>
         </aside>
         <div className="account-main">{content}</div>

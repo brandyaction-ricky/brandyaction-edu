@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { ChevronRight } from 'lucide-react';
 import './curriculum-edition-reader.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { editionUrl, type EditionLesson, type EditionSummary } from '@/lib/curriculum-editions';
@@ -24,6 +25,8 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
     edition ? editionUrl(enrollment, edition.id) : '',
   );
   const lessons = outline.data?.lessons || [];
+  const changedLessons = lessons.filter((entry) => entry.summary || entry.keep_work || entry.apply_steps);
+  const visibleLessons = changesOnly ? changedLessons : lessons;
   const lesson = lessons.find((l) => l.lesson_id === selected);
   const body = useReviewRead<ReviewContent & { firstChangedBlock?: string }>(
     edition && lesson ? editionUrl(enrollment, edition.id, lesson.lesson_id) : '',
@@ -68,25 +71,27 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
       {list.data && !edition && <p>이 수강권에 공개된 판이 없습니다.</p>}
       {edition && (
         <>
-          <label className="field">
-            열람할 판
-            <select
-              value={edition.id}
-              onChange={(e) => {
-                lastOpened.current = '';
-                setChangesOnly(false);
-                choose(e.target.value);
-                select('');
-              }}
-            >
-              {editions.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.title} · {v.baseline ? '내 기수 기본판' : '참고 열람'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="meta">참고 열람 중에는 내 수업의 답변·진도·이어보기 위치가 유지됩니다.</p>
+          <div className="edition-picker">
+            <label className="field">
+              열람할 판
+              <select
+                value={edition.id}
+                onChange={(e) => {
+                  lastOpened.current = '';
+                  setChangesOnly(false);
+                  choose(e.target.value);
+                  select('');
+                }}
+              >
+                {editions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.title} · {v.baseline ? '내 기수 기본판' : '참고 열람'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="meta">참고 열람 중에는 내 수업의 답변·진도·이어보기 위치가 유지됩니다.</p>
+          </div>
           {!outline.data && !outline.error && <p role="status">수업 목록을 불러오고 있습니다.</p>}
           {!lesson && outline.data && (
             <>
@@ -96,20 +101,27 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
                   <p>{edition.notice_body}</p>
                 </section>
               )}
-              <h2>수업 목록</h2>
-              {lessons.some(l => l.summary || l.keep_work || l.apply_steps) && (
-                <button className="btn small" aria-pressed={changesOnly} onClick={() => setChangesOnly(!changesOnly)}>
-                  {changesOnly ? '전체 수업 보기' : '달라진 내용 보기'}
-                </button>
-              )}
+              <div className="edition-outline-heading">
+                <h2>수업 목록</h2>
+                {changedLessons.length > 0 && (
+                  <div className="edition-filters" role="group" aria-label="수업 목록 필터">
+                    <button type="button" aria-pressed={!changesOnly} onClick={() => setChangesOnly(false)}>전체 수업</button>
+                    <button type="button" aria-pressed={changesOnly} onClick={() => setChangesOnly(true)}>달라진 내용 보기</button>
+                  </div>
+                )}
+              </div>
               {lessons.length === 0 && <p>현재 열람할 수 있는 수업이 없습니다.</p>}
               <ol className="edition-outline">
-                {lessons.filter(l => !changesOnly || l.summary || l.keep_work || l.apply_steps).map((l) => (
+                {visibleLessons.map((l) => (
                   <li key={l.lesson_id}>
-                    <span>{dayLabel(l)} · {l.title}</span>
-                    <button className="btn small" aria-label={dayLabel(l) + ' · ' + l.title + (changesOnly ? ' 바뀐 내용 열기' : ' 열기')}
-                      ref={(node) => { if (node && l.lesson_id === lastOpened.current) node.focus(); }}
-                      onClick={() => openLesson(l.lesson_id, changesOnly)}>{changesOnly ? '바뀐 내용 열기' : '열기'}</button>
+                    <button type="button" className="edition-outline-row"
+                      aria-label={dayLabel(l) + ' · ' + l.title + (changesOnly ? ' 바뀐 내용 열기' : ' 열기')}
+                      ref={(node) => { if (node && l.lesson_id === lastOpened.current && document.activeElement === document.body) node.focus(); }}
+                      onClick={() => openLesson(l.lesson_id, changesOnly)}>
+                      <span className="edition-day">{dayLabel(l)}</span>
+                      <span>{l.title}</span>
+                      <ChevronRight size={18} aria-hidden="true" />
+                    </button>
                   </li>
                 ))}
               </ol>

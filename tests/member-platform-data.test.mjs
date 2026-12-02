@@ -211,6 +211,7 @@ test('dashboard and classes expose only availability of owned purchase files, ne
     assert.equal(data.courses.find(c=>c.id==='expired').has_resources,false);
     assert.doesNotMatch(JSON.stringify(data.courses),/private\.example|videoUrl|digital_sections|"resources"/);
     assert.match(h.calls.find(c=>c.table==='courses').columns,/resources:metadata->product_resources/);
+    assert.match(h.calls.find(c=>c.table==='courses').columns,/thumbnailUrl:metadata->>thumbnailUrl,thumbnail_url:metadata->>thumbnail_url/);
   }
 });
 
