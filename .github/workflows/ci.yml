@@ -37,6 +37,21 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "release/edition-question-4128c59a" ]; then
+            expected_main=bdbf2a447687f1b5c989bed6874c020fde3adbea
+            reviewed_payload=4128c59af6e80eb39f329a3d05fd0cde8c62e19f
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            git merge-base --is-ancestor "$expected_main" "$reviewed_payload"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows vercel.json supabase \
+              ':(exclude)supabase/migrations/20261201094000_cohort_curriculum_editions.sql' \
+              ':(exclude)supabase/migrations/20261202043250_curriculum_edition_notice.sql' \
+              ':(exclude)supabase/migrations/20261202044805_edition_lesson_question.sql'
+            exit 0
+          fi
+
           if [ "$head_ref" = "release/alumni-resume-5dd8dcb4" ]; then
             expected_main=89c7aba369e89f52707a200b991d40503b112732
             reviewed_payload=5dd8dcb4eff19ccdfed11b8d95eacc4bc85c1f09
