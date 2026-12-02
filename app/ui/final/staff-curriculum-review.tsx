@@ -7,6 +7,7 @@ import { type CurriculumReview, type ReviewContent, reviewUrl } from '@/lib/staf
 import { safeUrl } from '@/lib/platform';
 import { LessonBlockView, canRenderLessonBlocks } from './lesson-block-view';
 import { LessonText } from './lesson-text';
+import { StaffQuestionPreview } from './staff-question-preview';
 import { Video } from './primitives';
 import './classroom-surface.css';
 import './staff-curriculum-review.css';
@@ -96,6 +97,8 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
           </>}
         </div>
       </div>
+      {!partner && lesson && canOpen && content.data && <StaffQuestionPreview key={data.cohortId + ':' + lesson.id}
+        lesson={`${lesson.week}주차 · ${lesson.day}일차 · ${lesson.title}`} />}
     </>}
   </div></div>;
 }
