@@ -158,6 +158,24 @@ test('cohort editions pin native lessons and preserve progress while explicitly 
   await publish(withNew, [{ ...guide, lesson: newId }], next);
   assert.equal((await read(f.student, withNew, newId)).rows.length, 1);
   assert.equal((await read(f.student, withNew, unlisted)).rows.length, 0);
+  await f.owner(`create table edu_questions(id uuid primary key default gen_random_uuid(),user_id uuid,course_id uuid,
+    enrollment_id uuid,lesson_id uuid,learning_context text,title text,content text,category text,
+    visibility text,sharing_requested boolean,created_at timestamptz default now());
+    grant select,insert on edu_questions to service_role;`);
+  await f.owner(readFileSync(new URL('../supabase/migrations/20261202044805_edition_lesson_question.sql',import.meta.url),'utf8'));
+  const request = randomUUID();
+  const ask = (actor, lesson, text = '연습 질문') => f.rpc('edu_create_edition_question',
+    [actor,request,f.enrollment,withNew,lesson,text]);
+  await assert.rejects(() => ask(f.other,newId), /EDITION_FORBIDDEN/);
+  await assert.rejects(() => ask(f.student,unlisted), /EDITION_FORBIDDEN/);
+  const saved = await ask(f.student,newId);
+  assert.deepEqual(await ask(f.student,newId), saved);
+  await assert.rejects(() => ask(f.student,newId,'다른 내용'), /QUESTION_REQUEST_REUSED/);
+  const {rows:[question]} = await f.db.query('select * from edu_questions where id=$1',[saved.id]);
+  assert.equal(question.edition_id,withNew);
+  assert.equal(question.lesson_id,newId);
+  assert.equal(question.visibility,'private');
+  assert.ok(question.learning_context.includes('새 수업'));
   await f.db.query('delete from public.visible where cohort_id=$1 and lesson_id=$2', [fourth, a]);
   assert.equal((await read(f.student, withNew, a)).rows.length, 0);
   await f.db.query('update enrollments set revoked_at=now() where id=$1', [f.enrollment]);

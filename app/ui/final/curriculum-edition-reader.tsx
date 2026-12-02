@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { editionUrl, type EditionLesson, type EditionSummary } from '@/lib/curriculum-editions';
 import type { ReviewContent } from '@/lib/staff-curriculum-review';
 import { useReviewRead } from './use-review-read';
+import { EditionLessonQuestion } from './edition-lesson-question';
 import { ReviewBody } from './staff-curriculum-review';
 
 function dayLabel(lesson: EditionLesson) {
@@ -14,6 +15,8 @@ function dayLabel(lesson: EditionLesson) {
 export function CurriculumEditionReader({ enrollment }: { enrollment: string }) {
   const list = useReviewRead<{ editions: EditionSummary[] }>(editionUrl(enrollment));
   const [choice, choose] = useState('');
+  const [changesOnly, setChangesOnly] = useState(false);
+  const [openGuide, setOpenGuide] = useState(false);
   const [selected, select] = useState('');
   const editions = list.data?.editions || [];
   const edition = editions.find((e) => e.id === choice) || editions.find((e) => !e.baseline) || editions[0];
@@ -34,7 +37,8 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
     heading.current.focus({ preventScroll: true });
     heading.current.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [selected]);
-  function openLesson(id: string) {
+  function openLesson(id: string, showChanges = false) {
+    setOpenGuide(showChanges);
     lastOpened.current = id;
     select(id);
   }
@@ -70,6 +74,7 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
               value={edition.id}
               onChange={(e) => {
                 lastOpened.current = '';
+                setChangesOnly(false);
                 choose(e.target.value);
                 select('');
               }}
@@ -92,14 +97,19 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
                 </section>
               )}
               <h2>수업 목록</h2>
+              {lessons.some(l => l.summary || l.keep_work || l.apply_steps) && (
+                <button className="btn small" aria-pressed={changesOnly} onClick={() => setChangesOnly(!changesOnly)}>
+                  {changesOnly ? '전체 수업 보기' : '달라진 내용 보기'}
+                </button>
+              )}
               {lessons.length === 0 && <p>현재 열람할 수 있는 수업이 없습니다.</p>}
               <ol className="edition-outline">
-                {lessons.map((l) => (
+                {lessons.filter(l => !changesOnly || l.summary || l.keep_work || l.apply_steps).map((l) => (
                   <li key={l.lesson_id}>
                     <span>{dayLabel(l)} · {l.title}</span>
-                    <button className="btn small" aria-label={dayLabel(l) + ' · ' + l.title + ' 열기'}
+                    <button className="btn small" aria-label={dayLabel(l) + ' · ' + l.title + (changesOnly ? ' 바뀐 내용 열기' : ' 열기')}
                       ref={(node) => { if (node && l.lesson_id === lastOpened.current) node.focus(); }}
-                      onClick={() => openLesson(l.lesson_id)}>열기</button>
+                      onClick={() => openLesson(l.lesson_id, changesOnly)}>{changesOnly ? '바뀐 내용 열기' : '열기'}</button>
                   </li>
                 ))}
               </ol>
@@ -115,11 +125,11 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
               </h2>
               {navigation('상단')}
               {(lesson.summary || lesson.keep_work || lesson.apply_steps) && (
-                <details className="edition-guide">
-                  <summary>기존 기수: 내 작업에 적용하기</summary>
-                  {lesson.summary && <><h3>무엇이 바뀌었나요?</h3><p>{lesson.summary}</p></>}
-                  {lesson.keep_work && <><h3>그대로 쓰는 것</h3><p>{lesson.keep_work}</p></>}
-                  {lesson.apply_steps && <><h3>적용 순서</h3><p>{lesson.apply_steps}</p></>}
+                <details className="edition-guide" open={openGuide} onToggle={(event) => setOpenGuide(event.currentTarget.open)}>
+                  <summary>무엇이 바뀌었고, 전에 하던 작업은 어떻게 이어가나요?</summary>
+                  {lesson.summary && <><h3>바뀐 내용</h3><p>{lesson.summary}</p></>}
+                  {lesson.keep_work && <><h3>그대로 써도 되는 것</h3><p>{lesson.keep_work}</p></>}
+                  {lesson.apply_steps && <><h3>이어서 할 일</h3><p>{lesson.apply_steps}</p></>}
                 </details>
               )}
               {body.data?.firstChangedBlock && (
@@ -140,6 +150,8 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
                 !body.error && <p role="status">수업을 불러오고 있습니다.</p>
               )}
               {navigation('하단')}
+              {body.data && <EditionLessonQuestion enrollmentId={enrollment} editionId={edition.id}
+                lessonId={lesson.lesson_id} label={edition.title + ' · ' + dayLabel(lesson) + ' · ' + lesson.title} />}
             </section>
           )}
         </>

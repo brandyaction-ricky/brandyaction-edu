@@ -1,3 +1,4 @@
+import { hubBody, hubId, hubError } from '@/lib/question-hub-server';
 import { getAuthenticatedUser } from '@/lib/server-auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { EditionLesson } from '@/lib/curriculum-editions';
@@ -93,4 +94,26 @@ export async function GET(request: Request) {
       forbidden ? 403 : 503,
     );
   }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await getAuthenticatedUser();
+    if (!user) return reply({ error: '로그인이 필요합니다.' }, 401);
+    const body = await hubBody(request);
+    if (typeof body.content !== 'string' || !body.content.trim() || body.content.length > 10000)
+      return reply({ error: '질문 내용을 1~10,000자로 입력해 주세요.' }, 400);
+    const result = await createAdminClient().rpc('edu_create_edition_question', {
+      p_actor: user.id,
+      p_request: hubId(body.requestId),
+      p_enrollment: hubId(body.enrollmentId),
+      p_edition: hubId(body.editionId),
+      p_lesson: hubId(body.lessonId),
+      p_content: body.content.trim(),
+    });
+    if (result.error?.message.includes('EDITION_FORBIDDEN'))
+      return reply({ error: '현재 열람할 수 있는 수업에서 질문해 주세요.' }, 403);
+    if (result.error) throw result.error;
+    return reply({ question: result.data });
+  } catch (error) { return hubError(error); }
 }

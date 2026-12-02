@@ -54,7 +54,7 @@ test('a learner can compare a released edition, follow its instructions and retu
   const guide = page.locator('details.edition-guide');
   const toggle = guide.locator('summary');
   const steps = guide.locator('p').last();
-  await expect(toggle).toHaveText('기존 기수: 내 작업에 적용하기');
+  await expect(toggle).toHaveText('무엇이 바뀌었고, 전에 하던 작업은 어떻게 이어가나요?');
   await expect(steps).toBeHidden();
   await toggle.focus();
   await page.keyboard.press('Enter');
@@ -74,6 +74,11 @@ test('a learner can compare a released edition, follow its instructions and retu
   expect((await steps.boundingBox())!.y).toBeGreaterThanOrEqual((await toggle.boundingBox())!.y + (await toggle.boundingBox())!.height);
   await toggle.click();
   await expect(steps).toBeHidden();
+  await page.getByRole('button', {name:'← 수업 목록'}).click();
+  await page.getByRole('button', {name:'달라진 내용 보기'}).click();
+  await expect(page.getByRole('button',{name:/0주차 OT.*열기/})).toHaveCount(0);
+  await page.getByRole('button', {name:'27일차 · 질문 출처 구분하기 바뀐 내용 열기'}).click();
+  await expect(steps).toBeVisible();
   await page.getByLabel('열람할 판').selectOption('base');
   await expect(page.getByText('실제 질문에는 고객이 사용한 표현을 적습니다.')).toHaveCount(0);
   await page.getByRole('button', { name: '27일차 · 4기 질문 모으기 열기' }).click();
@@ -151,4 +156,38 @@ test('all 31 released lessons open in order and the outline restores focus', asy
   await expect(page.getByText('읽는 본문 id-29', {exact:true})).toBeVisible();
   await page.getByRole('button',{name:'← 수업 목록'}).click();
   await expect(outline.getByRole('button', {name:'29일차 · 수업 29 열기'})).toBeFocused();
+});
+
+test('edition questions keep the open edition and lesson on retries and return to reading', async ({page}) => {
+  const posts: Record<string,unknown>[] = [];
+  await page.route('**/api/platform/curriculum-editions**', async route => {
+    const req = route.request(), url = new URL(req.url());
+    if (req.method() === 'POST') {
+      posts.push(req.postDataJSON());
+      return route.fulfill(posts.length === 1 ? {status:503,json:{error:'등록 결과를 다시 확인해 주세요.'}} : {json:{question:{id:'saved'}}});
+    }
+    const result = url.searchParams.has('lesson') ? {body:'수업 본문',document:null}
+      : url.searchParams.has('edition') ? {lessons:[{lesson_id:'test-lesson',week_number:0,day_number:1,title:'시작하기'}]}
+      : {editions:[{id:'new-edition',title:'새 실습판',baseline:false}]};
+    return route.fulfill({json:result});
+  });
+  await page.goto('/curriculum-edition-test');
+  await page.getByRole('heading',{name:'수업 목록'}).waitFor();
+  const trigger = page.getByRole('button',{name:'질문하기',exact:true});
+  await expect(trigger).toHaveCount(0);
+  await page.getByRole('button',{name:'0주차 OT · 시작하기 열기'}).click();
+  await expect(trigger).toBeInViewport();
+  await trigger.click();
+  const dialog = page.getByRole('dialog',{name:'이 수업에 질문하기'});
+  await expect(dialog.getByText('새 실습판 · 0주차 OT · 시작하기')).toBeVisible();
+  await dialog.getByLabel('질문 내용').fill('시작할 때 어떤 자료를 보나요?');
+  await dialog.getByRole('button',{name:'질문 등록'}).click();
+  await dialog.getByRole('button',{name:'등록 결과 다시 확인'}).click();
+  await expect(dialog.getByRole('status')).toContainText('질문을 등록했어요');
+  expect(posts).toHaveLength(2);
+  expect(posts[0]).toEqual(posts[1]);
+  expect(posts[0]).toMatchObject({editionId:'new-edition',lessonId:'test-lesson',content:'시작할 때 어떤 자료를 보나요?'});
+  await dialog.getByRole('button',{name:'수업 계속 보기'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('수업 본문')).toBeVisible();
 });

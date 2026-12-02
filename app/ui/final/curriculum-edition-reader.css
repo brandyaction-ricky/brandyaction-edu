@@ -79,3 +79,7 @@
 .edition-outline .btn { flex-shrink: 0; }
 .edition-navigation { margin-block: 1rem; }
 .edition-lesson-title { scroll-margin-top: 5rem; }
+
+.edition-reader:has(.floating-learning-question) { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+.edition-question-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.edition-question-form > p { margin: 0; }
