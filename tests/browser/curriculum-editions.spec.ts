@@ -20,8 +20,9 @@ test('a learner can compare a released edition, follow its instructions and retu
       : !q.has('lesson')
         ? {
             lessons: [
-              { outline_notices:[{id:'n',kind:'required',title:'실습 전 필독',body:'실습 안내 본문'}], lesson_id: 'ot', title: '시작 안내', week_number: 0, day_number: 1, summary: '', keep_work: '', apply_steps: '' },
+              { outline_notices:[{id:'start',placement:'before',kind:'notice',title:'시작 전 안내',body:'준비물'}, {id:'n',kind:'required',title:'실습 전 필독',body:'실습 안내 본문'}], lesson_id: 'ot', title: '시작 안내', week_number: 0, day_number: 1, summary: '', keep_work: '', apply_steps: '' },
               {
+                outline_notices:[{id:'end',placement:'after',kind:'notice',title:'마무리 안내',body:'마무리'}],
                 lesson_id: 'day27',
                 title,
                 week_number: 6,
@@ -45,6 +46,11 @@ test('a learner can compare a released edition, follow its instructions and retu
   await expect(page.getByText('첫 문단', {exact:false})).toHaveCSS('white-space', 'pre-line');
   await expect(page.getByRole('heading', { name: '수업 목록' })).toBeVisible();
   await expect(page.getByText('작성한 질문 목록', {exact:false})).toHaveCount(0);
+  const order = await page.locator('.edition-outline').locator('summary, button').allTextContents();
+  expect(order.map(text => text.trim())).toEqual([
+    expect.stringContaining('시작 전 안내'), expect.stringContaining('시작 안내'), expect.stringContaining('실습 전 필독'),
+    expect.stringContaining('질문 출처 구분하기'), expect.stringContaining('마무리 안내'),
+  ]);
   await page.getByText('실습 전 필독', {exact:false}).click();
   await expect(page.getByText('실습 안내 본문')).toBeVisible();
   expect(writes).toEqual([]);

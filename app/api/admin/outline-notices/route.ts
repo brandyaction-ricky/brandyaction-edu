@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     if (!uuid(cohort)) return reply({ error: '기수를 선택해 주세요.' }, 400);
     const rows = await createAdminClient()
       .from('edu_curriculum_outline_notices')
-      .select('id,lesson_id,kind,title,body,published,version')
+      .select('id,lesson_id,placement,kind,title,body,published,version')
       .eq('cohort_id', cohort)
       .order('created_at')
       .order('id');
@@ -35,6 +35,7 @@ export async function POST(request: Request) {
       !uuid(b.id) ||
       !uuid(b.cohort) ||
       !uuid(b.lesson_id) ||
+      (b.placement !== undefined && !['before', 'after'].includes(b.placement)) ||
       !['notice', 'required'].includes(String(b.kind)) ||
       typeof b.title !== 'string' ||
       !b.title.trim() ||
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
     const values = {
       lesson_id: b.lesson_id,
       kind: b.kind,
+      placement: b.placement ?? 'after',
       title: b.title.trim(),
       body: b.body.trim(),
       published: b.published,

@@ -58,7 +58,7 @@ export function AlumniContents({ data, enrollment, lessons, notices, retryNotice
     <h1>전체 커리큘럼</h1>
     <p className="meta">{text(data.courses?.find(row => row.id === enrollment.course_id), 'title')} · {text(data.cohorts?.find(row => row.id === enrollment.cohort_id), 'name')}</p>
     {weeks.map(week => <section key={week.id}><h2>{text(week, 'week_number')}주차 {text(week, 'title')}</h2>
-      <ul>{lessons.filter(row => row.week_id === week.id).map(lesson => <li key={lesson.id}><Link href={'/learn/' + enrollment.id + '/' + lesson.id + '#top'}>
+      <ul>{lessons.filter(row => row.week_id === week.id).map(lesson => <li key={lesson.id}><OutlineNotices placement="before" notices={notices?.filter(n=>n.lesson_id===lesson.id)}/><Link href={'/learn/' + enrollment.id + '/' + lesson.id + '#top'}>
         <span>{curriculumDay(data, lesson)}일차</span><b>{text(lesson, 'title')}</b><ArrowRight aria-hidden="true"/>
       </Link><OutlineNotices notices={notices?.filter(n=>n.lesson_id===lesson.id)}/></li>)}</ul>
     </section>)}

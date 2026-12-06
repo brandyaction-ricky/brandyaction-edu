@@ -122,6 +122,7 @@ test('cohort editions pin native lessons and preserve progress while explicitly 
     [kind==='required' && cohort===fifth ? noticeId : randomUUID(),cohort,lesson,kind,'준비물','줄 하나\n줄 둘',published]);
   const progressionBefore = await f.rpc('edu_read_lesson_progression',[f.student,f.enrollment]);
   await addNotice(fifth,a,'required',true);
+  await f.db.query("update edu_curriculum_outline_notices set placement='before' where id=$1",[noticeId]);
   await addNotice(fifth,a,'notice',false);
   await addNotice(fourth,a,'notice',true);
   assert.deepEqual(await f.rpc('edu_read_lesson_progression',[f.student,f.enrollment]),progressionBefore);
@@ -146,9 +147,9 @@ test('cohort editions pin native lessons and preserve progress while explicitly 
     () => publish(randomUUID(), [{ ...note, lesson: randomUUID() }]),
     /EDITION_(CONFLICT|NOT_PUBLIC)/,
   );
-  await f.db.query('update edu_curriculum_outline_notices set published=false,body=$2 where id=$1',[noticeId,'편집됨']);
+  await f.db.query("update edu_curriculum_outline_notices set published=false,placement='after',body=$2 where id=$1",[noticeId,'편집됨']);
   const frozen=await f.db.query('select outline_notices from edu_read_curriculum_edition_outline_with_notices($1,$2,$3,$4)',[f.student,f.enrollment,next,a]);
-  assert.deepEqual(frozen.rows[0].outline_notices,[{id:noticeId,kind:'required',title:'준비물',body:'줄 하나\n줄 둘'}]);
+  assert.deepEqual(frozen.rows[0].outline_notices,[{id:noticeId,placement:'before',kind:'required',title:'준비물',body:'줄 하나\n줄 둘'}]);
   await assert.rejects(()=>f.db.query('select * from edu_read_curriculum_edition_outline_with_notices($1,$2,$3,null)',[f.other,f.enrollment,next]),/FORBIDDEN/);
   const read = (actor, edition, lesson = null) =>
     f.db.query('select * from edu_read_curriculum_edition_outline($1,$2,$3,$4)', [

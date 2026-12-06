@@ -115,6 +115,7 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
               <ol className="edition-outline">
                 {visibleLessons.map((l) => (
                   <li key={l.lesson_id}>
+                    {!changesOnly && <OutlineNotices placement="before" notices={l.outline_notices}/>}
                     <button type="button" className="edition-outline-row"
                       aria-label={dayLabel(l) + ' · ' + l.title + (changesOnly ? ' 바뀐 내용 열기' : ' 열기')}
                       ref={(node) => { if (node && l.lesson_id === lastOpened.current && document.activeElement === document.body) node.focus(); }}

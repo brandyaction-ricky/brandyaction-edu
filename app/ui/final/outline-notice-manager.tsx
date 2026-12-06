@@ -140,6 +140,7 @@ function NoticeEditor({
                 id: crypto.randomUUID(),
                 kind: 'notice',
                 lesson_id: locations[0].id,
+                placement: 'after',
                 title: '',
                 body: '',
                 published: false,
@@ -155,7 +156,7 @@ function NoticeEditor({
         <fieldset className="outline-notice-manager" disabled={busy}>
           <legend>{draft.version ? '공지 수정' : '새 공지'}</legend>
           <label className="field">
-            어느 수업 다음에 표시할까요?
+            기준 수업
             <select
               value={draft.lesson_id}
               onChange={(e) =>
@@ -170,6 +171,15 @@ function NoticeEditor({
                   {l.label}
                 </option>
               ))}
+            </select>
+          </label>
+          <label className="field">
+            표시 위치
+            <select value={draft.placement ?? 'after'} onChange={(e) =>
+              setDraft({ ...draft, placement: e.target.value === 'before' ? 'before' : 'after' })
+            }>
+              <option value="before">수업 바로 앞</option>
+              <option value="after">수업 바로 뒤</option>
             </select>
           </label>
           <label className="field">

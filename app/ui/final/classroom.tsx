@@ -93,7 +93,7 @@ export function Classroom({
     (e) => e.id === path[1] && hasLearningAccess(e),
   );
   const notices = useOutlineNotices(enrollment?.id);
-  const afterLesson = (id:string) => <OutlineNotices notices={notices.data?.notices.filter(n => n.lesson_id===id)}/>;
+  const lessonNotices = (id: string, placement: 'before' | 'after') => <OutlineNotices placement={placement} notices={notices.data?.notices.filter(n => n.lesson_id===id)}/>;
   const noticeError = notices.error && <button type="button" className="btn" onClick={notices.retry}>목차 공지 다시 불러오기</button>;
   if (!enrollment)
     return (
@@ -328,7 +328,7 @@ export function Classroom({
                 {lessons
                   .filter((l) => l.week_id === w.id)
                   .map((l) => (
-                    <Fragment key={l.id}><Link
+                    <Fragment key={l.id}>{canOpen(l.id) && lessonNotices(l.id, 'before')}<Link
                       className={
                         "lesson-nav " + (l.id === lesson?.id ? "active" : "")
                       }
@@ -347,7 +347,7 @@ export function Classroom({
                         <b>{t(l, "title")}</b>
                         {blockLearningEnabled && <LessonTag label={progression.lessons?.find(gate => gate.lessonId === l.id)?.tagLabel} />}
                       </div>
-                    </Link>{canOpen(l.id) && afterLesson(l.id)}</Fragment>
+                    </Link>{canOpen(l.id) && lessonNotices(l.id, 'after')}</Fragment>
                   ))}
               </section>
             ))}
@@ -359,6 +359,7 @@ export function Classroom({
               <>
                 {graduate && !room && <AlumniReadingPosition enrollment={enrollment.id} lesson={lesson.id}/>}
                 {room?.question}
+                {room && lessonNotices(lesson.id, 'before')}
                 <header ref={startLesson} data-lesson={lesson.id} className="lesson-header">
                   <div className="flex gap8">
                     <Badge>{lessonLabel(lesson.id, num(lesson, "day_number"))}</Badge>
@@ -438,7 +439,7 @@ export function Classroom({
                   ))}
                 </section>}
                 <LessonQuestions key={enrollment.id + ":" + lesson.id} enrollmentId={String(enrollment.id)} lessonId={String(lesson.id)} lessonTitle={t(lesson, "title")} />
-                {room && <>{afterLesson(lesson.id)}{noticeError}</>}
+                {room && <>{lessonNotices(lesson.id, 'after')}{noticeError}</>}
                 {room && <DiagnosisEntry key={enrollment.id} courseId={t(enrollment, 'course_id')}/>}
                 <section className="lesson-review-invite" aria-label="수강 후기 작성"><div><b>이번 수업은 어떠셨나요?</b><p>수강 경험을 다른 분들과 나눠 주세요.</p></div><CourseReviewButton courseId={String(enrollment.course_id)} courseTitle={t(course, 'title')}/></section>
                 <div className="lesson-bottom">

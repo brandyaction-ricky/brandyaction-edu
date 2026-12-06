@@ -5,6 +5,7 @@ create table public.edu_curriculum_outline_notices (
   id uuid primary key,
   cohort_id uuid not null references public.cohorts(id) on delete cascade,
   lesson_id uuid not null references public.curriculum_lessons(id) on delete cascade,
+  placement text not null default 'after' check (placement in ('before','after')),
   kind text not null check (kind in ('notice','required')),
   title text not null check (length(trim(title)) between 1 and 160),
   body text not null check (length(trim(body)) between 1 and 6000),
@@ -34,9 +35,9 @@ create trigger edu_validate_outline_notice before insert or update on public.edu
 for each row execute function edu_private.edu_validate_outline_notice();
 
 create function public.edu_read_outline_notices(p_actor uuid,p_enrollment uuid)
-returns table(id uuid,lesson_id uuid,kind text,title text,body text)
+returns table(id uuid,lesson_id uuid,placement text,kind text,title text,body text)
 language sql stable security invoker set search_path='' as $$
-  select n.id,n.lesson_id,n.kind,n.title,n.body from public.edu_curriculum_outline_notices n
+  select n.id,n.lesson_id,n.placement,n.kind,n.title,n.body from public.edu_curriculum_outline_notices n
   join public.enrollments e on e.cohort_id=n.cohort_id
   join public.cohorts c on c.id=e.cohort_id and c.archived_at is null
   join public.courses course on course.id=c.course_id and course.archived_at is null
@@ -50,7 +51,7 @@ alter table public.edu_curriculum_edition_lessons add column outline_notices jso
 create function edu_private.edu_snapshot_outline_notices() returns trigger
 language plpgsql security invoker set search_path='' as $$
 begin
-  select coalesce(jsonb_agg(jsonb_build_object('id',n.id,'title',n.title,'body',n.body,'kind',n.kind)
+  select coalesce(jsonb_agg(jsonb_build_object('id',n.id,'title',n.title,'body',n.body,'kind',n.kind,'placement',n.placement)
     order by n.created_at,n.id),'[]'::jsonb) into new.outline_notices
   from public.edu_curriculum_outline_notices n join public.edu_curriculum_editions e on e.source_cohort_id=n.cohort_id
   where e.id=new.edition_id and n.lesson_id=new.lesson_id and n.published;

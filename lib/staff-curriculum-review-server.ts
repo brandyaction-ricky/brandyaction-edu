@@ -34,7 +34,7 @@ async function all(db: DB, table: string, columns: string, scope?: [string, stri
 }
 async function publishedOutline(cohort: string, db: DB) {
   const result = await db.from('edu_curriculum_outline_notices')
-    .select('id,lesson_id,kind,title,body').eq('cohort_id',cohort).eq('published',true)
+    .select('id,lesson_id,placement,kind,title,body').eq('cohort_id',cohort).eq('published',true)
     .order('created_at').order('id');
   if (result.error) throw result.error;
   return (result.data || []) as import('./curriculum-outline-notice').PlacedNotice[];

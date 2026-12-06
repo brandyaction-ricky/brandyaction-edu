@@ -1,4 +1,6 @@
+export type NoticePlacement = 'before' | 'after';
 export type OutlineNotice = {
+  placement?: NoticePlacement;
   id: string;
   kind: 'notice' | 'required';
   title: string;

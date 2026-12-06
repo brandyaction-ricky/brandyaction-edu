@@ -1,5 +1,6 @@
 'use client';
 import type {
+  NoticePlacement,
   OutlineNotice,
   PlacedNotice,
 } from '@/lib/curriculum-outline-notice';
@@ -14,8 +15,8 @@ export function useOutlineNotices(enrollment?: string) {
       : '',
   );
 }
-export function OutlineNotices({ notices }: { notices?: OutlineNotice[] }) {
-  return notices?.map((n) => (
+export function OutlineNotices({ notices, placement = 'after' }: { notices?: OutlineNotice[]; placement?: NoticePlacement }) {
+  return notices?.filter(n => (n.placement ?? 'after') === placement).map((n) => (
     <details className="outline-notice" key={n.id}>
       <summary>
         <span>{n.kind === 'required' ? '필독' : '공지'}</span> {n.title}

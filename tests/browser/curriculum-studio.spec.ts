@@ -100,9 +100,11 @@ test('a cohort notice can be inserted, moved, and unpublished independently of l
   await panel.getByRole('button',{name:'저장',exact:true}).click();
   await page.getByRole('button',{name:'공개 · 필독 · 실습 준비물',exact:true}).click();
   const edit=page.getByRole('group',{name:'공지 수정'});
-  await edit.getByLabel('어느 수업 다음에 표시할까요?').selectOption('lesson1');
+  await edit.getByLabel('표시 위치').selectOption('before');
+  await edit.getByLabel('기준 수업').selectOption('lesson1');
   await edit.getByRole('checkbox').uncheck();
   await edit.getByRole('button',{name:'저장',exact:true}).click();
   await expect(page.getByRole('button',{name:'비공개 · 필독 · 실습 준비물',exact:true})).toBeVisible();
   expect(notices[0].lesson_id).toBe('lesson1');
+  expect(notices[0].placement).toBe('before');
 });
