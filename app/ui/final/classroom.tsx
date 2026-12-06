@@ -1,5 +1,7 @@
 "use client";
 import './classroom-surface.css';
+import { Fragment } from 'react';
+import { OutlineNotices, useOutlineNotices } from './outline-notices';
 import { legacyLessonUnlocked } from '@/lib/lesson-completion';
 import { curriculumDay } from '@/lib/curriculum-days';
 import { AlumniContents, AlumniReadingPosition } from './alumni-reading';
@@ -90,6 +92,9 @@ export function Classroom({
   const enrollment = (data.enrollments || []).find(
     (e) => e.id === path[1] && hasLearningAccess(e),
   );
+  const notices = useOutlineNotices(enrollment?.id);
+  const afterLesson = (id:string) => <OutlineNotices notices={notices.data?.notices.filter(n => n.lesson_id===id)}/>;
+  const noticeError = notices.error && <button type="button" className="btn" onClick={notices.retry}>목차 공지 다시 불러오기</button>;
   if (!enrollment)
     return (
       <div className="wrap">
@@ -115,7 +120,7 @@ export function Classroom({
     .sort((a, b) => num(a, "week_number") - num(b, "week_number"));
   const allLessons = enrollmentLessons(data, enrollment);
   if (graduate && !room && !allLessons.some(item => item.id === lessonPathId)) {
-    return loading ? <p role="status">목차를 불러오고 있습니다.</p> : <AlumniContents data={data} enrollment={enrollment} lessons={allLessons}/>;
+    return loading ? <p role="status">목차를 불러오고 있습니다.</p> : <AlumniContents notices={notices.data?.notices} retryNotice={noticeError} data={data} enrollment={enrollment} lessons={allLessons}/>;
   }
   const selectedId = allLessons.find(item => item.id === path[2])?.id || allLessons[0]?.id;
   const selectedGate = progression.lessons?.find(item => item.lessonId === selectedId);
@@ -323,8 +328,7 @@ export function Classroom({
                 {lessons
                   .filter((l) => l.week_id === w.id)
                   .map((l) => (
-                    <Link
-                      key={l.id}
+                    <Fragment key={l.id}><Link
                       className={
                         "lesson-nav " + (l.id === lesson?.id ? "active" : "")
                       }
@@ -343,10 +347,11 @@ export function Classroom({
                         <b>{t(l, "title")}</b>
                         {blockLearningEnabled && <LessonTag label={progression.lessons?.find(gate => gate.lessonId === l.id)?.tagLabel} />}
                       </div>
-                    </Link>
+                    </Link>{canOpen(l.id) && afterLesson(l.id)}</Fragment>
                   ))}
               </section>
             ))}
+            {noticeError}
           </aside>}
           <div id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
             {!room && <LearningProgress complete={lessons.filter(l => completedIds.has(l.id)).length} total={lessons.length} label="현재 공개된 학습 진도"/>}
@@ -367,7 +372,7 @@ export function Classroom({
                   {done && Boolean(complete.find(progress => progress.lesson_id === lesson.id)?.completed_at) && <p className="lesson-completed-at">완료한 날 · {date(complete.find(progress => progress.lesson_id === lesson.id)?.completed_at)}</p>}
                   {!room && <a className="link" href="#lesson-questions">이 수업에 질문 남기기</a>}
                 </header>
-                <LessonContent inRoom={!!room} enabled={blockLearningEnabled} readOnly={graduate} lessonId={lesson.id} enrollmentId={enrollment.id} legacyCompletion={legacyCompletion} onCompleted={() => { if (!completedIds.has(lesson.id)) { setCompletedHere(previous => previous.includes(`${enrollment.id}:${lesson.id}`) ? previous : [...previous, `${enrollment.id}:${lesson.id}`]); progression.reload(); room?.completed(); } }}>
+                <LessonContent inRoom={!!room} enabled={blockLearningEnabled} readOnly={graduate} lessonId={lesson.id} enrollmentId={enrollment.id} legacyCompletion={legacyCompletion} onCompleted={() => { if (!completedIds.has(lesson.id)) { setCompletedHere(previous => previous.includes(`${enrollment.id}:${lesson.id}`) ? previous : [...previous, `${enrollment.id}:${lesson.id}`]); progression.reload(); notices.retry(); room?.completed(); } }}>
                 {safeUrl(content?.vod_url) && (
                   <Video url={t(content, "vod_url")} />
                 )}
@@ -433,6 +438,7 @@ export function Classroom({
                   ))}
                 </section>}
                 <LessonQuestions key={enrollment.id + ":" + lesson.id} enrollmentId={String(enrollment.id)} lessonId={String(lesson.id)} lessonTitle={t(lesson, "title")} />
+                {room && <>{afterLesson(lesson.id)}{noticeError}</>}
                 {room && <DiagnosisEntry key={enrollment.id} courseId={t(enrollment, 'course_id')}/>}
                 <section className="lesson-review-invite" aria-label="수강 후기 작성"><div><b>이번 수업은 어떠셨나요?</b><p>수강 경험을 다른 분들과 나눠 주세요.</p></div><CourseReviewButton courseId={String(enrollment.course_id)} courseTitle={t(course, 'title')}/></section>
                 <div className="lesson-bottom">

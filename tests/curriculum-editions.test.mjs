@@ -115,6 +115,20 @@ test('cohort editions pin native lessons and preserve progress while explicitly 
   const announced = (title, body) => f.rpc('edu_publish_curriculum_edition_with_notice',
     [f.admin,next,fifth,'새 참고판',[fourth,fifth],JSON.stringify([{ ...guide, steps: '수정한 적용 순서' }]),false,ref,title,body]);
   await assert.rejects(() => announced('제목',''), /EDITION_INVALID/);
+  await f.owner(readFileSync(new URL('../supabase/migrations/20261206013746_curriculum_outline_notices.sql',import.meta.url),'utf8'));
+  const noticeId=randomUUID();
+  const addNotice=(cohort,lesson,kind,published)=>f.db.query(
+    'insert into edu_curriculum_outline_notices(id,cohort_id,lesson_id,kind,title,body,published) values($1,$2,$3,$4,$5,$6,$7)',
+    [kind==='required' && cohort===fifth ? noticeId : randomUUID(),cohort,lesson,kind,'준비물','줄 하나\n줄 둘',published]);
+  const progressionBefore = await f.rpc('edu_read_lesson_progression',[f.student,f.enrollment]);
+  await addNotice(fifth,a,'required',true);
+  await addNotice(fifth,a,'notice',false);
+  await addNotice(fourth,a,'notice',true);
+  assert.deepEqual(await f.rpc('edu_read_lesson_progression',[f.student,f.enrollment]),progressionBefore);
+  const liveRead=()=>f.db.query('select * from edu_read_outline_notices($1,$2)',[f.student,f.enrollment]);
+  assert.equal((await liveRead()).rows.length,1);
+  assert.notEqual((await liveRead()).rows[0].id,noticeId);
+  assert.deepEqual((await f.db.query('select outline_notices from edu_curriculum_edition_lessons where edition_id=$1',[ref])).rows[0].outline_notices,[]);
   await announced('제목','첫 문단\n둘째 문단');
   await announced('제목','첫 문단\n둘째 문단');
   await assert.rejects(() => announced('다른 제목','첫 문단\n둘째 문단'), /EDITION_CONFLICT/);
@@ -132,6 +146,10 @@ test('cohort editions pin native lessons and preserve progress while explicitly 
     () => publish(randomUUID(), [{ ...note, lesson: randomUUID() }]),
     /EDITION_(CONFLICT|NOT_PUBLIC)/,
   );
+  await f.db.query('update edu_curriculum_outline_notices set published=false,body=$2 where id=$1',[noticeId,'편집됨']);
+  const frozen=await f.db.query('select outline_notices from edu_read_curriculum_edition_outline_with_notices($1,$2,$3,$4)',[f.student,f.enrollment,next,a]);
+  assert.deepEqual(frozen.rows[0].outline_notices,[{id:noticeId,kind:'required',title:'준비물',body:'줄 하나\n줄 둘'}]);
+  await assert.rejects(()=>f.db.query('select * from edu_read_curriculum_edition_outline_with_notices($1,$2,$3,null)',[f.other,f.enrollment,next]),/FORBIDDEN/);
   const read = (actor, edition, lesson = null) =>
     f.db.query('select * from edu_read_curriculum_edition_outline($1,$2,$3,$4)', [
       actor,
@@ -155,6 +173,14 @@ test('cohort editions pin native lessons and preserve progress while explicitly 
     );
     await f.db.query('insert into visible values ($1,$2)', [fifth, item]);
   }
+  const currentNotice=(await liveRead()).rows[0];
+  const locationBefore=(await f.db.query('select id,day_number from curriculum_lessons order by id')).rows;
+  await f.db.query('update edu_curriculum_outline_notices set lesson_id=$2 where id=$1',[currentNotice.id,newId]);
+  assert.equal((await liveRead()).rows.length,0); // The new anchor is hidden for this cohort.
+  await f.db.query('update edu_curriculum_outline_notices set lesson_id=$2 where id=$1',[currentNotice.id,a]);
+  assert.deepEqual((await liveRead()).rows,[currentNotice]);
+  assert.deepEqual((await f.db.query('select id,day_number from curriculum_lessons order by id')).rows,locationBefore);
+  assert.deepEqual(await f.rpc('edu_read_lesson_progression',[f.student,f.enrollment]),progressionBefore);
   await publish(withNew, [{ ...guide, lesson: newId }], next);
   assert.equal((await read(f.student, withNew, newId)).rows.length, 1);
   assert.equal((await read(f.student, withNew, unlisted)).rows.length, 0);
@@ -178,8 +204,11 @@ test('cohort editions pin native lessons and preserve progress while explicitly 
   assert.ok(question.learning_context.includes('새 수업'));
   await f.db.query('delete from public.visible where cohort_id=$1 and lesson_id=$2', [fourth, a]);
   assert.equal((await read(f.student, withNew, a)).rows.length, 0);
+  assert.equal((await liveRead()).rows.length,0);
   await f.db.query('update enrollments set revoked_at=now() where id=$1', [f.enrollment]);
   await assert.rejects(() => read(f.student, ref), /EDITION_FORBIDDEN/);
   await f.db.exec('reset role; set role authenticated;');
+  await assert.rejects(() => f.db.query('select * from edu_curriculum_outline_notices'), /permission denied/);
+  await assert.rejects(() => f.db.query('select * from edu_read_outline_notices($1,$2)',[f.student,f.enrollment]), /permission denied/);
   await assert.rejects(() => f.db.query('select * from edu_curriculum_edition_lessons'), /permission denied/);
 });

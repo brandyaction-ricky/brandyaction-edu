@@ -32,7 +32,14 @@ async function all(db: DB, table: string, columns: string, scope?: [string, stri
     if (page.length < 500) return result;
   }
 }
-export async function readCurriculumReview(actor: Actor, options: { cohort?: string; enrollment?: string } = {}, db = createAdminClient()): Promise<CurriculumReview> {
+async function publishedOutline(cohort: string, db: DB) {
+  const result = await db.from('edu_curriculum_outline_notices')
+    .select('id,lesson_id,kind,title,body').eq('cohort_id',cohort).eq('published',true)
+    .order('created_at').order('id');
+  if (result.error) throw result.error;
+  return (result.data || []) as import('./curriculum-outline-notice').PlacedNotice[];
+}
+export async function readCurriculumReview(actor: Actor, options: { cohort?: string; enrollment?: string; gatesOnly?: boolean } = {}, db = createAdminClient()): Promise<CurriculumReview> {
   allow(actor);
   let selected = options.cohort || '';
   if (options.enrollment) {
@@ -79,9 +86,10 @@ export async function readCurriculumReview(actor: Actor, options: { cohort?: str
       }
     } catch { studentStateError = true; unlocked.clear(); }
   }
+  const notices=options.gatesOnly ? [] : await publishedOutline(cohortId,db);
   return { cohorts: choices, cohortId, enrollmentId: enrollment?.id || null, studentStateError, lessons: visible.map(l => {
     const week = weeks.find(w => w.id === l.week_id)!;
-    return { id: l.id, title: String(l.title || ''), description: String(l.description || ''), week: Number(week.week_number), weekTitle: String(week.title), day: days.get(l.id) || Number(l.day_number), completed: completed.has(l.id), studentUnlocked: unlocked.has(l.id) };
+    return { notices:notices.filter(n=>n.lesson_id===l.id), id: l.id, title: String(l.title || ''), description: String(l.description || ''), week: Number(week.week_number), weekTitle: String(week.title), day: days.get(l.id) || Number(l.day_number), completed: completed.has(l.id), studentUnlocked: unlocked.has(l.id) };
   }) };
 }
 async function reviewCourseForLesson(actor: Actor, cohortId: string, lessonId: string, student: boolean, db: DB) {
@@ -96,7 +104,7 @@ async function reviewCourseForLesson(actor: Actor, cohortId: string, lessonId: s
   if (visible.error) throw new Error('공개 상태를 확인하지 못했습니다.');
   if (visible.data !== true) reviewFailure('공개된 수업만 검수할 수 있습니다.', 404);
   if (student) {
-    const snapshot = await readCurriculumReview(actor, { cohort: cohortId }, db);
+    const snapshot = await readCurriculumReview(actor, { cohort: cohortId, gatesOnly:true }, db);
     if (snapshot.studentStateError) reviewFailure('학생 기준 잠금 상태를 확인하지 못했습니다.', 503);
     if (!snapshot.lessons.some(l => l.id === lessonId && l.studentUnlocked)) reviewFailure('학생 기준으로 아직 열리지 않은 수업입니다.');
   }
@@ -165,10 +173,11 @@ export async function readPartnerCurriculum(actor: Actor, access?: string, db = 
   const weekById = new Map(liveWeeks.map(w => [w.id, w]));
   visible.sort((a, b) => Number(weekById.get(String(a.week_id))?.week_number) - Number(weekById.get(String(b.week_id))?.week_number)
     || Number(a.day_number) - Number(b.day_number) || a.id.localeCompare(b.id));
+  const notices=await publishedOutline(scope.cohort_id,db);
   return { cohorts: scopes.map(partnerChoice), cohortId: scope.id, enrollmentId: null, studentStateError: false,
     lessons: visible.map(l => {
       const week = weekById.get(String(l.week_id))!;
-      return { id: l.id, title: String(l.title), description: String(l.description || ''), week: Number(week.week_number),
+      return { notices:notices.filter(n=>n.lesson_id===l.id), id: l.id, title: String(l.title), description: String(l.description || ''), week: Number(week.week_number),
         weekTitle: String(week.title), day: days.get(l.id) ?? Number(l.day_number), completed: false, studentUnlocked: true, updatedAt: String(l.updated_at || '') };
     }),
   };

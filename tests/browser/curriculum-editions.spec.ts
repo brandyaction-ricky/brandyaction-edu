@@ -20,7 +20,7 @@ test('a learner can compare a released edition, follow its instructions and retu
       : !q.has('lesson')
         ? {
             lessons: [
-              { lesson_id: 'ot', title: '시작 안내', week_number: 0, day_number: 1, summary: '', keep_work: '', apply_steps: '' },
+              { outline_notices:[{id:'n',kind:'required',title:'실습 전 필독',body:'실습 안내 본문'}], lesson_id: 'ot', title: '시작 안내', week_number: 0, day_number: 1, summary: '', keep_work: '', apply_steps: '' },
               {
                 lesson_id: 'day27',
                 title,
@@ -45,6 +45,9 @@ test('a learner can compare a released edition, follow its instructions and retu
   await expect(page.getByText('첫 문단', {exact:false})).toHaveCSS('white-space', 'pre-line');
   await expect(page.getByRole('heading', { name: '수업 목록' })).toBeVisible();
   await expect(page.getByText('작성한 질문 목록', {exact:false})).toHaveCount(0);
+  await page.getByText('실습 전 필독', {exact:false}).click();
+  await expect(page.getByText('실습 안내 본문')).toBeVisible();
+  expect(writes).toEqual([]);
   await page.getByRole('button', {name:'0주차 OT · 시작 안내 열기'}).click();
   await expect(page.getByRole('button', {name:'← 이전 수업'}).first()).toBeDisabled();
   await page.getByRole('navigation', {name:'하단 수업 이동'}).getByRole('button',{name:'다음 수업 →'}).click();

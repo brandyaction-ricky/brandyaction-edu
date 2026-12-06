@@ -8,6 +8,7 @@ const id=n=>`11111111-1111-4111-8111-${String(n).padStart(12,'0')}`;
 const actor=(role='staff',status='active')=>({id:id(1),role,status});
 function fixture(){
  const tables={
+  edu_curriculum_outline_notices:[{id:id(50),cohort_id:id(3),lesson_id:id(6),kind:"required",title:"참고",body:"가상 본문",published:true}],
   courses:[{id:id(2),title:'과정',category:'paid_class',archived_at:null}],
   cohorts:[{id:id(3),course_id:id(2),name:'1기',status:'active',archived_at:null},{id:id(4),course_id:id(2),name:'2기',status:'active',archived_at:null}],
   curriculum_weeks:[{id:id(5),course_id:id(2),week_number:1,title:'첫 주',is_published:true,archived_at:null}],

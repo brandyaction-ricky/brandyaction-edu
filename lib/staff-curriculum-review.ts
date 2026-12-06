@@ -2,7 +2,7 @@ import type { PublicBlockDocument } from './lesson-blocks';
 export function canReviewCurriculum(actor: { role?: string; status?: string } | null | undefined) {
   return actor?.status === 'active' && (actor.role === 'admin' || actor.role === 'staff');
 }
-export type ReviewLesson = { id: string; title: string; description: string; week: number; weekTitle: string; day: number; completed: boolean; studentUnlocked: boolean; updatedAt?: string };
+export type ReviewLesson = { notices?: import('./curriculum-outline-notice').PlacedNotice[]; id: string; title: string; description: string; week: number; weekTitle: string; day: number; completed: boolean; studentUnlocked: boolean; updatedAt?: string };
 export type CurriculumReview = {
   cohorts: { id: string; title: string; courseId: string }[];
   cohortId: string; enrollmentId: string | null; lessons: ReviewLesson[];

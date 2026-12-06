@@ -13,6 +13,7 @@ function dayLabel(lesson: EditionLesson) {
   return lesson.week_number === 0 ? '0주차 OT' : lesson.day_number + '일차';
 }
 
+import { OutlineNotices } from './outline-notices';
 export function CurriculumEditionReader({ enrollment }: { enrollment: string }) {
   const list = useReviewRead<{ editions: EditionSummary[] }>(editionUrl(enrollment));
   const [choice, choose] = useState('');
@@ -122,6 +123,7 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
                       <span>{l.title}</span>
                       <ChevronRight size={18} aria-hidden="true" />
                     </button>
+                    {!changesOnly && <OutlineNotices notices={l.outline_notices}/>}
                   </li>
                 ))}
               </ol>

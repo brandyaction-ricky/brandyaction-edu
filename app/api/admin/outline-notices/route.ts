@@ -1,0 +1,79 @@
+import { getOperatorUser } from '@/lib/operator-permissions';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { uuid } from '@/lib/edu-workflows';
+import { hubBody, hubError } from '@/lib/question-hub-server';
+
+const reply = (body: unknown, status = 200) =>
+  Response.json(body, {
+    status,
+    headers: { 'Cache-Control': 'private, no-store' },
+  });
+export async function GET(request: Request) {
+  try {
+    if (!(await getOperatorUser('products')))
+      return reply({ error: '상품 관리 권한이 필요합니다.' }, 403);
+    const cohort = new URL(request.url).searchParams.get('cohort');
+    if (!uuid(cohort)) return reply({ error: '기수를 선택해 주세요.' }, 400);
+    const rows = await createAdminClient()
+      .from('edu_curriculum_outline_notices')
+      .select('id,lesson_id,kind,title,body,published,version')
+      .eq('cohort_id', cohort)
+      .order('created_at')
+      .order('id');
+    if (rows.error) throw rows.error;
+    return reply({ notices: rows.data });
+  } catch {
+    return reply({ error: '공지 목록을 불러오지 못했습니다.' }, 503);
+  }
+}
+export async function POST(request: Request) {
+  try {
+    if (!(await getOperatorUser('products')))
+      return reply({ error: '상품 관리 권한이 필요합니다.' }, 403);
+    const b = await hubBody(request);
+    if (
+      !uuid(b.id) ||
+      !uuid(b.cohort) ||
+      !uuid(b.lesson_id) ||
+      !['notice', 'required'].includes(String(b.kind)) ||
+      typeof b.title !== 'string' ||
+      !b.title.trim() ||
+      b.title.length > 160 ||
+      typeof b.body !== 'string' ||
+      !b.body.trim() ||
+      b.body.length > 6000 ||
+      typeof b.published !== 'boolean' ||
+      typeof b.version !== 'number' ||
+      !Number.isSafeInteger(b.version) ||
+      b.version < 0
+    )
+      return reply({ error: '기수, 위치, 제목과 본문을 확인해 주세요.' }, 400);
+    const values = {
+      lesson_id: b.lesson_id,
+      kind: b.kind,
+      title: b.title.trim(),
+      body: b.body.trim(),
+      published: b.published,
+    };
+    const table = createAdminClient().from('edu_curriculum_outline_notices');
+    const write = b.version
+      ? table
+          .update(values)
+          .eq('cohort_id', b.cohort)
+          .eq('id', b.id)
+          .eq('version', b.version)
+      : table.insert({ ...values, id: b.id, cohort_id: b.cohort });
+    const result = await write.select('id').maybeSingle();
+    if (result.error?.message.includes('INVALID_OUTLINE_LOCATION'))
+      return reply({ error: '이 기수의 수업을 선택해 주세요.' }, 400);
+    if (result.error?.code === '23505' || (!result.error && !result.data))
+      return reply(
+        { error: '공지 목록을 다시 열어 최신 내용을 확인해 주세요.' },
+        409,
+      );
+    if (result.error) throw result.error;
+    return reply({ id: b.id });
+  } catch (error) {
+    return hubError(error);
+  }
+}

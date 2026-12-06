@@ -1,4 +1,6 @@
 'use client';
+import { Fragment } from 'react';
+import { OutlineNotices } from './outline-notices';
 import Link from 'next/link';
 import { editionUrl } from '@/lib/curriculum-editions';
 import dynamic from 'next/dynamic';
@@ -68,7 +70,7 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
           {[...new Set(data.lessons.map(l => l.week))].map(week => <section className="lesson-week" key={week}><div className="lesson-week-title">WEEK {week} · {data.lessons.find(l => l.week === week)?.weekTitle}</div>
             {data.lessons.filter(l => l.week === week).map(l => {
               const locked = student && (data.studentStateError || !l.studentUnlocked);
-              return <button key={l.id} className={'lesson-nav ' + (l.id === lesson?.id ? 'active' : '')} aria-current={l.id === lesson?.id ? 'page' : undefined} aria-disabled={locked} onClick={() => { if (!locked && (l.id !== lesson?.id || navOpen)) openLesson(l.id); }}>{l.completed ? <Check/> : <Play/>}<span><span className="meta">DAY {l.day}{locked ? ' · 잠김' : ''}</span><b>{l.title}</b></span></button>;
+              return <Fragment key={l.id}><button className={'lesson-nav ' + (l.id === lesson?.id ? 'active' : '')} aria-current={l.id === lesson?.id ? 'page' : undefined} aria-disabled={locked} onClick={() => { if (!locked && (l.id !== lesson?.id || navOpen)) openLesson(l.id); }}>{l.completed ? <Check/> : <Play/>}<span><span className="meta">DAY {l.day}{locked ? ' · 잠김' : ''}</span><b>{l.title}</b></span></button>{!locked && <OutlineNotices notices={l.notices}/>}</Fragment>;
             })}</section>)}
         </aside>
         <div ref={reader} id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
