@@ -13,6 +13,7 @@ function dayLabel(lesson: EditionLesson) {
   return lesson.week_number === 0 ? '0주차 OT' : lesson.day_number + '일차';
 }
 
+import { OutlineNotices } from './outline-notices';
 export function CurriculumEditionReader({ enrollment }: { enrollment: string }) {
   const list = useReviewRead<{ editions: EditionSummary[] }>(editionUrl(enrollment));
   const [choice, choose] = useState('');
@@ -114,6 +115,7 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
               <ol className="edition-outline">
                 {visibleLessons.map((l) => (
                   <li key={l.lesson_id}>
+                    {!changesOnly && <OutlineNotices placement="before" notices={l.outline_notices}/>}
                     <button type="button" className="edition-outline-row"
                       aria-label={dayLabel(l) + ' · ' + l.title + (changesOnly ? ' 바뀐 내용 열기' : ' 열기')}
                       ref={(node) => { if (node && l.lesson_id === lastOpened.current && document.activeElement === document.body) node.focus(); }}
@@ -122,6 +124,7 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
                       <span>{l.title}</span>
                       <ChevronRight size={18} aria-hidden="true" />
                     </button>
+                    {!changesOnly && <OutlineNotices notices={l.outline_notices}/>}
                   </li>
                 ))}
               </ol>

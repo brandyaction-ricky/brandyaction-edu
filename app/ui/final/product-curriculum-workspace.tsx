@@ -14,6 +14,7 @@ import { LessonText } from "./lesson-text";
 import { LessonBodyEditor } from "./lesson-body-editor";
 import { lessonBodyHasText } from "@/lib/lesson-body";
 import { useUnsavedLearningChanges } from "./use-unsaved-learning-changes";
+import { OutlineNoticeManager } from './outline-notice-manager';
 import { CurriculumEditionPublisher } from './curriculum-edition-publisher';
 import { CurriculumCopyPanel } from "./curriculum-copy-panel";
 import { LessonCurriculumImport } from "./lesson-curriculum-import";
@@ -398,6 +399,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
       <details><summary>공개 범위와 등록 방법</summary><p>주차와 학습 본문을 저장·공개한 다음, ‘공개 범위 확인’에서 기수를 골라 수강생에게 보여 줄 항목을 체크합니다.</p><p>본문 공개 설정은 모든 기수의 콘텐츠 준비 상태입니다. 기수별 공개 범위를 끄면 해당 기수의 수강생에게 보이지 않습니다. 무료 미리보기는 별도 설정입니다.</p><p>가격과 모집·교육 일정은 기수·회차 탭에서 관리합니다. 기본판으로 고정한 수업은 새 참고판에서 개정할 수 있습니다.</p></details>
     </section>
     <div className={studio ? "studio-import-actions" : undefined}>
+      <OutlineNoticeManager key={'notices-'+course.id} cohorts={(curriculum.cohorts || []).filter(c=>c.course_id===course.id && !c.archived_at)} weeks={weeks} lessons={lessons} data={curriculum}/>
       <CurriculumEditionPublisher key={course.id} course={course.id} data={curriculum}/>
       <details className="curriculum-copy-disclosure"><summary>기존 커리큘럼 불러오기</summary><CurriculumCopyPanel targetId={String(course.id)} eligible={t(course, "status") === "draft" && !(curriculum.curriculum_weeks || []).length && resourceCount === 0} disabled={saving} dirty={productDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onCopied={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>
       {process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' && <details><summary>외부 커리큘럼 가져오기</summary><LessonCurriculumImport key={String(course.id)} courseId={String(course.id)} disabled={saving || productDirty || contentDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onImported={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>}

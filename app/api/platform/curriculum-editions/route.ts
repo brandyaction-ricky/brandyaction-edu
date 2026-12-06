@@ -27,7 +27,7 @@ export async function GET(request: Request) {
       return reply({ error: '열람 주소를 확인해 주세요.' }, 400);
     if (!edition) return reply({ editions: await editionAccess(actor.id, enrollment) });
     const db = createAdminClient();
-    const outline = await db.rpc('edu_read_curriculum_edition_outline', {
+    const outline = await db.rpc('edu_read_curriculum_edition_outline_with_notices', {
       p_actor: actor.id,
       p_enrollment: enrollment,
       p_edition: edition,
