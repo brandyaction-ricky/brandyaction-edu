@@ -61,11 +61,11 @@ test('mobile progress disclosure preserves links and desktop visibility across r
   await toggle.click();
   await expect(body.getByRole('link', { name: '일반 학습 이어서 학습하기' })).toHaveAttribute('href', '/learn/sample-enrollment/intro');
   await expect(body.locator('[aria-current=step]')).toContainText('현재 학습 주차');
-  await expect(page.locator('#member-menu-hint')).toBeVisible();
+  await expect(page.getByRole('button', { name:'마이페이지 메뉴' })).toBeVisible();
   await toggle.click();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(body).toBeVisible();
-  await expect(toggle).toBeHidden();
+  await expect(body).toBeHidden();
+  await expect(toggle).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(body).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

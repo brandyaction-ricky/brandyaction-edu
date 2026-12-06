@@ -14,6 +14,8 @@ import { LessonText } from "./lesson-text";
 import { LessonBodyEditor } from "./lesson-body-editor";
 import { lessonBodyHasText } from "@/lib/lesson-body";
 import { useUnsavedLearningChanges } from "./use-unsaved-learning-changes";
+import { OutlineNoticeManager } from './outline-notice-manager';
+import { CurriculumEditionPublisher } from './curriculum-edition-publisher';
 import { CurriculumCopyPanel } from "./curriculum-copy-panel";
 import { LessonCurriculumImport } from "./lesson-curriculum-import";
 import { ProductMissionWorkspace } from "./product-mission-workspace";
@@ -389,14 +391,16 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
   return <div className={"section-pad product-curriculum-workspace" + (studio ? " curriculum-workspace--direct" : "") + (focusMode ? " studio-focus-mode" : "")}>
     {studio && <section className="studio-writing-guide" aria-label="수업 작성 안내"><div><b>수업 작성 순서</b><p>① 목차에서 수업 선택 → ② 내용 작성·저장 → ③ 미리보기·공개 범위 확인</p></div><button type="button" className="btn" aria-pressed={focusMode} disabled={!selectedLesson && !focusMode} onClick={() => setFocusMode(value => !value)}>{focusMode ? '목차·설정 다시 보기' : '수업 작성에 집중'}</button></section>}
     {!studio && <><h2>상품별 커리큘럼</h2><Link className="btn primary" href={`/admin/learning?course=${encodeURIComponent(String(course.id))}`}>커리큘럼 편집 바로 열기</Link></>}
-    <p hidden={Boolean(studio)} className="meta">학습 편집을 선택해 본문·영상·자료와 미션을 함께 관리합니다. 같은 상품의 기수는 본문을 공유하고, 수강생 공개 범위는 기수별로 정합니다.</p>
+    <p hidden={Boolean(studio)} className="meta">학습 편집을 선택해 본문·영상·자료와 미션을 함께 관리합니다. 기수별 공개 범위를 정하고, 수업을 개정할 때는 참고판을 발행할 기수를 선택하세요.</p>
     <section hidden={Boolean(studio)} className="product-curriculum-guide" aria-label="학습 공개 상태">
       <div className="curriculum-readiness"><h3>학습 본문 준비 상태</h3>{!loading && !readError && <span role="status">본문 공개 주차 <b>{publishedWeeks.length}개</b> · 본문 공개 학습 <b>{publishedLessons.length}개</b></span>}</div>
       <p>{loading || readError ? "커리큘럼을 정상적으로 불러온 뒤 준비 상태를 확인할 수 있습니다." : publishedWeeks.length && publishedLessons.length ? "본문이 준비된 학습이 있습니다. 실제 수강생 공개 여부는 기수별 공개 범위에서 확인해 주세요." : "아직 공개 가능한 학습 본문이 없습니다. 수업 준비가 끝나면 주차와 일차의 본문을 각각 공개해 주세요."}</p>
       <p>커리큘럼이 비공개여도 상품 모집과 결제를 진행할 수 있습니다. 판매 설정은 기본·판매 탭에서 확인하세요.</p>
-      <details><summary>공개 범위와 등록 방법</summary><p>주차와 학습 본문을 저장·공개한 다음, ‘공개 범위 확인’에서 기수를 골라 수강생에게 보여 줄 항목을 체크합니다.</p><p>본문 공개 설정은 모든 기수의 콘텐츠 준비 상태입니다. 기수별 공개 범위를 끄면 해당 기수의 수강생에게 보이지 않습니다. 무료 미리보기는 별도 설정입니다.</p><p>가격과 모집·교육 일정은 기수·회차 탭에서 관리합니다. 같은 상품의 기수는 본문을 공유합니다.</p></details>
+      <details><summary>공개 범위와 등록 방법</summary><p>주차와 학습 본문을 저장·공개한 다음, ‘공개 범위 확인’에서 기수를 골라 수강생에게 보여 줄 항목을 체크합니다.</p><p>본문 공개 설정은 모든 기수의 콘텐츠 준비 상태입니다. 기수별 공개 범위를 끄면 해당 기수의 수강생에게 보이지 않습니다. 무료 미리보기는 별도 설정입니다.</p><p>가격과 모집·교육 일정은 기수·회차 탭에서 관리합니다. 기본판으로 고정한 수업은 새 참고판에서 개정할 수 있습니다.</p></details>
     </section>
     <div className={studio ? "studio-import-actions" : undefined}>
+      <OutlineNoticeManager key={'notices-'+course.id} cohorts={(curriculum.cohorts || []).filter(c=>c.course_id===course.id && !c.archived_at)} weeks={weeks} lessons={lessons} data={curriculum}/>
+      <CurriculumEditionPublisher key={course.id} course={course.id} data={curriculum}/>
       <details className="curriculum-copy-disclosure"><summary>기존 커리큘럼 불러오기</summary><CurriculumCopyPanel targetId={String(course.id)} eligible={t(course, "status") === "draft" && !(curriculum.curriculum_weeks || []).length && resourceCount === 0} disabled={saving} dirty={productDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onCopied={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>
       {process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' && <details><summary>외부 커리큘럼 가져오기</summary><LessonCurriculumImport key={String(course.id)} courseId={String(course.id)} disabled={saving || productDirty || contentDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onImported={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>}
     </div>

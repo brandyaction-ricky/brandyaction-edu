@@ -44,5 +44,14 @@ export function EnrollmentLearningOverview({ data, enrollment, compact = false }
   if (overview.status === 'inactive') return <p>수강 기간이 끝났거나 수강 권한이 없습니다.</p>;
   if (overview.status === 'error') return <div className="elo-error"><p role="alert">학습 진행 상태를 확인하지 못했습니다. 수업을 다시 불러와 주세요.</p><button className="btn small" onClick={() => window.location.reload()}>학습 상태 다시 불러오기</button></div>;
   if (!overview.groups.length) return <p>공개된 학습을 준비하고 있습니다.</p>;
-  return <div className={'enrollment-learning-overview' + (compact ? ' elo-compact' : '')}>{overview.groups.map(group => <Track key={group.key} group={group} enrollmentId={enrollment.id} compact={compact}/>)}</div>;
+  const tracks = <div className={'enrollment-learning-overview' + (compact ? ' elo-compact' : '')}>{overview.groups.map(group => <Track key={group.key} group={group} enrollmentId={enrollment.id} compact={compact}/>)}</div>;
+  if (!compact) return tracks;
+  const next = overview.groups.find(group => group.next)?.next;
+  const target = next || overview.groups.find(group => group.review)?.review;
+  return <div className="elo-course-summary">
+    {target && <div className="elo-course-next"><b>{target.title}</b>
+      <Link className="btn primary" href={`/learn/${enrollment.id}/${target.id}`}>{next ? '이어서 학습하기' : '복습하기'} <ArrowRight size={16}/></Link>
+    </div>}
+    <details><summary>학습 종류별 진도 보기</summary>{tracks}</details>
+  </div>;
 }

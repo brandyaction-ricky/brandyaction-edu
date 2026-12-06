@@ -7,6 +7,7 @@ import { PUBLIC_CACHE_TAG } from '@/lib/public-platform-plan';
 
 const reply = (value: unknown,status=200) => Response.json(value,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 const known: Record<string,[string,number]> = {
+    EDITION_BASELINE_PINNED: ['기수 기본판으로 고정된 수업입니다. 변경 내용을 초안에 저장한 후 기수별 커리큘럼 판 관리에서 발행해 주세요.',409],
   AUTHOR_FORBIDDEN:['상품 관리 권한이 필요합니다.',403], BLOCK_FORBIDDEN:['상품 관리 권한이 필요합니다.',403],
   AUTHOR_NOT_FOUND:['수업 또는 편집 이력을 찾을 수 없습니다.',404], BLOCK_NOT_FOUND:['삭제된 수업은 편집할 수 없습니다.',404],
   AUTHOR_CHANGED:['다른 화면에서 초안을 저장했습니다. 작성한 내용을 보관한 뒤 최신 초안을 다시 열어 주세요.',409],

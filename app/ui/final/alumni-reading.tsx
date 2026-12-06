@@ -48,7 +48,9 @@ export function AlumniResume({ data, enrollment, lessons }: { data: Data; enroll
   </div>;
 }
 
-export function AlumniContents({ data, enrollment, lessons }: { data: Data; enrollment: Row; lessons: Row[] }) {
+import { OutlineNotices } from './outline-notices';
+import type { PlacedNotice } from '@/lib/curriculum-outline-notice';
+export function AlumniContents({ data, enrollment, lessons, notices, retryNotice }: { notices?: PlacedNotice[]; retryNotice?: import('react').ReactNode; data: Data; enrollment: Row; lessons: Row[] }) {
   const weeks = (data.curriculum_weeks || []).filter(week => lessons.some(lesson => lesson.week_id === week.id))
     .sort((a,b) => Number(a.week_number) - Number(b.week_number));
   return <main className="wrap alumni-contents">
@@ -56,10 +58,11 @@ export function AlumniContents({ data, enrollment, lessons }: { data: Data; enro
     <h1>전체 커리큘럼</h1>
     <p className="meta">{text(data.courses?.find(row => row.id === enrollment.course_id), 'title')} · {text(data.cohorts?.find(row => row.id === enrollment.cohort_id), 'name')}</p>
     {weeks.map(week => <section key={week.id}><h2>{text(week, 'week_number')}주차 {text(week, 'title')}</h2>
-      <ul>{lessons.filter(row => row.week_id === week.id).map(lesson => <li key={lesson.id}><Link href={'/learn/' + enrollment.id + '/' + lesson.id + '#top'}>
+      <ul>{lessons.filter(row => row.week_id === week.id).map(lesson => <li key={lesson.id}><OutlineNotices placement="before" notices={notices?.filter(n=>n.lesson_id===lesson.id)}/><Link href={'/learn/' + enrollment.id + '/' + lesson.id + '#top'}>
         <span>{curriculumDay(data, lesson)}일차</span><b>{text(lesson, 'title')}</b><ArrowRight aria-hidden="true"/>
-      </Link></li>)}</ul>
+      </Link><OutlineNotices notices={notices?.filter(n=>n.lesson_id===lesson.id)}/></li>)}</ul>
     </section>)}
+    {retryNotice}
     {!weeks.length && <p>현재 공개된 수업이 없습니다.</p>}
   </main>;
 }

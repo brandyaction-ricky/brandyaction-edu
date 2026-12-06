@@ -3,7 +3,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 
-/** Keep supplementary progress reachable on mobile and visible on wide screens. */
+/** Keep the next lesson visible while detailed progress is collapsed. */
 export function MobileLearningDetails({ children, collapsible }: { children: ReactNode; collapsible: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();

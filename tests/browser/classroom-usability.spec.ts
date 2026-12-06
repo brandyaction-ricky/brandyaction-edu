@@ -3,6 +3,10 @@ const id=(n:number)=>`aaaaaaac-1111-4111-8111-${String(n).padStart(12,'0')}`;
 
 test('lesson navigation keeps the selected lesson visible without scrolling the document', async ({page}, info) => {
   let writes=0;
+  await page.route('**/api/platform/outline-notices?**',route=>route.fulfill({json:{notices:[
+    {id:'start',lesson_id:id(10),placement:'before',kind:'required',title:'이번 주 시작 안내',body:'준비물'},
+    {id:'middle',lesson_id:id(23),placement:'before',kind:'notice',title:'중간 점검',body:'안내문'},
+    {id:'notice',lesson_id:id(34),kind:'required',title:'준비물 확인',body:'준비할 파일 안내'}]}}));
   await page.route('**/api/platform/lesson-blocks**', async route => {
     if(route.request().method() !== 'GET') { writes++; await route.fulfill({status:500}); return; }
     if(new URL(route.request().url()).searchParams.get('action') === 'progression') {
@@ -20,6 +24,19 @@ test('lesson navigation keeps the selected lesson visible without scrolling the 
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded','true');
   } else await expect(page.getByRole('button',{name:'학습 목록'})).toBeHidden();
+  const week=selected.locator('xpath=ancestor::section[1]');
+  const rows=week.locator(':scope > .lesson-nav, :scope > details');
+  await expect(rows.first()).toContainText('이번 주 시작 안내');
+  await expect(week.getByText('중간 점검').locator('xpath=ancestor::details/following-sibling::*[1]')).toContainText('합성 학습 23');
+  await expect(rows.last()).toContainText('준비물 확인');
+  const notice=selected.locator('xpath=following-sibling::*[1]');
+  await expect(notice).toHaveClass('outline-notice');
+  const lessonUrl=page.url();
+  await notice.locator('summary').click();
+  await expect(notice.getByText('준비할 파일 안내')).toBeVisible();
+  expect(page.url()).toBe(lessonUrl);
+  expect(writes).toBe(0);
+  await notice.locator('summary').click();
   await expect.poll(async()=>selected.evaluate(el=>{const a=el.getBoundingClientRect(), n=el.closest('.learning-nav')!.getBoundingClientRect();return a.top>=n.top && a.bottom<=n.bottom;})).toBe(true);
   expect(await page.evaluate(()=>window.scrollY)).toBeLessThan(250);
   const container=page.locator('.learning-content');

@@ -91,7 +91,8 @@ export async function readMemberPlatformData(userId: string, view: MemberView, e
       const columns = view === 'resources' || resourceEntry
         ? 'id,title,slug,category,list_price,schedule_label,duration_label,resources:metadata->product_resources,digital_sections:metadata->digital_content_sections'
         : 'id,title,slug,category,list_price,schedule_label,duration_label';
-      return checked(await admin.from('courses').select(columns).in('id', courseIds).limit(limit), '상품');
+      const memberColumns = resourceEntry ? columns + ',thumbnailUrl:metadata->>thumbnailUrl,thumbnail_url:metadata->>thumbnail_url' : columns;
+      return checked(await admin.from('courses').select(memberColumns).in('id', courseIds).limit(limit), '상품');
     })() : null,
     cohortIds.length && learningViews.has(view) ? (async () => checked(await admin.from('cohorts').select('id,course_id,name,status,operation_start_at,operation_end_at,alumni_access_on_enroll').in('id', cohortIds).limit(limit), '기수'))() : null,
     courseIds.length && learningViews.has(view) ? (async () => readCurriculumRows((from, to) => admin.from('curriculum_weeks').select('id,course_id,week_number,title,goal,is_published,display_order,archived_at').in('course_id', courseIds).order('week_number').order('id').range(from, to), '커리큘럼 주차'))() : null,
