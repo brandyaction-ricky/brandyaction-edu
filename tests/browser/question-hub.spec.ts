@@ -107,8 +107,11 @@ test('member navigation uses Q&A only and preserves old messages as read-only hi
  await page.route('**/api/member/messages**',r=>r.fulfill({json:{rows:[{id:id(12),content:'이전 개인 대화',senderName:'운영자',createdAt:new Date().toISOString(),readAt:null}],canSendToMembers:false,unreadCount:1,nextCursor:null}}));
  await page.route('**/api/member/push**',r=>r.fulfill({json:{enabled:false}}));
  await page.goto('/question-hub-test?member=1');
+ const menu = page.getByRole('button', {name: '마이페이지 메뉴'});
+ if (await menu.isVisible()) await menu.click();
  const nav=page.getByRole('navigation',{name:'마이페이지',exact:true});
  await expect(nav.getByRole('link',{name:'질문·답변',exact:true})).toBeVisible();await expect(nav.getByRole('link',{name:'메시지',exact:true})).toHaveCount(0);await expect(nav.getByRole('link',{name:'내 자료실',exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'이용 문의',exact:true})).toHaveCount(0);
+ if (await menu.isVisible()) await menu.click();
  await page.locator('summary').filter({hasText:'이전 메시지 기록'}).click();await page.getByRole('button',{name:'내용 보기',exact:true}).click();await expect(page.getByText('이전 개인 대화')).toBeVisible();await expect(page.getByRole('button',{name:'답장 작성'})).toHaveCount(0);await expect(page.getByRole('textbox',{name:'메시지 내용'})).toHaveCount(0);
  await page.screenshot({path:info.outputPath('unified-member-questions.png'),fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
