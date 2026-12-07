@@ -9,5 +9,5 @@
   .bar span{grid-column:1;grid-row:2;font-size:11px;line-height:1.4}
   .bar a{box-sizing:border-box;min-height:44px;padding:6px 10px;justify-content:center;font-size:12px}
   .bar a:first-of-type{grid-column:2;grid-row:1 / 3}
-  .bar a:last-child{grid-column:1 / -1;justify-self:start;background:transparent;border:0;padding:0;text-decoration:underline;text-underline-offset:3px}
+  .bar a+a{grid-column:1 / -1;justify-self:start;background:transparent;border:0;padding:0;text-decoration:underline;text-underline-offset:3px}
 }
