@@ -108,7 +108,7 @@ export function OnboardingProgram({guide, config, dateLabel, weekday, timeLabel,
           <h3>라이브에서 받는 AI 실전 자료 3종</h3>
           <ul className={styles.bonuses} role="list">
             {liveBonuses.map(({title, description}) => <li key={title}>
-              <a className={styles.bonusLink} href="https://edu.brandyaction.com/" target="_blank" rel="noopener noreferrer" aria-label={`${title} 자료실 열기 (새 탭)`}>
+              <a className={styles.bonusLink} href="https://free.brandyaction.com/" target="_blank" rel="noopener noreferrer" aria-label={`${title} 자료실 열기 (새 탭)`}>
                 <h4>{title}</h4>
                 <p>{description}</p>
                 <span>자료실 열기 <ExternalLink size={14} aria-hidden="true"/></span>
