@@ -37,6 +37,28 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "codex/cohort-campus-access-1207" ]; then
+            expected_main=319e61e257bec443a61feb9eb103ad24c896a88f
+            approved_app=a6e0778eafd67068e7fe5aa30d88ca53e56bc954
+            fixture_fix=ac7b02cd84370d86d980894288f22c810e05c3ee
+            prior_candidate=71d92291671e74c4b60813196ca7830b490f74d6
+            reviewed_payload=199152e9a102032c95799adf9ad6203df27d9d71
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$fixture_fix")" = "$approved_app"
+            test "$(git show -s --format=%P "$prior_candidate")" = "$fixture_fix"
+            test "$(git diff --name-only "$fixture_fix" "$prior_candidate")" = ".github/workflows/ci.yml"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$prior_candidate"
+            test "$(git diff --name-only "$prior_candidate" "$reviewed_payload" | paste -sd' ' -)" = "app/api/campus/welcome/route.ts tests/campus-welcome-account.test.mjs"
+            test "$(git show -s --format=%P "$approved_app")" = "$expected_main"
+            test "$(git diff --name-only "$approved_app" "$fixture_fix")" = "tests/campus-staff-preview-panel.test.mjs"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$approved_app" -- .github/workflows vercel.json
+            test "$(git diff --name-only "$expected_main" "$reviewed_payload" -- supabase | paste -sd' ' -)" = "supabase/migrations/20261207100001_cohort_campus_access.sql supabase/operations/edu_moonshot_local_office_guides.sql"
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/drag-outline-notices" ]; then
             expected_main=3496f717bc465116da80f9f33454d87a11314afa
             reviewed_payload=8dc84a59d7edfa620f59d678623514617bae6af8

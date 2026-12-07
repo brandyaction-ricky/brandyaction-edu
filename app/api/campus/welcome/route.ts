@@ -1,4 +1,4 @@
-import {myExternalPartnerScope} from '@/lib/external-partner-access';
+import {myCampusPartnerScope} from '@/lib/external-partner-access';
 import {getAuthenticatedUser} from '@/lib/server-auth';
 import {createAdminClient} from '@/lib/supabase/admin';
 import {createClient} from '@/lib/supabase/server';
@@ -14,8 +14,11 @@ async function access(enrollmentId:unknown){
  const user=await getAuthenticatedUser();if(!user||user.status!=='active')fail('로그인이 필요합니다.',401);if(!uuid(enrollmentId))fail('수강권을 확인해 주세요.');
  const db=await createClient(),r=await db.from('enrollments').select('id,user_id,cohort_id,status,revoked_at,access_starts_at,access_ends_at,courses(status,archived_at),cohorts!enrollments_cohort_id_fkey(archived_at)').eq('id',enrollmentId).eq('user_id',user.id).maybeSingle();
  if(r.error)throw r.error;const e=r.data,c=e&&(Array.isArray(e.courses)?e.courses[0]:e.courses),h=e&&(Array.isArray(e.cohorts)?e.cohorts[0]:e.cohorts);
- if (!e && await myExternalPartnerScope(db, enrollmentId)) return {user,db};
+ if (!e && await myCampusPartnerScope(db, enrollmentId)) return {user,db};
  if(!e||!campusEntry(e,user.id,e.cohort_id)||c?.status!=='published'||c.archived_at||!h||h.archived_at)fail('이용 가능한 수강권이 필요합니다.',403);
+ const campus=await db.from('cohorts').select('id').eq('id',e.cohort_id).eq('campus_open',true).maybeSingle();
+ if(campus.error) throw campus.error;
+ if(!campus.data) fail('이 기수의 캠퍼스는 닫혀 있습니다.',403);
  return {user,db};
 }
 async function read(userId:string){const r=await createAdminClient().from('site_settings').select('value').eq('key',WELCOME_USER_PREFIX+userId).eq('is_public',false).maybeSingle();if(r.error)throw r.error;return (r.data?.value||null) as WelcomeUserState|null;}

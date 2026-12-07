@@ -5,12 +5,12 @@ type Db = ReturnType<typeof createAdminClient>;
 
 export async function reviewSelection(db: Db, cohort?: string, lesson?: string) {
   const { data, error } = await db.from('courses')
-    .select('id,title,status,metadata,cohorts(id,name,archived_at,curriculum_track_id),curriculum_weeks(curriculum_track_id,week_number,title,archived_at,is_published,curriculum_lessons(id,title,day_number,archived_at,is_published))')
+    .select('id,title,status,metadata,cohorts(id,name,archived_at,curriculum_track_id,campus_open),curriculum_weeks(curriculum_track_id,week_number,title,archived_at,is_published,curriculum_lessons(id,title,day_number,archived_at,is_published))')
     .is('archived_at', null).order('title');
   if (error) throw error;
   const courses = data ?? [];
   const options = courses.flatMap(course => course.cohorts.filter(c => !c.archived_at)
-    .map(c => ({ id: c.id, courseId: course.id, label: course.title + ' · ' + c.name })));
+    .map(c => ({ id: c.id, courseId: course.id, campusOpen: c.campus_open === true, label: course.title + ' · ' + c.name })));
   const keys = options.map(c => reviewCohortKey(c.id));
   const settings = keys.length ? await db.from('site_settings').select('key,value').in('key', keys).eq('is_public', false) : {data:[], error:null};
   if (settings.error) throw settings.error;

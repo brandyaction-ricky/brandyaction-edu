@@ -2,8 +2,7 @@ import { FourSpacesPreview } from '@/features/campus/tour/preview';
 import readerStyles from '@/features/campus/ui/lesson-task-panel.module.css';
 import { AdminButton, AdminCheckbox, AdminControlRow, AdminInput, AdminLinkButton, AdminPageHeader, AdminSelect } from '@/features/admin-ui/components/admin-system';
 import { LessonPicker } from './lesson-picker';
-import { cohortReaderEnabled } from '@/features/campus/cohort-reader';
-import { editReviewCohort, saveReaderSetting } from './reader-setting';
+import { editReviewCohort, saveCampusAccess } from './reader-setting';
 import styles from './study.module.css';
 import Link from 'next/link';
 import { campusAdminAccess, CampusAdminDenied } from '@/features/campus/admin-page-access';
@@ -24,7 +23,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
   const manageList = manage === '1';
   const {listed, selectedCohort, course, previewOnly, weeks, lessons, selected, nextLesson, addable} =
     await reviewSelection(db, cohort, lesson);
-  const enabled = !manageList && selectedCohort ? await cohortReaderEnabled(db, selectedCohort.id) : false;
   const content = !manageList && selected ? await readReviewLesson(db, user.id, selected.id) : null;
   const lessonQuery = selectedCohort && selected ? new URLSearchParams({cohort:selectedCohort.id, lesson:selected.id}) : null;
   const previewHref = lessonQuery && path + '?' + lessonQuery + '&view=campus';
@@ -45,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
     }}/>;
   }
   const messages: Record<string,string> = {saved:'검수 목록에 저장했습니다.', removed:'목록에서 뺐습니다. 아래에서 다시 추가할 수 있습니다.',
-    enabled:'이 기수는 캠퍼스 수강 중입니다. 기존 강의실로 전환한 뒤 목록에서 빼세요.',name:'표시 이름을 1~50자로 입력해 주세요.'};
+    'campus-saved':'기수의 캠퍼스 입장 설정을 저장했습니다.',name:'표시 이름을 1~50자로 입력해 주세요.'};
   return <main className={'edu-admin '+styles.shell}><div className={styles.page}>
     <Link className={styles.back} href={manageList ? path : '/admin/campus/webinars'}>← {manageList ? '수업 검수로 돌아가기' : '캠퍼스 관리'}</Link>
     <AdminPageHeader compactActions eyebrow="문샷 캠퍼스" title={manageList ? '검수 목록 관리' : '캠퍼스 수업 검수'}
@@ -75,14 +73,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
           <Link key={c.id} aria-current={selectedCohort?.id===c.id ? 'page' : undefined} href={path+'?cohort='+c.id}>{c.name}</Link>)}</nav>
         {!listed.length && <p>‘검수 목록 관리’에서 첫 기수를 추가하세요.</p>}
         {selectedCohort && (previewOnly || course?.status !== 'published' ? <p className={styles.note}>관리자 전용 원문 미리보기 · 수강생에게 공개되지 않습니다.</p>
-          : <details className={styles.setting}><summary>수강 방식 설정 · {enabled ? '캠퍼스 페이지 수업' : '기존 강의실'}</summary>
-            <p>이 기수에만 적용됩니다. 주차별 공개 일정과 수강 권한은 기존 강의실 설정을 따릅니다.</p>
-            {(enabled || selected) && <form action={saveReaderSetting}><input type="hidden" name="cohort" value={selectedCohort.id}/>
-              <input type="hidden" name="mode" value={enabled ? 'classroom' : 'guided'}/>
-              <AdminControlRow>{!enabled && selected && <><input type="hidden" name="lesson" value={selected.id}/>
-                <AdminCheckbox label="수업 미리보기를 확인했습니다" name="reviewed" required/></>}
-                <AdminButton type="submit" variant="outline">{enabled ? '기존 강의실로 전환' : '이 기수에 캠퍼스 페이지 수업 켜기'}</AdminButton></AdminControlRow>
-            </form>}</details>)}
+          : <div className={styles.setting}>
+            <h3>수강생 캠퍼스 입장 · {selectedCohort.campusOpen ? '열림' : '닫힘'}</h3>
+            <p>캠퍼스를 열면 수강생은 공부방 안에서 이 기수의 수업을 봅니다. 닫아도 마이페이지에서 학습을 이어갈 수 있습니다.</p>
+            <form action={saveCampusAccess}><input type="hidden" name="cohort" value={selectedCohort.id}/>
+              <AdminControlRow><AdminButton type="submit" name="mode" value={selectedCohort.campusOpen ? 'closed' : 'open'} variant="outline">
+                {selectedCohort.campusOpen ? '이 기수 캠퍼스 닫기' : '이 기수 캠퍼스 열기'}
+              </AdminButton></AdminControlRow>
+            </form></div>)}
       </section>
       {selectedCohort && <section className={styles.panel} aria-label="캠퍼스 수업">
         {lessons.length>1 && selected && <AdminControlRow><LessonPicker cohort={selectedCohort.id} selected={selected.id} weeks={weeks}/></AdminControlRow>}

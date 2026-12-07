@@ -1,11 +1,10 @@
-import { cohortReaderEnabled } from './cohort-reader';
 import { curriculumDayNumbers } from '@/lib/curriculum-days';
 import type { createClient } from '@/lib/supabase/server';
 import type { Row } from '@/lib/platform';
 import { hasLearningAccess } from '@/lib/platform-rules';
 import { campusError, campusScopes, campusSnapshot } from './snapshot';
 import { externalPartnerUrl } from '@/lib/external-partner-url';
-import { myExternalPartnerScope, myExternalPartnerScopes, type ExternalPartnerScope } from '@/lib/external-partner-access';
+import { myCampusPartnerScope, myCampusPartnerScopes, type ExternalPartnerScope } from '@/lib/external-partner-access';
 import type { CampusScope } from './contracts';
 import {cohortWeekVisible,cohortLessonVisible} from '@/lib/cohort-curriculum-visibility';
 
@@ -31,13 +30,13 @@ export async function loadCampusScope(db: Database, viewer: { id: string }, enro
     .select('id,user_id,course_id,cohort_id,status,revoked_at,access_starts_at,access_ends_at', { count: 'exact' })
     .eq('user_id', viewer.id).eq('id', enrollmentId).eq('status', 'active').limit(1))).filter(e => hasLearningAccess(e, now));
   if (!enrollments.length) {
-    const access = await myExternalPartnerScope(db, enrollmentId);
+    const access = await myCampusPartnerScope(db, enrollmentId);
     if (access) return partnerCampusScope(access);
     campusError(403, '현재 이용 가능한 캠퍼스 권한을 확인해 주세요.');
   }
   const [courses, cohorts] = await Promise.all([
     rows(db.from('courses').select('id,title,status,category,archived_at', { count: 'exact' }).in('id', ids(enrollments.map(e => e.course_id))).eq('status', 'published').is('archived_at', null).limit(1)),
-    rows(db.from('cohorts').select('id,course_id,name,status,operation_end_at,alumni_access_on_enroll,archived_at', { count: 'exact' }).in('id', ids(enrollments.map(e => e.cohort_id))).is('archived_at',null).limit(1)),
+    rows(db.from('cohorts').select('id,course_id,name,status,operation_end_at,alumni_access_on_enroll,archived_at,curriculum_track_id,campus_open', { count: 'exact' }).in('id', ids(enrollments.map(e => e.cohort_id))).is('archived_at',null).eq('campus_open',true).limit(1)),
   ]);
   const scope = campusScopes(viewer.id, enrollments, courses, cohorts, now).find(s => s.enrollmentId === enrollmentId);
   if (!scope) campusError(403, '현재 이용 가능한 수강권을 선택해 주세요.');
@@ -48,7 +47,7 @@ export async function loadCampusSnapshot(db: Database, viewer: { id: string; ful
     .select('id,user_id,course_id,cohort_id,status,revoked_at,access_starts_at,access_ends_at', { count: 'exact' })
     .eq('user_id', viewer.id).eq('status', 'active').order('created_at', { ascending: false }).limit(200))).filter(e => hasLearningAccess(e, now));
   if (enrollmentId && !enrollments.some(e => e.id === enrollmentId)) {
-    const access = await myExternalPartnerScope(db, enrollmentId);
+    const access = await myCampusPartnerScope(db, enrollmentId);
     if (!access) campusError(403, '현재 이용 가능한 캠퍼스 권한을 확인해 주세요.');
     const scope = partnerCampusScope(access);
     const { readPartnerCurriculum } = await import('@/lib/staff-curriculum-review-server');
@@ -61,24 +60,25 @@ export async function loadCampusSnapshot(db: Database, viewer: { id: string; ful
   }
   const [courses, cohorts] = enrollments.length ? await Promise.all([
     rows(db.from('courses').select('id,title,status,category,archived_at', { count: 'exact' }).in('id', ids(enrollments.map(e => e.course_id))).eq('status', 'published').is('archived_at', null).limit(200)),
-    rows(db.from('cohorts').select('id,course_id,name,status,operation_end_at,alumni_access_on_enroll,archived_at', { count: 'exact' }).in('id', ids(enrollments.map(e => e.cohort_id))).is('archived_at',null).limit(200)),
+    rows(db.from('cohorts').select('id,course_id,name,status,operation_end_at,alumni_access_on_enroll,archived_at,curriculum_track_id,campus_open', { count: 'exact' }).in('id', ids(enrollments.map(e => e.cohort_id))).is('archived_at',null).eq('campus_open',true).limit(200)),
   ]) : [[], []];
   const scopes = campusScopes(viewer.id, enrollments, courses, cohorts, now);
   const scope = scopes.find(s => s.enrollmentId === enrollmentId);
   if (enrollmentId && !scope) campusError(403, '현재 이용 가능한 수강권을 선택해 주세요.');
   if (!scope) {
-    const partners = viewer.role === 'student' ? await myExternalPartnerScopes(db) : [];
+    const partners = viewer.role === 'student' ? await myCampusPartnerScopes(db) : [];
     const accessible = [...scopes, ...partners.map(partnerCampusScope)];
     return campusSnapshot({ viewer, scopes: accessible, enrollmentId: null, now });
   }
   // Publication overrides intentionally have no student SELECT grant. Only read
   // this verified owner's cohort with the server client; content stays under RLS.
   const visibilityDb=await getVisibilityDb();
-  const [allWeeks,weekVisibility,lessonVisibility,guidedLessons]=await Promise.all([
-    rows(db.from('curriculum_weeks').select('id,course_id,curriculum_track_id,week_number,is_published,archived_at',{count:'exact'}).eq('course_id',scope.courseId).eq('is_published',true).is('archived_at',null).limit(500)),
+  const track = cohorts.find(c => c.id === scope.cohortId)?.curriculum_track_id;
+  const weekQuery = db.from('curriculum_weeks').select('id,course_id,curriculum_track_id,week_number,is_published,archived_at',{count:'exact'}).eq('course_id',scope.courseId).eq('is_published',true).is('archived_at',null);
+  const [allWeeks,weekVisibility,lessonVisibility]=await Promise.all([
+    rows((track ? weekQuery.eq('curriculum_track_id',track) : weekQuery.is('curriculum_track_id',null)).limit(500)),
     rows(visibilityDb.from('edu_cohort_week_visibility').select('cohort_id,week_id,is_published',{count:'exact'}).eq('cohort_id',scope.cohortId).limit(500)),
     rows(visibilityDb.from('edu_cohort_lesson_visibility').select('cohort_id,lesson_id,is_published',{count:'exact'}).eq('cohort_id',scope.cohortId).limit(500)),
-    cohortReaderEnabled(visibilityDb, scope.cohortId),
   ]);
   const visibility={curriculum_weeks:allWeeks,edu_cohort_week_visibility:weekVisibility,edu_cohort_lesson_visibility:lessonVisibility};
   const weeks=allWeeks.filter(w=>cohortWeekVisible(visibility,scope.cohortId,w));
@@ -108,5 +108,5 @@ export async function loadCampusSnapshot(db: Database, viewer: { id: string; ful
   // Staff/admins keep the mark but can open the lesson (read-only preview, CEO 11-18).
   const staff = viewer.role === 'admin' || viewer.role === 'staff';
   if (open) snapshot.lessons = snapshot.lessons.map(l => { const locked = !open.some(g => g.lessonId === l.id && g.isUnlocked); return staff && locked ? { ...l, locked: false, staffPreview: true } : { ...l, locked }; });
-  return { ...snapshot, guidedLessons, staffPublicationReader: staff };
+  return { ...snapshot, guidedLessons: true, staffPublicationReader: staff };
 }

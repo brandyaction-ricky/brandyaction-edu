@@ -29,7 +29,7 @@ test('legacy welcome links show the start date to future buyers and preserve enr
  const id='00000000-0000-4000-8000-000000000001',user={id:'buyer',role:'student',status:'active'},jsx=(type,props)=>({type,props});let calls=0;
  let enrollment={id,user_id:'buyer',course_id:'course',cohort_id:id,status:'active',access_starts_at:new Date(Date.now()+86400000).toISOString(),access_ends_at:null,revoked_at:null};
  const db={from(table){const result=()=>({data:table==='enrollments'?[enrollment]:table==='courses'?[{id:'course',title:'수업'}]:[{id,course_id:'course',name:'1기'}],error:null});const chain={select(){return this},eq(){return this},order(){return this},limit(){return this},in(){return this},is(){return this},then(resolve){return Promise.resolve(result()).then(resolve)}};return chain;}};
- const mocks={'@/lib/external-partner-url':{},'@/lib/external-partner-access':{myExternalPartnerScopes:async()=>[]},'@/features/campus/webinar/server':{readWebinar:async()=>({cohortId:'event-cohort'})},'@/features/campus/welcome/server':{readWelcome:async cohort=>{assert.equal(cohort,id);calls++;return{settings:{title:'비공개 공지'},resources:[]}}},'@/features/campus/tour/preview':{FourSpacesPreview:'tour'},'react/jsx-runtime':{jsx,jsxs:jsx},'@/features/campus/operator-access':policy,'next/link':{},'@/features/campus/ui/theme.module.css':{default:{}},'@/features/campus/ui/entry.module.css':{default:{}},'next/navigation':{notFound:()=>{throw Error('404')},redirect:path=>{throw Error('REDIRECT '+path)}},'@/lib/server-auth':{getAuthenticatedUser:async()=>user},'@/lib/supabase/server':{createClient:async()=>db},'@/features/campus/entry':entry,'@/features/campus/snapshot':{isCampusId:()=>true}};
+ const mocks={'@/lib/external-partner-url':{},'@/lib/external-partner-access':{myCampusPartnerScopes:async()=>[]},'@/features/campus/webinar/server':{readWebinar:async()=>({cohortId:'event-cohort'})},'@/features/campus/welcome/server':{readWelcome:async cohort=>{assert.equal(cohort,id);calls++;return{settings:{title:'비공개 공지'},resources:[]}}},'@/features/campus/tour/preview':{FourSpacesPreview:'tour'},'react/jsx-runtime':{jsx,jsxs:jsx},'@/features/campus/operator-access':policy,'next/link':{},'@/features/campus/ui/theme.module.css':{default:{}},'@/features/campus/ui/entry.module.css':{default:{}},'next/navigation':{notFound:()=>{throw Error('404')},redirect:path=>{throw Error('REDIRECT '+path)}},'@/lib/server-auth':{getAuthenticatedUser:async()=>user},'@/lib/supabase/server':{createClient:async()=>db},'@/features/campus/entry':entry,'@/features/campus/snapshot':{isCampusId:()=>true}};
  const mod={};new Function('exports','require',ts.transpileModule(await readFile('app/campus/enter/page.tsx','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText)(mod,name=>{assert.ok(name in mocks,name);return mocks[name]});
  const before=process.env.EDU_CAMPUS_ENABLED;process.env.EDU_CAMPUS_ENABLED='true';const render=()=>mod.default({searchParams:Promise.resolve({cohort:id,welcome:'1'})});
  try{const result=await render();assert.equal(result.type,'main');assert.match(JSON.stringify(result),/정규 공부방은/);assert.equal(calls,0);
@@ -49,7 +49,7 @@ test('campus entry resolves the verified enrollment before staff review or exter
  const second = {...first,id:id(2),cohort_id:id(4)};
  const db = {from(table) {
   const source = {enrollments:grants,courses:[{id:id(10),title:'문샷',status:'published'}],
-   cohorts:[{id:id(3),course_id:id(10),name:'4기'},{id:id(4),course_id:id(10),name:'5기'}]}[table];
+   cohorts:[{campus_open:true,id:id(3),course_id:id(10),name:'4기'},{campus_open:true,id:id(4),course_id:id(10),name:'5기'}]}[table];
   let rows = [...source];
   return {select(){return this;},order(){return this;},limit(){return this;},is(){return this;},
    eq(key,value){rows=rows.filter(row=>row[key]===value);return this;},
@@ -57,7 +57,7 @@ test('campus entry resolves the verified enrollment before staff review or exter
    then(resolve,reject){return Promise.resolve({data:rows,error:readError}).then(resolve,reject);}};
  }};
  const mocks = {'@/lib/external-partner-url':{externalPartnerUrl:()=>'/my/partner'},
-  '@/lib/external-partner-access':{myExternalPartnerScopes:async()=>partners},
+  '@/lib/external-partner-access':{myCampusPartnerScopes:async()=>partners},
   '@/features/campus/welcome/server':{readWelcome:async()=>({settings:{},resources:[]})},
   '@/features/campus/tour/preview':{FourSpacesPreview:'tour'},'react/jsx-runtime':{jsx,jsxs:jsx},
   '@/features/campus/operator-access':policy,'next/link':{},'@/features/campus/ui/theme.module.css':{default:{}},

@@ -1,4 +1,5 @@
 'use client';
+import {OutlineNotices, useOutlineNotices} from '@/app/ui/final/outline-notices';
 import {useEffect, useRef, useState} from 'react';
 import {DiagnosisEntry} from '@/app/ui/final/diagnosis-entry';
 import {FloatingLearningQuestion} from '@/app/ui/final/floating-learning-question';
@@ -42,6 +43,8 @@ export function LessonTaskPanel(props: PanelProps) {
 function RoomLessons({snapshot, sharedProgression, initialLesson, initialMission, mayLeave, onCompleted = noop}: PanelProps) {
   const enrollment = snapshot.selectedEnrollmentId || '';
   const scope = snapshot.scopes.find(item => item.enrollmentId === enrollment);
+  const notices = useOutlineNotices(scope && !scope.externalPartner ? enrollment : undefined);
+  const independent = notices.data?.notices.filter(n => n.independent);
   const blocks = process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true';
   const guided = !scope?.externalPartner && blocks && snapshot.guidedLessons === true;
   const localProgression = useLessonProgression(enrollment, !sharedProgression && !scope?.externalPartner && blocks, snapshot.fetchedAt);
@@ -79,6 +82,8 @@ function RoomLessons({snapshot, sharedProgression, initialLesson, initialMission
   // The staff publication reader permits review without granting product editing or student writes.
   const review = !!scope.externalPartner || !!lesson?.staffPreview || (!guided && !choice.mission && snapshot.staffPublicationReader === true);
   return <section className={styles.reader} aria-label="캠퍼스 수업">
+    {independent?.length ? <div aria-label="기수 공지와 필독글"><OutlineNotices notices={independent} placement="before"/><OutlineNotices notices={independent} placement="after"/></div> : null}
+    {notices.error && <p role="status">기수 공지를 불러오지 못했어요. <button type="button" onClick={notices.retry}>다시 확인</button></p>}
     {snapshot.lessons.length > 0 && <div className={styles.top}><label>수업 선택<select value={lessonId || ''} onChange={event => navigate(event.target.value)}>
       {!lesson && <option value="">수업을 선택해 주세요</option>}
       {snapshot.lessons.map(row => <option key={row.id} value={row.id} disabled={!open(row)}>{position(row)} · {row.title}{row.completed ? ' · 완료' : !open(row) && (row.locked || !blocks || progression.lessons) ? ' · 잠김' : ''}</option>)}

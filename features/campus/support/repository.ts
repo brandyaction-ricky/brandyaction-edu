@@ -5,7 +5,7 @@ import {parseReviewPlan} from './review-planning';
 import {analyzeSupportDepth,type SupportDepthInput} from './depth-analytics';
 import { hasLearningAccess } from '@/lib/platform-rules';
 import { campusError } from '../snapshot';
-import { myExternalPartnerScope } from '@/lib/external-partner-access';
+import { myCampusPartnerScope } from '@/lib/external-partner-access';
 import { id, text, parseIntake, parsePreferences, parseSession, initialPreferences, supportMetrics, type SupportState, type SupportRequest } from './domain';
 type Database=Awaited<ReturnType<typeof createClient>>;
 type Row=Record<string,unknown> & {id:string};
@@ -17,13 +17,13 @@ async function paged(make:(start:number,end:number)=>PromiseLike<Result>):Promis
 async function scope(db: Database, actor: string, enrollment: string) {
  const e = await one(db.from('enrollments').select('id,user_id,course_id,cohort_id,status,revoked_at,access_starts_at,access_ends_at').eq('id', id(enrollment)).eq('user_id', actor).maybeSingle());
  if (!e) {
-  const partner = await myExternalPartnerScope(db, enrollment);
+  const partner = await myCampusPartnerScope(db, enrollment);
   if (partner) return partner;
  }
  if (!e || !hasLearningAccess(e)) campusError(403, '수강권을 확인해 주세요.');
  const c = await one(db.from('courses').select('id').eq('id', e.course_id).eq('status', 'published').is('archived_at', null).maybeSingle());
  if (!c) campusError(403, '과정을 확인해 주세요.');
- const h = await one(db.from('cohorts').select('id').eq('id', e.cohort_id).eq('course_id', e.course_id).is('archived_at', null).maybeSingle());
+ const h = await one(db.from('cohorts').select('id').eq('campus_open',true).eq('id', e.cohort_id).eq('course_id', e.course_id).is('archived_at', null).maybeSingle());
  if (!h) campusError(403, '기수를 확인해 주세요.');
  return e;
 }

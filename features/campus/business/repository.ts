@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/server';
-import { myExternalPartnerScope } from '@/lib/external-partner-access';
+import { myCampusPartnerScope } from '@/lib/external-partner-access';
 import { createHash } from 'node:crypto';
 import { hasLearningAccess } from '@/lib/platform-rules';
 import type { Row } from '@/lib/platform';
@@ -13,10 +13,10 @@ export async function assertBusinessScope(db:Database,userId:string,enrollmentId
   if(!validId(enrollmentId)||!validId(userId))fail();
   const e=await result(db.from('enrollments').select('id,user_id,course_id,cohort_id,status,revoked_at,access_starts_at,access_ends_at').eq('id',enrollmentId).eq('user_id',userId).maybeSingle()) as Record<string,unknown>|null;
   if (!e) {
-    if (await myExternalPartnerScope(db, enrollmentId)) return;
+    if (await myCampusPartnerScope(db, enrollmentId)) return;
   }
   if(!e||!hasLearningAccess(e as Row,now))fail(403);
-  const [course,cohort,profile]=await Promise.all([result(db.from('courses').select('id').eq('id',e.course_id).eq('status','published').is('archived_at',null).maybeSingle()),result(db.from('cohorts').select('id').eq('id',e.cohort_id).eq('course_id',e.course_id).is('archived_at',null).maybeSingle()),result(db.from('profiles').select('id').eq('id',userId).eq('status','active').maybeSingle())]);
+  const [course,cohort,profile]=await Promise.all([result(db.from('courses').select('id').eq('id',e.course_id).eq('status','published').is('archived_at',null).maybeSingle()),result(db.from('cohorts').select('id').eq('campus_open',true).eq('id',e.cohort_id).eq('course_id',e.course_id).is('archived_at',null).maybeSingle()),result(db.from('profiles').select('id').eq('id',userId).eq('status','active').maybeSingle())]);
   if(!course||!cohort||!profile)fail(403);
 }
 function record(value:unknown):BusinessRecord {try{if(!value||typeof value!=='object'||Array.isArray(value))fail();const r=value as BusinessRecord;if(!validId(r.id)||!validId(r.user_id)||!validId(r.enrollment_id)||!validId(r.last_command_id)||!Number.isInteger(r.revision)||r.revision<1||!Number.isFinite(Date.parse(r.created_at))||!Number.isFinite(Date.parse(r.updated_at)))fail();validateTitle(r.title);validatePayload(r.kind,r.payload);return r;}catch{fail(503);}}

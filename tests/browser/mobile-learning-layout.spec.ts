@@ -14,6 +14,7 @@ for (const width of [320, 390, 680, 1440]) {
     } }));
     await page.route('**/api/platform/diagnosis/session?**', route => route.fulfill({ json: { offers: [{ courseId: id(2) }], current: { state: 'submitted' } } }));
     await page.route('**/api/platform/lesson-questions?**', route => route.fulfill({ json: { questions: [], hasMore: false } }));
+    await page.route('**/api/campus', route => route.fulfill({json:{scopes:[{enrollmentId:'11111111-1111-4111-8111-111111111111',cohortId:id(3)}]}}));
     await page.goto('/learning-question-test?campus=1');
     const notice = page.locator('.graduate-learning-notice');
     await expect(notice).not.toHaveAttribute('open');

@@ -52,7 +52,7 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
     <section className="staff-review-controls" aria-label={partner ? "협력자 커리큘럼" : "커리큘럼 검수 설정"}>
       <div className="between"><h1>{partner ? "협력자 커리큘럼" : "커리큘럼 검수"}</h1><Link className="btn small" href="/my">마이페이지로</Link></div>
       <p>{partner ? '공개된 수업을 원하는 순서로 볼 수 있습니다.' : '관리자·직원 공통 검수 모드입니다. 공개 수업을 열어 보며, 답변·완료 기록은 저장하지 않습니다.'}</p>
-      {partner && data?.cohortId && <Link className="btn" href={campusBack || `/campus/workspace?enrollmentId=${data.cohortId}&section=space`}>{campusBack ? "캠퍼스로 돌아가기" : "캠퍼스 입장"}</Link>}
+      {partner && data?.cohortId && <CampusEntryBar key={data.cohortId} enrollmentId={data.cohortId} returnTo={campusBack}/> }
       {data && <label className="field">{partner ? "열람할 과정·기수" : "검수할 과정·기수"}<select value={data.cohortId} onChange={e => { setCohort(e.target.value); setLesson(''); setNavOpen(false); }}>{data.cohorts.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>}
       {!partner && <div className="staff-review-modes" role="group" aria-label="열람 방식">
         <button className="btn" aria-pressed={!student} onClick={() => setStudent(false)}>전체 수업 열람</button>

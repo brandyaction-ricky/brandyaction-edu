@@ -59,6 +59,7 @@ test('external partners can privately participate in the assigned campus without
 
   await execute('supabase/migrations/20261126045547_edu_external_partner_access.sql');
   await execute('supabase/migrations/20261126050010_edu_external_partner_campus.sql');
+  await execute('supabase/migrations/20261207100001_cohort_campus_access.sql');
   const scalar = async (sql, params) => Object.values((await db.query(sql, params)).rows[0] || {})[0];
   const signIn = async user => {
     await db.exec('reset role; set role authenticated');
@@ -85,6 +86,19 @@ test('external partners can privately participate in the assigned campus without
   await assert.rejects(db.query('select * from edu_external_partner_scopes($1)', [partner]), /permission denied/);
   assert.equal(await scalar('select id from edu_my_external_partner_scopes($1)', [access]), access);
   assert.equal(await scalar('select edu_campus_space_member($1)', [cohort]), true);
+  assert.equal(await scalar('select id from edu_my_campus_partner_scopes($1)', [access]), access);
+  await db.exec('reset role');
+  await db.query('update cohorts set campus_open=false where id=$1', [cohort]);
+  await signIn(partner);
+  assert.equal(await scalar('select count(*)::int from edu_my_campus_partner_scopes($1)', [access]), 0);
+  assert.equal(await scalar('select id from edu_my_external_partner_scopes($1)', [access]), access);
+  assert.equal(await scalar('select edu_campus_space_member($1)', [cohort]), false);
+  await signIn(student);
+  assert.equal(await scalar('select id from enrollments where id=$1', [enrollment]), enrollment);
+  assert.equal(await scalar('select edu_campus_space_member($1)', [cohort]), false);
+  await db.exec('reset role');
+  await db.query('update cohorts set campus_open=true where id=$1', [cohort]);
+  await signIn(partner);
   const session = id(53);
   await db.query(`insert into edu_campus_space_presence(cohort_id,user_id,session_id,nickname,gender,coat,status)
     values($1,$2,$3,'QA partner','female','#abcdef','working')`, [cohort, partner, session]);
