@@ -22,7 +22,7 @@ async function backend(page:Page){
    await route.fulfill({json:{revision:id(15),body:'기존 본문',video:'',external:'',resourceName:'수업 자료',document:{schemaVersion:1,blocks,checklist:[]}}});return;
   }
   const cohort=p.get('cohort')||id(3);
-  await route.fulfill({json:{cohorts:[{id:id(3),courseId:id(2),title:'문샷 챌린지 · 직원 검수'},{id:id(4),courseId:id(2),title:'문샷 챌린지 · 다른 기수'}],cohortId:cohort,enrollmentId:cohort===id(3)?id(10):null,studentStateError:false,lessons:[{id:id(6),title:'첫 수업',description:'안내',week:1,weekTitle:'실행 시작',day:1,completed:cohort===id(3),studentUnlocked:cohort===id(3)},{id:id(7),title:'둘째 수업',description:'안내',week:1,weekTitle:'실행 시작',day:2,completed:false,studentUnlocked:false}]}});
+  await route.fulfill({json:{cohorts:[{id:id(3),courseId:id(2),title:'문샷 챌린지 · 직원 검수'},{id:id(4),courseId:id(2),title:'문샷 챌린지 · 다른 기수'}],cohortId:cohort,enrollmentId:cohort===id(3)?id(10):null,studentStateError:false,lessons:[{id:id(6),title:'첫 수업',notices:[{id:'guide',kind:'required',placement:'before',independent:true,title:'내 컴퓨터에 AI 사무실 설치하기',body:'설치 파일을 내려받은 뒤 내 컴퓨터에서 AI 사무실을 실행해 주세요.'}],description:'안내',week:1,weekTitle:'실행 시작',day:1,completed:cohort===id(3),studentUnlocked:cohort===id(3)},{id:id(7),title:'둘째 수업',description:'안내',week:1,weekTitle:'실행 시작',day:2,completed:false,studentUnlocked:false}]}});
  });
  return{writes,reads,fail:(v:boolean)=>{contentError=v;}};
 }
@@ -183,4 +183,20 @@ test('staff can preview a question for the open lesson without submitting anythi
   await expect(page.getByText(/학생 기준으로 잠긴 수업입니다/)).toBeVisible();
   await expect(button).toHaveCount(0);
   expect(writes).toEqual([]);
+});
+
+test('필독글은 학습 목록 밖의 수업 본문에서 열리고 이전 수업으로 돌아간다', async ({page}, info) => {
+  const api = await backend(page);
+  await page.goto('/staff-curriculum-review-test');
+  await openNav(page);
+  await page.getByRole('button',{name:/필독.*내 컴퓨터에 AI 사무실 설치하기/}).click();
+  const pane = page.getByRole('region',{name:'수업 본문'});
+  await expect(pane.getByRole('heading',{name:'내 컴퓨터에 AI 사무실 설치하기'})).toBeFocused();
+  await expect(pane.getByText(/설치 파일을 내려받은 뒤/)).toBeVisible();
+  await expect(page.locator('.learning-nav').getByText(/설치 파일을 내려받은 뒤/)).toHaveCount(0);
+  await expect(pane.getByRole('heading',{name:'첫 수업',exact:true})).toHaveCount(0);
+  await page.screenshot({path:info.outputPath('notice-reading.png')});
+  await pane.getByRole('button',{name:'수업으로 돌아가기'}).click();
+  await expect(pane.getByRole('heading',{name:'첫 수업',exact:true})).toBeVisible();
+  expect(api.writes).toEqual([]);
 });

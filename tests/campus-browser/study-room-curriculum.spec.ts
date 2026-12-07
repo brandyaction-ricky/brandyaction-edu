@@ -535,10 +535,14 @@ test('independent installation guide opens both desktop downloads without moving
   await page.getByRole('region',{name:'이어서 할 수업·실습'}).getByRole('button',{name:'수업 열기'}).click();
   const dialog = page.getByRole('dialog',{name:'수업',exact:true});
   await expect(dialog.getByText(body(2),{exact:true})).toBeVisible();
-  await dialog.locator('summary').filter({hasText:title}).click();
+  await dialog.getByRole('button',{name:new RegExp(title)}).click();
+  await expect(dialog.getByRole('heading',{name:title})).toBeVisible();
+  await expect(dialog.getByText(body(2),{exact:true})).toBeHidden();
   for (const os of ['Windows','Mac']) {
     await expect(dialog.getByRole('link',{name:os+' 설치 파일 받기'})).toHaveAttribute('href','https://example.com/'+os+'.zip');
   }
+  await dialog.getByRole('button',{name:'수업으로 돌아가기'}).click();
+  await expect(dialog.getByText(body(2),{exact:true})).toBeVisible();
   await expect(dialog.getByRole('combobox',{name:'수업 선택'})).toHaveValue(lessons[1].id);
   await verifyRoom(page);
 });
