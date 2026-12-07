@@ -71,6 +71,11 @@ const server = createServer((request,response)=>{
     response.end(JSON.stringify({visitors:120,events:180,paidOrders:3,revenue:30000,stages:{application_click:24},paths:[{id:'synthetic-path',path:'/classes/synthetic-course',visitors:30,events:45}]}));return;
   }
   if(url.pathname==='/synthetic-auth/session'){response.setHeader('Content-Type','application/json');response.end('{}');return;}
+  if (request.method === 'GET' && url.pathname === '/api/admin/curriculum-tracks') {
+    response.setHeader('Content-Type', 'application/json');
+    response.end(JSON.stringify({ tracks: [], editions: [] }));
+    return;
+  }
   if(url.pathname==='/api/platform'&&url.searchParams.get('part')==='curriculum'){
     response.setHeader('Content-Type','application/json');
     response.end(JSON.stringify({data:{
