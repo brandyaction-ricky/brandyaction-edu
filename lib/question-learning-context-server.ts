@@ -28,7 +28,7 @@ export async function questionLearningContexts(db: SupabaseClient, questions: Qu
   // No lesson bodies, attachments, profiles, or per-question curriculum reads.
   for (const ids of chunks([...courses])) {
     for (let from = 0; ; from += 1000) {
-      const result = await db.from('curriculum_weeks').select('id,course_id,week_number,archived_at').in('course_id', ids).order('id').range(from, from + 999);
+      const result = await db.from('curriculum_weeks').select('id,course_id,curriculum_track_id,week_number,archived_at').in('course_id', ids).order('id').range(from, from + 999);
       if (result.error) throw result.error;
       weeks.push(...(result.data || []));
       if ((result.data || []).length < 1000) break;

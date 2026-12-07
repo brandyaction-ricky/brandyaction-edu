@@ -71,14 +71,14 @@ export async function saveSupport(db:Database,admin:()=>Database,actor:string,b:
  }else campusError(400,'요청을 확인해 주세요.');
  return loadSupport(db,actor,enrollment,admin);
 }
-async function cohort(db:Database,cohortId:string){const c=await one(db.from('cohorts').select('id,course_id').eq('id',id(cohortId)).maybeSingle());if(!c)campusError(404,'기수를 확인해 주세요.');return c;}
+async function cohort(db:Database,cohortId:string){const c=await one(db.from('cohorts').select('id,course_id,curriculum_track_id').eq('id',id(cohortId)).maybeSingle());if(!c)campusError(404,'기수를 확인해 주세요.');return c;}
 export async function loadSupportAdmin(db:Database,cohortId:string){
  const chosen=await cohort(db,cohortId);const enrollments=await paged((a,b)=>db.from('enrollments').select('id,user_id,status,revoked_at,access_starts_at,access_ends_at',{count:'exact'}).eq('cohort_id',cohortId).eq('course_id',chosen.course_id).order('id').range(a,b));
  const partners=await paged((a,b)=>db.from('edu_external_partner_access').select('id',{count:'exact'}).eq('cohort_id',cohortId).eq('course_id',chosen.course_id).order('id').range(a,b));
  const participants=[...enrollments,...partners].map(row=>row.id);
  const [requests,sessions]=await Promise.all([participants.length?all(db.from('edu_campus_support_requests').select('*',{count:'exact'}).in('enrollment_id',participants).order('created_at',{ascending:false}).limit(3000)):[],all(db.from('edu_campus_office_sessions').select('*',{count:'exact'}).eq('cohort_id',cohortId).order('starts_at',{ascending:false}).limit(500))]);
  const [actions,bookings]=await Promise.all([requests.length?all(db.from('edu_campus_support_actions').select('*',{count:'exact'}).in('request_id',requests.map(r=>r.id)).order('created_at').limit(5000)):[],sessions.length?all(db.from('edu_campus_office_bookings').select('*',{count:'exact'}).in('session_id',sessions.map(s=>s.id)).limit(5000)):[]]);
- const weeks=await all(db.from('curriculum_weeks').select('id',{count:'exact'}).eq('course_id',chosen.course_id).limit(500));
+ const weeks=(await all(db.from('curriculum_weeks').select('id,curriculum_track_id',{count:'exact'}).eq('course_id',chosen.course_id).limit(500))).filter(w=>(w.curriculum_track_id ?? null)===(chosen.curriculum_track_id ?? null));
  const lessons=weeks.length?await all(db.from('curriculum_lessons').select('id,title,day_number',{count:'exact'}).in('week_id',weeks.map(w=>w.id)).limit(1000)):[];
  const missions=lessons.length?await all(db.from('curriculum_missions').select('id,lesson_id,title',{count:'exact'}).in('lesson_id',lessons.map(l=>l.id)).limit(1000)):[];
  const [submissions,focus]=await Promise.all([
@@ -94,7 +94,7 @@ export async function saveSupportAdmin(db:Database,actor:string,b:Record<string,
  const cohortId=id(b.cohortId);const chosen=await cohort(db,cohortId);
  if(b.kind==='review-plan'){
   const p=parseReviewPlan(b);const m=await one(db.from('curriculum_missions').select('id,lesson_id').eq('id',p.mission_id).maybeSingle());if(!m)campusError(404,'과제를 확인해 주세요.');
-  const l=await one(db.from('curriculum_lessons').select('id,week_id').eq('id',m.lesson_id).maybeSingle());const w=l?await one(db.from('curriculum_weeks').select('id').eq('id',l.week_id).eq('course_id',chosen.course_id).maybeSingle()):null;if(!w)campusError(403,'다른 과정의 과제입니다.');
+  const l=await one(db.from('curriculum_lessons').select('id,week_id').eq('id',m.lesson_id).maybeSingle());const w=l?await one(db.from('curriculum_weeks').select('id,curriculum_track_id').eq('id',l.week_id).eq('course_id',chosen.course_id).maybeSingle()):null;if(!w || (w.curriculum_track_id ?? null)!==(chosen.curriculum_track_id ?? null))campusError(403,'다른 커리큘럼의 과제입니다.');
   const current=await one(db.from('edu_campus_review_windows').select('*').eq('cohort_id',cohortId).eq('mission_id',p.mission_id).maybeSingle());
   if(current&&current.id===p.id&&Date.parse(String(current.planned_at))===Date.parse(p.planned_at)&&current.status==='planned'&&current.revision===p.expectedRevision+1)return loadSupportAdmin(db,cohortId);
   if((current&&current.revision!==p.expectedRevision)||(!current&&p.expectedRevision!==0)||(current&&current.id!==p.id))campusError(409,'확인 계획이 변경되었습니다. 새로고침해 주세요.');

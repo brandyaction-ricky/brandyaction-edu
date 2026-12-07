@@ -21,17 +21,9 @@ export async function editionAccess(actor: string, enrollment: string) {
     .maybeSingle();
   if (error) throw error;
   if (!e || !hasLearningAccess(e)) throw forbidden();
-  const query = db
-    .from('edu_curriculum_edition_audiences')
-    .select('edition:edu_curriculum_editions!inner(id,title,course_id,created_at,baseline,notice_title,notice_body)')
-    .eq('cohort_id', e.cohort_id)
-    .eq('edition.course_id', e.course_id);
-  const result = await query;
+  const result = await db.rpc('edu_list_open_curriculum_editions', { p_actor:actor, p_enrollment:enrollment });
   if (result.error) throw result.error;
-  const editions = result.data
-    .flatMap((row) => row.edition)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  return editions;
+  return result.data;
 }
 
 export async function editionContent(

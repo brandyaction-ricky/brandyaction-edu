@@ -55,7 +55,7 @@ export async function readCurriculumReview(actor: Actor, options: { cohort?: str
   const cohortId = selected || choices[0]?.id || '';
   const choice = choices.find(c => c.id === cohortId);
   if (!choice) { if (selected) reviewFailure('검수할 기수를 찾지 못했습니다.', 404); return { cohorts: choices, cohortId: '', enrollmentId: null, lessons: [], studentStateError: false }; }
-  const weeks = await all(db, 'curriculum_weeks', 'id,course_id,week_number,title,is_published,archived_at', ['course_id', choice.courseId]);
+  const weeks = await all(db, 'curriculum_weeks', 'id,course_id,curriculum_track_id,week_number,title,is_published,archived_at', ['course_id', choice.courseId]);
   const lessons: Row[] = [];
   for (const week of weeks.filter(w => !w.archived_at)) lessons.push(...await all(db, 'curriculum_lessons', 'id,week_id,day_number,title,description,is_published,archived_at', ['week_id', week.id]));
   const [weekVisibility, lessonVisibility] = await Promise.all([
@@ -160,13 +160,15 @@ async function partnerScope(actor: Actor, access?: string, db = createAdminClien
   const scopes = actor.status === 'active' && actor.role === 'student' ? await externalPartnerScopes(actor.id, db) : [];
   const scope = access ? scopes.find(row => row.id === access) : scopes[0];
   if (!scope) reviewFailure('이용할 수 있는 협력자 권한을 확인해 주세요.');
-  return { scope, scopes };
+  const cohort = await rows(db.from('cohorts').select('curriculum_track_id').eq('id',scope.cohort_id).eq('course_id',scope.course_id));
+  if (!cohort.length) reviewFailure('지정한 기수를 찾을 수 없습니다.', 404);
+  return { scope, scopes, track:cohort[0].curriculum_track_id ?? null };
 }
 
 export async function readPartnerCurriculum(actor: Actor, access?: string, db = createAdminClient()): Promise<CurriculumReview> {
-  const { scope, scopes } = await partnerScope(actor, access, db);
-  const weeks = await all(db, 'curriculum_weeks', 'id,course_id,week_number,title,is_published,archived_at', ['course_id', scope.course_id]);
-  const liveWeeks = weeks.filter(w => !w.archived_at && w.is_published === true);
+  const { scope, scopes, track } = await partnerScope(actor, access, db);
+  const weeks = await all(db, 'curriculum_weeks', 'id,course_id,curriculum_track_id,week_number,title,is_published,archived_at', ['course_id', scope.course_id]);
+  const liveWeeks = weeks.filter(w => !w.archived_at && w.is_published === true && (w.curriculum_track_id ?? null) === track);
   const lessons = (await Promise.all(liveWeeks.map(w => all(db, 'curriculum_lessons', 'id,week_id,day_number,title,description,is_published,archived_at,updated_at', ['week_id', w.id])))).flat();
   const visible = lessons.filter(l => !l.archived_at && l.is_published === true);
   const days = curriculumDayNumbers({ curriculum_weeks: liveWeeks, curriculum_lessons: visible });
@@ -184,12 +186,13 @@ export async function readPartnerCurriculum(actor: Actor, access?: string, db = 
 }
 
 async function partnerPublishedScope(actor: Actor, access: string, lesson: string, db: DB) {
-  const { scope } = await partnerScope(actor, access, db);
-  const visible = await rows(db.from('curriculum_lessons')
-    .select('id,curriculum_weeks!inner(course_id)')
+  const { scope, track } = await partnerScope(actor, access, db);
+  const query = db.from('curriculum_lessons')
+    .select('id,curriculum_weeks!inner(course_id,curriculum_track_id)')
     .eq('id', lesson).eq('is_published', true).is('archived_at', null)
     .eq('curriculum_weeks.course_id', scope.course_id).eq('curriculum_weeks.is_published', true)
-    .is('curriculum_weeks.archived_at', null));
+    .is('curriculum_weeks.archived_at', null);
+  const visible = await rows(track ? query.eq('curriculum_weeks.curriculum_track_id',track) : query.is('curriculum_weeks.curriculum_track_id',null));
   if (!visible.length) reviewFailure('지정한 과정의 공개 수업만 열 수 있습니다.', 404);
   return scope;
 }

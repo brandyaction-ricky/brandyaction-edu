@@ -138,7 +138,7 @@ export async function GET(request: Request) {
         if (productEditorRead && ['curriculum', 'missions'].includes(params.get('part') || '')) {
             const part = params.get('part');
             const [cohortResult, weekResult] = await Promise.all([
-                db.from('cohorts').select('id,course_id,name,cohort_code,status,archived_at').eq('course_id', record!).order('created_at'),
+                db.from('cohorts').select('id,course_id,curriculum_track_id,name,cohort_code,status,archived_at').eq('course_id', record!).order('created_at'),
                 db.from('curriculum_weeks').select('*').eq('course_id', record!).order('week_number'),
             ]);
             if (cohortResult.error) return reply({ error: '상품 기수를 불러오지 못했습니다.' }, 500);
@@ -626,7 +626,11 @@ export async function POST(request: Request) {
             if (!permissions.products) return reply({ error: '상품 관리 권한이 필요합니다.' }, 403);
             const title = String(body.title || '').trim();
             if (!uid(body.courseId) || !uid(body.requestId) || !title || title.length > 300) fail('상품과 새 주차 제목을 확인해 주세요.');
-            const result = await db.rpc('edu_create_curriculum_week', { p_actor: user.id, p_course: body.courseId, p_request: body.requestId, p_title: title, p_goal: null });
+            if (body.trackId != null && !uid(body.trackId)) return reply({error:'정규판을 선택해 주세요.'}, 400);
+            const args = { p_actor: user.id, p_course: body.courseId, p_request: body.requestId, p_title: title, p_goal: null };
+            const result = body.trackId
+              ? await db.rpc('edu_create_track_week', { ...args, p_track: body.trackId })
+              : await db.rpc('edu_create_curriculum_week', args);
             if (result.error) {
                 if (result.error.message?.includes('CURRICULUM_FORBIDDEN')) fail('상품 관리 권한이 필요합니다.', 403);
                 fail('주차를 등록하지 못했습니다. 목록을 다시 불러온 뒤 재시도해 주세요.', 409);

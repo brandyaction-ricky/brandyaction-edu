@@ -108,3 +108,46 @@ test('a cohort notice can be inserted, moved, and unpublished independently of l
   expect(notices[0].lesson_id).toBe('lesson1');
   expect(notices[0].placement).toBe('before');
 });
+
+test('select and edit a separate regular curriculum, assign its cohort and schedule reference reading', async ({page}) => {
+  const course = 'synthetic-course';
+  const cohorts = [{id:'fourth',course_id:course,name:'4기'}, {id:'sixth',course_id:course,name:'6기'}];
+  const track = {id:'new-track',title:'신규 정규판'};
+  const weeks = ['기존 주차','신규 주차'].map((title,index) => ({
+    id:'week-'+index, course_id:course, curriculum_track_id:index ? track.id : null, week_number:1, title, is_published:true,
+  }));
+  const lessons = weeks.map((week,index) => ({id:'lesson-'+index,week_id:week.id,title:week.title+' 수업',day_number:1,is_published:true}));
+  await page.route('**/api/platform?**part=curriculum',r => r.fulfill({json:{data:{cohorts,curriculum_weeks:weeks,curriculum_lessons:lessons,
+    edu_cohort_week_visibility:[{cohort_id:'sixth',week_id:'week-1',is_published:true}],edu_cohort_lesson_visibility:[{cohort_id:'sixth',lesson_id:'lesson-1',is_published:true}]}}}));
+  await page.route('**/api/admin/curriculum-tracks**',async r => {
+    if (r.request().method()==='GET') return r.fulfill({json:{tracks:[track],editions:[]}});
+    const body=r.request().postDataJSON();
+    expect(body).toMatchObject({action:'assign',cohort:'sixth',track:'new-track',expected:null});
+    await r.fulfill({json:{ok:true}});
+  });
+  await page.route('**/api/admin/curriculum-editions**',async r => {
+    if (r.request().method()==='GET') return r.fulfill({json:{editions:[],draft:null}});
+    expect(r.request().postDataJSON()).toMatchObject({source:'sixth',audience:['fourth'],schedule:{fourth:'2027-01-04T01:30:00.000Z'}});
+    await r.fulfill({json:{id:'published'}});
+  });
+  await page.goto('/product-sale-test');
+  await page.getByRole('tab',{name:'커리큘럼',exact:true}).click();
+  await page.getByLabel('편집할 정규판').selectOption(track.id);
+  await expect(page.getByRole('region',{name:'1주차 신규 주차'})).toBeVisible();
+  await expect(page.getByRole('region',{name:'1주차 기존 주차'})).toHaveCount(0);
+  await page.getByText('기수에 정규판 지정',{exact:true}).click();
+  await page.getByLabel('적용할 기수').selectOption('sixth');
+  await page.getByRole('button',{name:'이 기수에 정규판 적용'}).click();
+  await expect(page.getByText('기수의 정규판을 지정했습니다.')).toBeVisible();
+  await page.getByText('기수별 커리큘럼 판 관리',{exact:true}).click();
+  await page.getByRole('combobox',{name:'기준 기수',exact:true}).selectOption('sixth');
+  await page.getByLabel('수강생에게 보일 판 이름').fill('6기 참고판');
+  await page.getByRole('checkbox',{name:'4기',exact:true}).check();
+  await page.getByLabel('4기 공개 시간',{exact:false}).fill('2027-01-04T10:30');
+  await page.getByLabel('변경 안내를 작성할 수업').selectOption('lesson-1');
+  await page.getByLabel('무엇이 바뀌었나요?').fill('실습 파일 변경');
+  await page.getByLabel('기존 작업 중 그대로 쓸 수 있는 것').fill('작성한 목록');
+  await page.getByLabel('바뀐 부분을 적용하는 순서').fill('목록을 새 파일에 붙여 넣으세요.');
+  await page.getByRole('button',{name:'선택한 기수에 참고판 공개'}).click();
+  await expect(page.getByText('기수별 공개 일정을 저장했습니다.')).toBeVisible();
+});

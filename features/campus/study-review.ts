@@ -5,7 +5,7 @@ type Db = ReturnType<typeof createAdminClient>;
 
 export async function reviewSelection(db: Db, cohort?: string, lesson?: string) {
   const { data, error } = await db.from('courses')
-    .select('id,title,status,metadata,cohorts(id,name,archived_at),curriculum_weeks(week_number,title,archived_at,is_published,curriculum_lessons(id,title,day_number,archived_at,is_published))')
+    .select('id,title,status,metadata,cohorts(id,name,archived_at,curriculum_track_id),curriculum_weeks(curriculum_track_id,week_number,title,archived_at,is_published,curriculum_lessons(id,title,day_number,archived_at,is_published))')
     .is('archived_at', null).order('title');
   if (error) throw error;
   const courses = data ?? [];
@@ -19,14 +19,20 @@ export async function reviewSelection(db: Db, cohort?: string, lesson?: string) 
     const name = labels.get(reviewCohortKey(c.id));
     return typeof name === 'string' && name.trim() ? [{...c, name}] : [];
   }).sort((a,b) => a.name.localeCompare(b.name,'ko') || a.id.localeCompare(b.id));
-  const selectedCohort = listed.find(c => c.id === cohort) ?? listed.find(c => !cohort && lesson &&
-    courses.find(x => x.id === c.courseId)?.curriculum_weeks.some(w => w.curriculum_lessons.some(l => l.id === lesson))) ?? listed[0];
+  const selectedCohort = listed.find(c => c.id === cohort) ?? listed.find(c => {
+    if (cohort || !lesson) return false;
+    const course = courses.find(row => row.id === c.courseId);
+    const track = course?.cohorts.find(row => row.id === c.id)?.curriculum_track_id ?? null;
+    return course?.curriculum_weeks.some(w => (w.curriculum_track_id ?? null) === track &&
+      w.curriculum_lessons.some(l => l.id === lesson));
+  }) ?? listed[0];
   const course = courses.find(c => c.id === selectedCohort?.courseId);
   // An unlisted DEV copy can serve a student cohort and a separate staff preview.
   const previewOnly = !!course && (course.status === 'draft' ||
     isReferenceCohort(course.metadata, selectedCohort?.id));
+  const track = course?.cohorts.find(c => c.id === selectedCohort?.id)?.curriculum_track_id ?? null;
   const weeks = (course?.curriculum_weeks ?? [])
-    .filter(week => !week.archived_at && (previewOnly || week.is_published))
+    .filter(week => (week.curriculum_track_id ?? null) === track && !week.archived_at && (previewOnly || week.is_published))
     .sort((a, b) => a.week_number - b.week_number)
     .map(week => ({
       number: week.week_number,

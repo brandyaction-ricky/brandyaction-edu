@@ -15,6 +15,7 @@ import { LessonBodyEditor } from "./lesson-body-editor";
 import { lessonBodyHasText } from "@/lib/lesson-body";
 import { useUnsavedLearningChanges } from "./use-unsaved-learning-changes";
 import { OutlineNoticeManager } from './outline-notice-manager';
+import { CurriculumTrackManager } from './curriculum-track-manager';
 import { CurriculumEditionPublisher } from './curriculum-edition-publisher';
 import { CurriculumCopyPanel } from "./curriculum-copy-panel";
 import { LessonCurriculumImport } from "./lesson-curriculum-import";
@@ -22,7 +23,7 @@ import { ProductMissionWorkspace } from "./product-mission-workspace";
 
 import { ChevronRight, Plus, BookOpen, ArrowUp, ArrowDown, Eye, ArchiveRestore, GripVertical } from 'lucide-react';
 import { CurriculumVisibility, readCurriculum } from './curriculum-visibility';
-import { curriculumFingerprint } from '@/lib/curriculum-controls';
+import { curriculumFingerprint, curriculumForTrack } from '@/lib/curriculum-controls';
 import { CurriculumLessonPane } from './curriculum-lesson-pane';
 import { CurriculumLessonOrder } from './curriculum-lesson-order';
 import { moveOrderedItem, useReorderDrag } from './reorder-drag';
@@ -116,6 +117,8 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
   pending: boolean;
   send: WorkflowSend;
 }) {
+  const [track, setTrack] = useState('');
+  const initialLesson = useRef(studio?.initialLessonId);
   const [snapshot, setSnapshot] = useState<Data | null>(null);
   const [readVersion, setReadVersion] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -129,11 +132,21 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
         if (!response.ok) throw new Error(result.error || "커리큘럼을 불러오지 못했습니다.");
         return result.data as Data;
       })
-      .then((result) => { if (active) { setSnapshot(result); setReadError(""); setLoading(false); } })
+      .then((result) => {
+        if (!active) return;
+        if (initialLesson.current) {
+          const lesson = result.curriculum_lessons?.find(l => l.id === initialLesson.current);
+          const week = result.curriculum_weeks?.find(w => w.id === lesson?.week_id);
+          setTrack(String(week?.curriculum_track_id || ''));
+          initialLesson.current = undefined;
+        }
+        setSnapshot(result); setReadError(""); setLoading(false);
+      })
       .catch((cause) => { if (active && !controller.signal.aborted) { setReadError(message(cause)); setLoading(false); } });
     return () => { active = false; controller.abort(); };
   }, [course?.id, readVersion, isActive]);
-  const curriculum: Data = snapshot || {};
+  const allCurriculum: Data = snapshot || {};
+  const curriculum = curriculumForTrack(allCurriculum, track);
   const [outlineDrafts, setOutlineDrafts] = useState<Record<string, OutlineDraft>>({});
   const acceptOutlineDraft = useCallback((draft: OutlineDraft) => {
     setOutlineDrafts(current => ({ ...current, [draft.lessonId]: draft }));
@@ -231,7 +244,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
     reordering.current = true; setBusy(true); setError('');
     try {
       const fresh = await readCurriculum(String(course.id));
-      if (curriculumFingerprint(fresh,String(course.id)) !== curriculumFingerprint(curriculum,String(course.id))) {
+      if (curriculumFingerprint(curriculumForTrack(fresh,track),String(course.id)) !== curriculumFingerprint(curriculum,String(course.id))) {
         acceptControlsData(fresh); setWeekOrder(null); setError('다른 곳에서 커리큘럼이 변경됐습니다. 최신 순서를 다시 확인해 주세요.'); return;
       }
       await send({action:'reorder-weeks',courseId:course.id,ids:weekOrder.map(week=>String(week.id))},'주차 순서를 저장했습니다.');
@@ -279,7 +292,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
     setError(""); setBusy(true);
     try {
       if (weekCreation.current?.title !== title) weekCreation.current = { title, requestId: crypto.randomUUID() };
-      const result = await send({ action: "create-curriculum-week", courseId: course.id, title, requestId: weekCreation.current.requestId }, "상품에 주차를 추가했습니다.");
+      const result = await send({ action: "create-curriculum-week", trackId:track || null, courseId: course.id, title, requestId: weekCreation.current.requestId }, "상품에 주차를 추가했습니다.");
       const created = result.row as Row | undefined;
       if (created?.id) setWeekId(String(created.id));
       weekCreation.current = null;
@@ -396,13 +409,17 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
       <div className="curriculum-readiness"><h3>학습 본문 준비 상태</h3>{!loading && !readError && <span role="status">본문 공개 주차 <b>{publishedWeeks.length}개</b> · 본문 공개 학습 <b>{publishedLessons.length}개</b></span>}</div>
       <p>{loading || readError ? "커리큘럼을 정상적으로 불러온 뒤 준비 상태를 확인할 수 있습니다." : publishedWeeks.length && publishedLessons.length ? "본문이 준비된 학습이 있습니다. 실제 수강생 공개 여부는 기수별 공개 범위에서 확인해 주세요." : "아직 공개 가능한 학습 본문이 없습니다. 수업 준비가 끝나면 주차와 일차의 본문을 각각 공개해 주세요."}</p>
       <p>커리큘럼이 비공개여도 상품 모집과 결제를 진행할 수 있습니다. 판매 설정은 기본·판매 탭에서 확인하세요.</p>
-      <details><summary>공개 범위와 등록 방법</summary><p>주차와 학습 본문을 저장·공개한 다음, ‘공개 범위 확인’에서 기수를 골라 수강생에게 보여 줄 항목을 체크합니다.</p><p>본문 공개 설정은 모든 기수의 콘텐츠 준비 상태입니다. 기수별 공개 범위를 끄면 해당 기수의 수강생에게 보이지 않습니다. 무료 미리보기는 별도 설정입니다.</p><p>가격과 모집·교육 일정은 기수·회차 탭에서 관리합니다. 기본판으로 고정한 수업은 새 참고판에서 개정할 수 있습니다.</p></details>
+      <details><summary>공개 범위와 등록 방법</summary><p>주차와 학습 본문을 저장·공개한 다음, ‘공개 범위 확인’에서 기수를 골라 수강생에게 보여 줄 항목을 체크합니다.</p><p>본문 공개 설정은 이 정규판의 콘텐츠 준비 상태입니다. 기수별 공개 범위를 끄면 해당 기수의 수강생에게 보이지 않습니다. 무료 미리보기는 별도 설정입니다.</p><p>가격과 모집·교육 일정은 기수·회차 탭에서 관리합니다. 기본판으로 고정한 수업은 새 참고판에서 개정할 수 있습니다.</p></details>
     </section>
     <div className={studio ? "studio-import-actions" : undefined}>
+      <CurriculumTrackManager key={'track-'+course.id} course={course.id} cohorts={(allCurriculum.cohorts || []).filter(c => !c.archived_at)} track={track}
+        disabled={saving || productDirty || contentDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())}
+        onSelect={id => requestNavigation(() => { setTrack(id); setLessonId(''); setWeekId(''); weekCreation.current=null; })}
+        onSaved={() => { setLoading(true); setReadVersion(v => v+1); }}/>
       <OutlineNoticeManager key={'notices-'+course.id} cohorts={(curriculum.cohorts || []).filter(c=>c.course_id===course.id && !c.archived_at)} weeks={weeks} lessons={lessons} data={curriculum}/>
-      <CurriculumEditionPublisher key={course.id} course={course.id} data={curriculum}/>
-      <details className="curriculum-copy-disclosure"><summary>기존 커리큘럼 불러오기</summary><CurriculumCopyPanel targetId={String(course.id)} eligible={t(course, "status") === "draft" && !(curriculum.curriculum_weeks || []).length && resourceCount === 0} disabled={saving} dirty={productDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onCopied={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>
-      {process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' && <details><summary>외부 커리큘럼 가져오기</summary><LessonCurriculumImport key={String(course.id)} courseId={String(course.id)} disabled={saving || productDirty || contentDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onImported={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>}
+      <CurriculumEditionPublisher key={course.id} course={course.id} data={allCurriculum}/>
+      <details className="curriculum-copy-disclosure"><summary>기존 커리큘럼 불러오기</summary><CurriculumCopyPanel targetId={String(course.id)} eligible={t(course, "status") === "draft" && !(allCurriculum.curriculum_weeks || []).length && resourceCount === 0} disabled={saving} dirty={productDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onCopied={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>
+      {!track && process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' && <details><summary>외부 커리큘럼 가져오기</summary><LessonCurriculumImport key={String(course.id)} courseId={String(course.id)} disabled={saving || productDirty || contentDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onImported={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>}
     </div>
     {loading && <p className="meta" role="status">상품 커리큘럼을 불러오는 중입니다.</p>}
     {readError && <p className="notice warning" role="alert">{readError} <button className="btn small" type="button" onClick={() => { setLoading(true); setReadVersion((version) => version + 1); }}>다시 시도</button></p>}
@@ -483,7 +500,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
     </details>}
     {error && <p className="notice warning" role="alert">{error}</p>}
     {studio && lessonOrderWeek && <CurriculumLessonOrder courseId={String(course.id)} weekId={lessonOrderWeek} onRefresh={acceptControlsData} onClose={()=>{setLessonOrderWeek("");setLoading(true);setReadVersion(version=>version+1);}} />}
-    {studio && visibilityOpen && <CurriculumVisibility courseId={String(course.id)} initial={curriculum} onRefresh={acceptControlsData} onClose={()=>setVisibilityOpen(false)} />}
+    {studio && visibilityOpen && <CurriculumVisibility courseId={String(course.id)} track={track} initial={curriculum} onRefresh={acceptControlsData} onClose={()=>setVisibilityOpen(false)} />}
     {studio && <dialog ref={reorderDialog} className="studio-control-dialog studio-order-dialog" aria-labelledby="week-order-title" onCancel={event=>{event.preventDefault();if(!busy)setWeekOrder(null);}}><header><h2 id="week-order-title">주차 순서를 바꿀까요?</h2></header><p>0주차 온보딩은 그대로 두고, 손잡이를 끌거나 방향키로 나머지 주차를 옮겨 주세요. 수업·수강 기록의 연결과 공개 상태는 유지됩니다.</p><p className="notice">주차 번호에 따른 학습 개방 순서에도 영향을 줄 수 있습니다. 변경될 주차를 확인해 주세요.</p><ol className="studio-week-order">{weekOrder?.map((week,index)=>{const id=String(week.id), fixed=num(week,'week_number')===0;return <li key={id} {...(!fixed ? weekDrag.row(id) : {})} className={`${weekDrag.draggedId===id?'reorder-item-dragging ':''}${weekDrag.overId===id?'reorder-item-over':''}`}>{fixed ? <span className="studio-week-fixed" aria-hidden="true"><GripVertical size={18}/></span> : weekDrag.handle(id,t(week,'title'))}<b>{index+(num(weekOrder[0],'week_number')===0?0:1)}주차</b><span>{t(week,'title')}</span><small>현재 {num(week,'week_number')}주차</small></li>;})}</ol><footer><button type="button" className="btn" disabled={busy} onClick={()=>setWeekOrder(null)}>취소</button><button type="button" className="btn primary" disabled={busy} onClick={()=>void applyWeekOrder()}>{busy?'저장 중…':'이 순서로 저장'}</button></footer></dialog>}
     {studio && <dialog ref={navigationDialog} className="studio-navigation-dialog" aria-labelledby="studio-navigation-title" onCancel={event => { event.preventDefault(); if (!switching) setNextNavigation(null); }}>
       <h2 id="studio-navigation-title">작성한 내용을 저장할까요?</h2><p>저장한 뒤 다른 수업이나 상품으로 이동합니다. 공개 범위는 현재 수업 설정을 따릅니다.</p>

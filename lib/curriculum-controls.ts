@@ -4,6 +4,14 @@ import { lessonBodyHasText } from './lesson-body';
 export type CurriculumData = Record<string, Row[]>;
 export type VisibilityDraft = Record<string, boolean>;
 export const visibilityKey = (kind: 'weeks' | 'learning', id: string) => `${kind}:${id}`;
+export function curriculumForTrack(data: CurriculumData, track: string): CurriculumData {
+  const weeks = (data.curriculum_weeks || []).filter(w => (w.curriculum_track_id || '') === track);
+  const ids = new Set(weeks.map(w => w.id));
+  return { ...data, curriculum_weeks: weeks,
+    cohorts: (data.cohorts || []).filter(c => (c.curriculum_track_id || '') === track),
+    curriculum_lessons: (data.curriculum_lessons || []).filter(l => ids.has(String(l.week_id))) };
+}
+
 export function curriculumRows(data: CurriculumData, courseId: string) {
   const weeks = (data.curriculum_weeks || []).filter(row => row.course_id === courseId && !row.archived_at).toSorted((a,b) => num(a,'week_number') - num(b,'week_number'));
   const ids = new Set(weeks.map(row => row.id));
