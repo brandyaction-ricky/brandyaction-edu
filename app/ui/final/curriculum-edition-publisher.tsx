@@ -69,7 +69,7 @@ function ReferenceOpening({
       <summary>기수 추가·공개 일정 변경</summary>
       <fieldset disabled={busy}>
         <label className="field">
-          참고판을 열람할 기수
+          공개할 기수
           <select value={cohort} onChange={(e) => selectCohort(e.target.value)}>
             <option value="">기수 선택</option>
             {cohorts.map((c) => (
@@ -99,15 +99,17 @@ const emptyNote = (lesson: string): EditionNote => ({ lesson, summary: '', keep:
 export function CurriculumEditionPublisher({
   course,
   data,
+  active = true,
 }: {
   course: string;
   data: Record<string, Row[]>;
+  active?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [action, setAction] = useState<'share' | 'schedule' | 'archive'>('share');
   const [source, setSource] = useState('');
   const [audience, setAudience] = useState<string[]>([]);
   const [times, setTimes] = useState<Record<string, string>>({});
-  const [baseline, setBaseline] = useState(false);
+  const baseline = action === 'archive';
   const [parent, setParent] = useState('');
   const [title, setTitle] = useState('');
   const [noticeTitle, setNoticeTitle] = useState('');
@@ -118,14 +120,14 @@ export function CurriculumEditionPublisher({
   const [notice, setNotice] = useState('');
   const request = useRef<{ key: string; id: string } | null>(null);
   const listing = useReviewRead<{ editions: Published[] }>(
-    expanded ? endpoint + '?course=' + course : '',
+    active ? endpoint + '?course=' + course : '',
     true,
   );
   const cohorts = (data.cohorts || []).filter((c) => c.course_id === course && !c.archived_at);
   const visible = (data.curriculum_lessons || []).filter((l) => cohortLessonVisible(data, source, l));
   const picked = notes.find((n) => n.lesson === selected);
   const draft = useReviewRead<{ draft: { id: string; title: string; updated: string } | null }>(
-    expanded && picked ? endpoint + '?' + new URLSearchParams({ course, lesson: selected }) : '',
+    active && picked ? endpoint + '?' + new URLSearchParams({ course, lesson: selected }) : '',
   );
   function change(next: Partial<EditionNote>) {
     setNotes((previous) => previous.map((n) => (n.lesson === selected ? { ...n, ...next } : n)));
@@ -174,10 +176,10 @@ export function CurriculumEditionPublisher({
       if (!response.ok) throw new Error(result.error || '발행하지 못했습니다.');
       setNotice(
         baseline
-          ? '현재 공개본을 기본판으로 고정했습니다.'
+          ? '현재 수업 내용을 보관했습니다.'
           : Object.keys(payload.schedule).length
             ? '기수별 공개 일정을 저장했습니다.'
-            : '선택한 기수에 참고판을 공개했습니다.',
+            : '선택한 기수에 새 내용을 공유했습니다.',
       );
       setNotes([]);
       select('');
@@ -195,26 +197,22 @@ export function CurriculumEditionPublisher({
     }
   }
   return (
-    <details onToggle={(e) => setExpanded(e.currentTarget.open)}>
-      <summary>기수별 커리큘럼 판 관리</summary>
-      {expanded && (
-        <fieldset className="adm-box" disabled={busy}>
-          <legend>커리큘럼 발행</legend>
+    <section className="curriculum-task-form" aria-label="변경 내용 공유">
+      <label className="field">할 일
+        <select disabled={busy} value={action} onChange={e => {
+          const value = e.target.value;
+          if (value === 'share' || value === 'schedule' || value === 'archive') setAction(value);
+          setNotice('');
+        }}>
+          <option value="share">다른 기수에 새 수업 공유하기</option>
+          <option value="schedule">이미 공유한 수업의 공개 일정 관리</option>
+          <option value="archive">현재 수업 내용 보관하기</option>
+        </select>
+      </label>
+      {action !== 'schedule' && <fieldset disabled={busy} className="curriculum-task-fields">
+          <p className="curriculum-task-help">{baseline ? '선택한 기수의 현재 공개 수업을 보관합니다.' : '기존 기수는 원래 수업을 계속 진행하고, 공유한 내용은 따로 열어 봅니다.'}</p>
           <label className="field">
-            발행 방식
-            <select
-              value={baseline ? 'base' : 'reference'}
-              onChange={(e) => {
-                setBaseline(e.target.value === 'base');
-                setNotice('');
-              }}
-            >
-              <option value="reference">새 참고판 공개</option>
-              <option value="base">현재 수업을 기수 기본판으로 고정</option>
-            </select>
-          </label>
-          <label className="field">
-            기준 기수
+            {baseline ? '보관할 기수' : '공유할 수업이 있는 기수'}
             <select
               value={source}
               onChange={(e) => {
@@ -233,12 +231,13 @@ export function CurriculumEditionPublisher({
               ))}
             </select>
           </label>
+          {source && <>
           <label className="field">
-            수강생에게 보일 판 이름
+            학생에게 보일 제목
             <input maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
-          <fieldset>
-            <legend>판 공지 (선택)</legend>
+          <details>
+            <summary>공지 추가 (선택)</summary>
             <label className="field">
               공지 제목
               <input
@@ -261,7 +260,7 @@ export function CurriculumEditionPublisher({
             {Boolean(noticeTitle.trim()) !== Boolean(noticeBody.trim()) && (
               <p>공지 제목과 본문을 함께 입력해 주세요.</p>
             )}
-          </fieldset>
+          </details>
           {source && (
             <p>
               {text(
@@ -272,13 +271,13 @@ export function CurriculumEditionPublisher({
             </p>
           )}
           {baseline ? (
-            <p>현재 수업과 진도를 계속 사용합니다. 고정한 본문을 바꾸려면 새 참고판으로 발행하세요.</p>
+            <p>수강생은 기존 수업과 진도를 그대로 이용합니다.</p>
           ) : (
             <>
-              <label className="field">
-                이어 편집할 판
+              {listing.data?.editions.some(v => v.source_cohort_id === source && !v.baseline) && <label className="field">
+                내용을 가져올 수업
                 <select value={parent} onChange={(e) => setParent(e.target.value)}>
-                  <option value="">기준 기수의 현재 공개본</option>
+                  <option value="">선택한 기수의 현재 수업</option>
                   {listing.data?.editions
                     .filter((v) => v.source_cohort_id === source && !v.baseline)
                     .map((v) => (
@@ -287,9 +286,9 @@ export function CurriculumEditionPublisher({
                       </option>
                     ))}
                 </select>
-              </label>
+              </label>}
               <fieldset>
-                <legend>참고 열람을 허용할 기수</legend>
+                <legend>새 내용을 볼 기수</legend>
                 {cohorts.map((c) => (
                   <div key={c.id}>
                     <label className="check">
@@ -364,7 +363,7 @@ export function CurriculumEditionPublisher({
                         }
                       />{' '}
                       ‘{draft.data.draft.title}’ 저장본({draft.data.draft.updated.slice(0, 10)})을 이
-                      참고판에 게시
+                      공유 내용에 포함
                     </label>
                   )}
                   <label className="field">
@@ -404,14 +403,13 @@ export function CurriculumEditionPublisher({
                 </>
               )}
               {notes.length > 0 && (
-                <p>변경 안내 {notes.length}개 · 다른 작업은 선택한 판의 내용을 이어받습니다.</p>
+                <p>변경 안내 {notes.length}개 · 다른 작업은 선택한 수업 내용을 유지합니다.</p>
               )}
             </>
           )}
           {!baseline && audience.length > 0 && (
             <p className="notice">
-              처음 참고판을 받는 기수는 현재 공개 수업을 기본판으로 함께 고정합니다. 대상 기수 기본판에
-              없는 수업은 변경 안내를 작성한 경우 참고판에서 열립니다.
+              처음 공유받는 기수는 현재 수업도 다시 볼 수 있습니다. 그 기수에 없던 수업은 변경 안내를 작성하면 함께 열립니다.
             </p>
           )}
           <button
@@ -420,24 +418,26 @@ export function CurriculumEditionPublisher({
             disabled={!complete || busy}
             onClick={() => void publish()}
           >
-            {busy ? '처리 중…' : baseline ? '기본판 고정' : '선택한 기수에 참고판 공개'}
+            {busy ? '처리 중…' : baseline ? '현재 수업 보관' : audience.some(id => times[id]) ? '공개 일정 저장' : '선택한 기수에 공유'}
           </button>
-          {notice && <p role="status">{notice}</p>}
+          </>}
+        </fieldset>}
+        {notice && <p role="status">{notice}</p>}
           {listing.error && (
             <p role="alert">
-              {listing.error}{' '}
+              공유한 수업 목록을 불러오지 못했습니다.{' '}
               <button type="button" onClick={listing.retry}>
                 다시 확인
               </button>
             </p>
           )}
-          {Boolean(listing.data?.editions.length) && (
-            <details>
-              <summary>발행한 판</summary>
+          {action === 'schedule' && listing.data?.editions.length === 0 && <p>아직 보관하거나 공유한 수업이 없습니다.</p>}
+          {action === 'schedule' && Boolean(listing.data?.editions.length) && (
+            <section aria-label="공유한 수업과 공개 일정">
               <ul>
                 {listing.data!.editions.map((v) => (
                   <li key={v.id}>
-                    {v.title} · {v.baseline ? '기본판' : '참고판'} ·{' '}
+                    {v.title} · {v.baseline ? '보관된 수업' : '공유한 수업'} ·{' '}
                     {v.edu_curriculum_edition_audiences
                       .map((a) =>
                         [
@@ -459,10 +459,8 @@ export function CurriculumEditionPublisher({
                   </li>
                 ))}
               </ul>
-            </details>
+            </section>
           )}
-        </fieldset>
-      )}
-    </details>
+    </section>
   );
 }

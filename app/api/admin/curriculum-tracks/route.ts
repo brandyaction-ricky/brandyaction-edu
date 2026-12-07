@@ -18,7 +18,7 @@ export async function GET(request: Request) {
       .eq('course_id', course)
       .order('created_at', { ascending: false }),
   ]);
-  if (tracks.error || editions.error) return reply({ error: '커리큘럼 판을 불러오지 못했습니다.' }, 503);
+  if (tracks.error || editions.error) return reply({ error: '커리큘럼 목록을 불러오지 못했습니다.' }, 503);
   return reply({ tracks: tracks.data, editions: editions.data });
 }
 
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   if (!actor) return reply({ error: '상품 관리 권한이 필요합니다.' }, 403);
   const body = await request.json().catch(() => null);
   if (!body || (body.track != null && !uuid(body.track)))
-    return reply({ error: '정규판을 선택해 주세요.' }, 400);
+    return reply({ error: '연결하거나 편집할 커리큘럼을 선택해 주세요.' }, 400);
   const db = createAdminClient();
   let result;
   if (
@@ -58,11 +58,11 @@ export async function POST(request: Request) {
       p_expected: body.expected,
       p_track: body.track,
     });
-  } else return reply({ error: '기수와 판 정보를 확인해 주세요.' }, 400);
+  } else return reply({ error: '기수와 커리큘럼 정보를 확인해 주세요.' }, 400);
   if (!result.error) return reply({ ok: true });
   if (result.error.message.includes('TRACK_IN_USE'))
     return reply(
-      { error: '수강권이 있거나 기본판이 고정된 기수입니다. 새 판은 참고 열람으로 공개해 주세요.' },
+      { error: '이미 수강권이 있거나 수업을 보관한 기수입니다. 기존 수업을 계속 이용할 수 있도록 ‘변경 내용 공유’에서 새 내용을 공유해 주세요.' },
       409,
     );
   if (
@@ -70,5 +70,5 @@ export async function POST(request: Request) {
     result.error.message.includes('TRACK_SOURCE_CHANGED')
   )
     return reply({ error: '원본이나 기수 설정이 변경됐습니다. 목록을 다시 확인해 주세요.' }, 409);
-  return reply({ error: '정규판 설정을 저장하지 못했습니다.' }, 400);
+  return reply({ error: '커리큘럼 설정을 저장하지 못했습니다.' }, 400);
 }

@@ -160,7 +160,7 @@ export async function POST(request: Request) {
     });
     if (result.error) {
       if (result.error.code === '23505')
-        return reply({ error: '이미 이 기수의 기본판이 고정돼 있습니다.' }, 409);
+        return reply({ error: '이 기수의 수업은 이미 보관되어 있습니다.' }, 409);
       if (result.error.message.includes('EDITION_CONFLICT'))
         return reply({ error: '발행하려는 내용이 달라졌습니다. 현재 초안을 다시 선택해 주세요.' }, 409);
       if (result.error.message.includes('EDITION_NOT_PUBLIC'))

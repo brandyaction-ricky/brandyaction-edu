@@ -108,22 +108,22 @@ test('the editor selects exact content, recipients and a practical transition gu
     return route.fulfill({ json: route.request().url().includes('lesson=') ? { draft } : { editions: [] } });
   });
   await page.goto('/edition-publish-test');
-  await page.getByText('기수별 커리큘럼 판 관리').click();
-  await page.getByRole('combobox', { name: '기준 기수', exact: true }).selectOption('five');
-  await page.getByLabel('수강생에게 보일 판 이름').fill('질문 구분 개정판');
+  await page.getByRole('combobox', { name: '공유할 수업이 있는 기수', exact: true }).selectOption('five');
+  await page.getByLabel('학생에게 보일 제목').fill('질문 구분 개정판');
+  await page.getByText('공지 추가 (선택)', {exact:true}).click();
   await page.getByLabel('공지 제목').fill('새 실습 안내');
   await page.getByLabel('공지 본문').fill('첫 문단\n다음 문단');
   await page.getByRole('checkbox', { name: '가상 4기' }).check();
   await page.getByRole('checkbox', { name: '가상 5기' }).check();
   await page.getByLabel('변경 안내를 작성할 수업').selectOption('lesson');
   await page.getByRole('checkbox', { name: /저장본/ }).check();
-  const publish = page.getByRole('button', { name: '선택한 기수에 참고판 공개' });
+  const publish = page.getByRole('button', { name: '선택한 기수에 공유' });
   await expect(publish).toBeDisabled();
   await page.getByLabel('무엇이 바뀌었나요?').fill('질문을 나눕니다.');
   await page.getByLabel('기존 작업 중 그대로 쓸 수 있는 것').fill('기존 질문 목록');
   await page.getByLabel('바뀐 부분을 적용하는 순서').fill('출처를 표시하세요.');
   await publish.click();
-  await expect(page.getByRole('status')).toContainText('참고판을 공개했습니다');
+  await expect(page.getByRole('status')).toContainText('새 내용을 공유했습니다');
   expect(posts).toHaveLength(1);
   expect(posts[0]).toMatchObject({
     source: 'five',
@@ -133,6 +133,30 @@ test('the editor selects exact content, recipients and a practical transition gu
     audience: ['four', 'five'],
     notes: [{ lesson: 'lesson', authorRevision: 'revision' }],
   });
+});
+
+test('schedule management opens an existing date in Korean time without publishing again', async ({ page }) => {
+  const writes: unknown[] = [];
+  const available = '2027-01-04T01:30:00.000Z';
+  await page.route('**/api/admin/curriculum-editions**', async route => {
+    if (route.request().method() !== 'GET') {
+      writes.push([route.request().method(), route.request().postDataJSON()]);
+      return route.fulfill({json:{ok:true}});
+    }
+    return route.fulfill({json:{editions:[{id:'shared',title:'6기 실습',baseline:false,
+      source_cohort_id:'five',edu_curriculum_edition_audiences:[{cohort_id:'four',available_from:available}]}]}});
+  });
+  await page.goto('/edition-publish-test');
+  await page.getByRole('combobox', {name:'할 일', exact:true}).selectOption('schedule');
+  await expect(page.getByLabel('학생에게 보일 제목')).toBeHidden();
+  await page.getByText('기수 추가·공개 일정 변경', {exact:true}).click();
+  await page.getByRole('combobox', {name:'공개할 기수', exact:true}).selectOption('four');
+  const time = page.getByLabel('공개 시간', {exact:false});
+  await expect(time).toHaveValue('2027-01-04T10:30');
+  await time.fill('2027-01-05T10:30');
+  await page.getByRole('button',{name:'공개 예약 저장'}).click();
+  await expect(page.getByRole('status')).toContainText('공개 일정을 저장했습니다');
+  expect(writes).toEqual([['PATCH',{edition:'shared',cohort:'four',assigned:true,expected:available,opens:'2027-01-05T01:30:00.000Z'}]]);
 });
 
 test('all 31 released lessons open in order and the outline restores focus', async ({ page }) => {

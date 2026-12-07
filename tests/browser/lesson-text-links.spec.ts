@@ -30,7 +30,7 @@ test('product curriculum preview turns existing and unsaved body links into clic
   } } }));
   await page.goto('/product-sale-test');
   await page.getByRole('tab', { name: '커리큘럼', exact: true }).click();
-  await page.getByRole('button', { name: '학습 편집', exact: true }).click();
+  await page.getByRole('button', { name: /^학습 편집 ·/ }).click();
   await page.getByRole('button', { name: '학습 내용 미리보기', exact: true }).click();
   const preview = page.getByRole('region', { name: '학습 내용 미리보기' });
   await expect(preview.getByRole('link', { name: '클로드 다운로드 페이지' })).toHaveAttribute('href', 'https://claude.com/download');
