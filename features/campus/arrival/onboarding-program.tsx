@@ -28,14 +28,17 @@ const guides = [
 const liveBonuses = [
   {
     title: 'YC 대표 Garry Tan의 AI 개발팀 플레이북',
+    href: 'https://edu.brandyaction.com/live-gstack',
     description: 'Claude Code 하나로 기획자, 설계자, 코드 리뷰어, QA 담당자의 역할을 나누는 법. 아이디어 검토부터 출시까지 Garry Tan이 공개한 작업 순서를 살펴보세요.',
   },
   {
     title: '내 사업에서 AI에게 처음 맡길 일을 찾는 리포트',
+    href: 'https://edu.brandyaction.com/live-report',
     description: '지금 하는 일 중 AI로 덜어낼 업무를 찾고, 어디서부터 시작할지 정리해 보세요.',
   },
   {
     title: '메타 광고에 Claude를 연결하는 실전 가이드',
+    href: 'https://edu.brandyaction.com/live-meta',
     description: '메타 광고 업무에 Claude를 쓰려면 무엇을 연결하고 어떻게 설정해야 하는지 순서대로 확인하세요.',
   },
 ] as const;
@@ -107,7 +110,13 @@ export function OnboardingProgram({guide, config, dateLabel, weekday, timeLabel,
         </> : <>
           <h3>라이브에서 받는 AI 실전 자료 3종</h3>
           <ul className={styles.bonuses} role="list">
-            {liveBonuses.map(({title, description}) => <li key={title}><h4>{title}</h4><p>{description}</p></li>)}
+            {liveBonuses.map(({title, description, href}) => <li key={href}>
+              <a className={styles.bonusLink} href={href} target="_blank" rel="noopener noreferrer" aria-label={`${title} 열기 (새 탭)`}>
+                <h4>{title}</h4>
+                <p>{description}</p>
+                <span>자료 열기 <ExternalLink size={14} aria-hidden="true"/></span>
+              </a>
+            </li>)}
           </ul>
           <p className={styles.lockNote}><LockKeyhole size={17} aria-hidden="true"/>{dateLabel} {timeLabel} 라이브에서 비밀번호를 공개합니다.</p>
           {config.bonusPreview && <p>{config.bonusPreview}</p>}
