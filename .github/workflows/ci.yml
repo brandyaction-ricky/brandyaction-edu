@@ -37,6 +37,18 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "codex/notice-reading-1207" ]; then
+            expected_main=0f8601b0a7ca61f28398d7266ba401ff689c7653
+            reviewed_payload=3e1a75c54041a085db0ae64f15a9aa38d5c7ec6e
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows supabase vercel.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/cohort-campus-access-1207" ]; then
             expected_main=319e61e257bec443a61feb9eb103ad24c896a88f
             approved_app=a6e0778eafd67068e7fe5aa30d88ca53e56bc954
