@@ -236,3 +236,24 @@ test('one product, independent regular lessons and progress, per-cohort schedule
   assert.deepEqual(await native(), originalProgress);
   assert.deepEqual(await nextOpen(), [midway]);
 });
+
+test('regular track migration preserves a pre-existing staff review gate', async (t) => {
+  const f = await setup(t);
+  const original = migration('20261112123400_preserve_open_lessons')
+    .match(/create or replace function public\.edu_lesson_progression_gate\([\s\S]+?\$\$;/i)[0];
+  await f.owner(original);
+  await f.owner(`alter function public.edu_lesson_progression_gate(uuid,uuid) rename to edu_lesson_progression_gate_base;
+    create function public.edu_lesson_progression_gate(p_enrollment uuid,p_lesson uuid)
+    returns jsonb language sql stable as $$
+      select public.edu_lesson_progression_gate_base(p_enrollment,p_lesson) || '{"review":true}'::jsonb
+    $$;`);
+  const source = () => f.db.query(`select prosrc from pg_proc
+    where oid='public.edu_lesson_progression_gate(uuid,uuid)'::regprocedure`);
+  const before = (await source()).rows[0].prosrc;
+  const patch = migration('20261207011000_regular_curriculum_tracks').match(/do \$track_gate\$[\s\S]+?\$track_gate\$;/)[0];
+  await f.owner(patch);
+  assert.equal((await source()).rows[0].prosrc, before);
+  const base = await f.db.query(`select prosrc from pg_proc
+    where oid='public.edu_lesson_progression_gate_base(uuid,uuid)'::regprocedure`);
+  assert.match(base.rows[0].prosrc, /w.curriculum_track_id is not distinct from/);
+});
