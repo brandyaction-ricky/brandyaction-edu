@@ -48,23 +48,28 @@ export function AlumniResume({ data, enrollment, lessons }: { data: Data; enroll
   </div>;
 }
 
-import { OutlineNotices } from './outline-notices';
+import { NoticeArticle, useNoticeSelection, OutlineNotices } from './outline-notices';
 import type { PlacedNotice } from '@/lib/curriculum-outline-notice';
 export function AlumniContents({ data, enrollment, lessons, notices, retryNotice }: { notices?: PlacedNotice[]; retryNotice?: import('react').ReactNode; data: Data; enrollment: Row; lessons: Row[] }) {
+  const noticeSelection = useNoticeSelection();
+  const selectedNotice = notices?.find(n => n.id === noticeSelection.selectedId);
   const weeks = (data.curriculum_weeks || []).filter(week => lessons.some(lesson => lesson.week_id === week.id) || notices?.some(n=>n.week_id===week.id))
     .sort((a,b) => Number(a.week_number) - Number(b.week_number));
   return <main className="wrap alumni-contents">
     <Link className="link" href="/my/classes">← 내 클래스</Link>
     <h1>전체 커리큘럼</h1>
     <p className="meta">{text(data.courses?.find(row => row.id === enrollment.course_id), 'title')} · {text(data.cohorts?.find(row => row.id === enrollment.cohort_id), 'name')}</p>
+    {selectedNotice && <NoticeArticle notice={selectedNotice} back={noticeSelection.back} backLabel="수업 목록으로 돌아가기"/>}
+    <div className="notice-lesson-surface" hidden={!!selectedNotice}>
     {weeks.map(week => <section key={week.id}><h2>{text(week, 'week_number')}주차 {text(week, 'title')}</h2>
-      <OutlineNotices placement="before" notices={notices?.filter(n=>n.week_id===week.id)}/>
-      <ul>{lessons.filter(row => row.week_id === week.id).map(lesson => <li key={lesson.id}><OutlineNotices placement="before" notices={notices?.filter(n=>n.lesson_id===lesson.id)}/><Link href={'/learn/' + enrollment.id + '/' + lesson.id + '#top'}>
+      <OutlineNotices selection={noticeSelection} placement="before" notices={notices?.filter(n=>n.week_id===week.id)}/>
+      <ul>{lessons.filter(row => row.week_id === week.id).map(lesson => <li key={lesson.id}><OutlineNotices selection={noticeSelection} placement="before" notices={notices?.filter(n=>n.lesson_id===lesson.id)}/><Link href={'/learn/' + enrollment.id + '/' + lesson.id + '#top'}>
         <span>{curriculumDay(data, lesson)}일차</span><b>{text(lesson, 'title')}</b><ArrowRight aria-hidden="true"/>
-      </Link><OutlineNotices notices={notices?.filter(n=>n.lesson_id===lesson.id)}/></li>)}</ul>
+      </Link><OutlineNotices selection={noticeSelection} notices={notices?.filter(n=>n.lesson_id===lesson.id)}/></li>)}</ul>
     </section>)}
     {retryNotice}
     {!weeks.length && <p>현재 공개된 수업이 없습니다.</p>}
+    </div>
   </main>;
 }
 
@@ -110,7 +115,7 @@ export function AlumniReadingPosition({ enrollment, lesson }: { enrollment: stri
     if (!restored) observer.observe(region, { childList: true, subtree: true });
     let frame = 0;
     function track() {
-      if (!region || !restored) return;
+      if (!region || !restored || region.hasAttribute('hidden')) return;
       const cutoff = Math.min(200, window.innerHeight / 3);
       const heading = Array.from(region.querySelectorAll<HTMLElement>(selector)).filter(el => el.getClientRects().length && el.getBoundingClientRect().top <= cutoff).at(-1);
       save(heading ? positionOf(heading) : { lesson });

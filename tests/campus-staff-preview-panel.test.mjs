@@ -23,7 +23,7 @@ function load(file, mocks = {}) {
 const noop = () => null;
 const { LessonTaskPanel } = load('features/campus/ui/lesson-task-panel.tsx', {
   '@/app/ui/final/floating-learning-question': { FloatingLearningQuestion: noop }, '@/app/ui/final/lesson-questions': { LessonQuestions: noop },
-  '@/app/ui/final/outline-notices': { OutlineNotices: noop, useOutlineNotices: () => ({data:{notices:[]}}) },
+  '@/app/ui/final/outline-notices': { NoticeArticle: noop, useNoticeSelection: () => ({selectedId:''}), OutlineNotices: noop, useOutlineNotices: () => ({data:{notices:[]}}) },
   '@/app/ui/final/lesson-pages': { NextLessonAction: noop }, '@/app/ui/final/diagnosis-entry': { DiagnosisEntry: noop },
   'next/dynamic': { default: () => props => React.createElement('span', { 'data-lesson-reader': props.lessonId ?? props.lesson, 'data-read-only': Boolean(props.readOnly || props.access), 'data-review-scope': props.access }) }, './lesson-task-panel.module.css': new Proxy({}, { get: (_, k) => String(k) }),
   '@/app/ui/final/use-lesson-progression': { useLessonProgression: () => ({ lessons: [{ lessonId: 'l2', isUnlocked: false, reason: '앞 학습에서 학습 완료하기를 눌러 주세요.' }], error: undefined, reload() {} }) },

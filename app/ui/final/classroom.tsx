@@ -1,7 +1,7 @@
 "use client";
 import './classroom-surface.css';
 import { Fragment } from 'react';
-import { OutlineNotices, useOutlineNotices } from './outline-notices';
+import { NoticeArticle, useNoticeSelection, OutlineNotices, useOutlineNotices } from './outline-notices';
 import { legacyLessonUnlocked } from '@/lib/lesson-completion';
 import { curriculumDay } from '@/lib/curriculum-days';
 import { AlumniContents, AlumniReadingPosition } from './alumni-reading';
@@ -92,8 +92,9 @@ export function Classroom({
   const enrollment = (data.enrollments || []).find(
     (e) => e.id === path[1] && hasLearningAccess(e),
   );
+  const noticeSelection = useNoticeSelection();
   const notices = useOutlineNotices(enrollment?.id);
-  const lessonNotices = (id: string, placement: 'before' | 'after', unlocked = true) => <OutlineNotices placement={placement} notices={notices.data?.notices.filter(n => n.lesson_id===id && (unlocked || n.independent))}/>;
+  const lessonNotices = (id: string, placement: 'before' | 'after', unlocked = true) => <OutlineNotices selection={noticeSelection} onOpen={() => setNavOpen(false)} placement={placement} notices={notices.data?.notices.filter(n => n.lesson_id===id && (unlocked || n.independent))}/>;
   const noticeError = notices.error && <button type="button" className="btn" onClick={notices.retry}>목차 공지 다시 불러오기</button>;
   if (!enrollment)
     return (
@@ -145,6 +146,8 @@ export function Classroom({
     current = lessons.findIndex((l) => l.id === lesson?.id);
   const preservedIds = new Set((data.preserved_lesson_access || []).map(row => String(row.lesson_id)));
   const canOpen = (id: string) => graduate || (blockLearningEnabled ? progression.lessons?.some(item => item.lessonId === id && item.isUnlocked) === true : legacyLessonUnlocked(allLessons, completedIds, id, preservedIds));
+  const selectedNotice = notices.data?.notices.find(n => n.id === noticeSelection.selectedId &&
+    (n.independent || !n.lesson_id || canOpen(n.lesson_id)));
   const entries = missionEntries(data, [enrollment]).filter(
       (x) => x.lesson?.id === lesson?.id,
     ),
@@ -325,18 +328,18 @@ export function Classroom({
                 <div className="lesson-week-title">
                   WEEK {num(w, "week_number")} · {t(w, "title")}
                 </div>
-                <OutlineNotices placement="before" notices={notices.data?.notices.filter(n=>n.week_id===w.id)}/>
+                <OutlineNotices selection={noticeSelection} onOpen={() => setNavOpen(false)} placement="before" notices={notices.data?.notices.filter(n=>n.week_id===w.id)}/>
                 {lessons
                   .filter((l) => l.week_id === w.id)
                   .map((l) => (
                     <Fragment key={l.id}>{lessonNotices(l.id, 'before', canOpen(l.id))}<Link
                       className={
-                        "lesson-nav " + (l.id === lesson?.id ? "active" : "")
+                        "lesson-nav " + (!selectedNotice && l.id === lesson?.id ? "active" : "")
                       }
-                      aria-current={l.id === lesson?.id ? "page" : undefined}
+                      aria-current={!selectedNotice && l.id === lesson?.id ? "page" : undefined}
                       aria-disabled={!canOpen(l.id)}
                       href={lessonStartHref(l.id)}
-                      onClick={event => { if (!canOpen(l.id)) event.preventDefault(); else setNavOpen(false); }}
+                      onClick={event => { if (!canOpen(l.id)) event.preventDefault(); else { noticeSelection.clear(); setNavOpen(false); } }}
                     >
                       {completedIds.has(l.id) ? (
                         <Check />
@@ -354,13 +357,16 @@ export function Classroom({
             ))}
             {noticeError}
           </aside>}
-          <div id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
+          {selectedNotice && <div id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
+            <NoticeArticle notice={selectedNotice} back={noticeSelection.back}/>
+          </div>}
+          <div id={selectedNotice ? undefined : 'classroom-lesson-body'} className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1} hidden={!!selectedNotice}>
             {!room && <LearningProgress complete={lessons.filter(l => completedIds.has(l.id)).length} total={lessons.length} label="현재 공개된 학습 진도"/>}
             {lesson && canOpen(lesson.id) ? (
               <>
                 {graduate && !room && <AlumniReadingPosition enrollment={enrollment.id} lesson={lesson.id}/>}
                 {room?.question}
-                {room && <><OutlineNotices placement="before" notices={notices.data?.notices.filter(n=>n.week_id===lesson.week_id)}/>{lessonNotices(lesson.id, 'before')}</>}
+                {room && <><OutlineNotices selection={noticeSelection} onOpen={() => setNavOpen(false)} placement="before" notices={notices.data?.notices.filter(n=>n.week_id===lesson.week_id)}/>{lessonNotices(lesson.id, 'before')}</>}
                 <header ref={startLesson} data-lesson={lesson.id} className="lesson-header">
                   <div className="flex gap8">
                     <Badge>{lessonLabel(lesson.id, num(lesson, "day_number"))}</Badge>

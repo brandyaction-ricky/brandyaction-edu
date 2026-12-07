@@ -1,6 +1,6 @@
 'use client';
 import { Fragment } from 'react';
-import { OutlineNotices } from './outline-notices';
+import { NoticeArticle, useNoticeSelection, OutlineNotices } from './outline-notices';
 import Link from 'next/link';
 import { editionUrl } from '@/lib/curriculum-editions';
 import dynamic from 'next/dynamic';
@@ -27,6 +27,9 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
     : new URLSearchParams(cohort ? { cohort } : enrollmentId ? { enrollment: enrollmentId } : {});
   const snapshot = useReviewRead<CurriculumReview>('/api/platform/curriculum-review?' + query);
   const data = snapshot.data;
+  const noticeSelection = useNoticeSelection();
+  const selectedNotice = data?.weekNotices?.flatMap(week => week.notices).find(n => n.id === noticeSelection.selectedId)
+    || data?.lessons.flatMap(l => (l.notices || []).filter(n => !student || n.independent || (!data.studentStateError && l.studentUnlocked))).find(n => n.id === noticeSelection.selectedId);
   const campusBack = partner && data?.cohortId === initialCohort ? campusHref : undefined;
   const lesson = data?.lessons.find(l => l.id === selectedLesson) || (selectedLesson ? undefined : data?.lessons[0]);
   const canOpen = Boolean(lesson && (!student || !data?.studentStateError && lesson.studentUnlocked));
@@ -36,6 +39,7 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
   const moveToStart = useRef(false);
   function openLesson(id: string) {
     moveToStart.current = true;
+    noticeSelection.clear();
     setLesson(id);
     setNavOpen(false);
   }
@@ -53,7 +57,7 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
       <div className="between"><h1>{partner ? "협력자 커리큘럼" : "커리큘럼 검수"}</h1><Link className="btn small" href="/my">마이페이지로</Link></div>
       <p>{partner ? '공개된 수업을 원하는 순서로 볼 수 있습니다.' : '관리자·직원 공통 검수 모드입니다. 공개 수업을 열어 보며, 답변·완료 기록은 저장하지 않습니다.'}</p>
       {partner && data?.cohortId && <CampusEntryBar key={data.cohortId} enrollmentId={data.cohortId} returnTo={campusBack}/> }
-      {data && <label className="field">{partner ? "열람할 과정·기수" : "검수할 과정·기수"}<select value={data.cohortId} onChange={e => { setCohort(e.target.value); setLesson(''); setNavOpen(false); }}>{data.cohorts.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>}
+      {data && <label className="field">{partner ? "열람할 과정·기수" : "검수할 과정·기수"}<select value={data.cohortId} onChange={e => { noticeSelection.clear(); setCohort(e.target.value); setLesson(''); setNavOpen(false); }}>{data.cohorts.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>}
       {!partner && <div className="staff-review-modes" role="group" aria-label="열람 방식">
         <button className="btn" aria-pressed={!student} onClick={() => setStudent(false)}>전체 수업 열람</button>
         <button className="btn" aria-pressed={student} onClick={() => setStudent(true)}>학생 기준 잠금 보기</button>
@@ -68,13 +72,16 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
       <div className="learning-layout">
         <aside id="review-lesson-list" className={'learning-nav ' + (navOpen ? 'open' : '')} aria-label="학습 목록">
           {[...new Set([...data.lessons.map(l => l.week),...(data.weekNotices || []).map(n=>n.week)])].sort((a,b)=>a-b).map(week => <section className="lesson-week" key={week}><div className="lesson-week-title">WEEK {week} · {data.lessons.find(l => l.week === week)?.weekTitle || data.weekNotices?.find(n=>n.week===week)?.title}</div>
-            <OutlineNotices placement="before" notices={data.weekNotices?.find(n=>n.week===week)?.notices}/>
+            <OutlineNotices selection={noticeSelection} onOpen={() => setNavOpen(false)} placement="before" notices={data.weekNotices?.find(n=>n.week===week)?.notices}/>
             {data.lessons.filter(l => l.week === week).map(l => {
               const locked = student && (data.studentStateError || !l.studentUnlocked);
-              return <Fragment key={l.id}>{<OutlineNotices placement="before" notices={l.notices?.filter(n=>!locked || n.independent)}/>}<button className={'lesson-nav ' + (l.id === lesson?.id ? 'active' : '')} aria-current={l.id === lesson?.id ? 'page' : undefined} aria-disabled={locked} onClick={() => { if (!locked && (l.id !== lesson?.id || navOpen)) openLesson(l.id); }}>{l.completed ? <Check/> : <Play/>}<span><span className="meta">DAY {l.day}{locked ? ' · 잠김' : ''}</span><b>{l.title}</b></span></button>{<OutlineNotices notices={l.notices?.filter(n=>!locked || n.independent)}/>}</Fragment>;
+              return <Fragment key={l.id}>{<OutlineNotices selection={noticeSelection} onOpen={() => setNavOpen(false)} placement="before" notices={l.notices?.filter(n=>!locked || n.independent)}/>}<button className={'lesson-nav ' + (!selectedNotice && l.id === lesson?.id ? 'active' : '')} aria-current={!selectedNotice && l.id === lesson?.id ? 'page' : undefined} aria-disabled={locked} onClick={() => { if (!locked && (selectedNotice || l.id !== lesson?.id || navOpen)) openLesson(l.id); }}>{l.completed ? <Check/> : <Play/>}<span><span className="meta">DAY {l.day}{locked ? ' · 잠김' : ''}</span><b>{l.title}</b></span></button>{<OutlineNotices selection={noticeSelection} onOpen={() => setNavOpen(false)} notices={l.notices?.filter(n=>!locked || n.independent)}/>}</Fragment>;
             })}</section>)}
         </aside>
-        <div ref={reader} id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
+        {selectedNotice && <div id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
+          <NoticeArticle notice={selectedNotice} back={noticeSelection.back}/>
+        </div>}
+        <div ref={reader} id={selectedNotice ? undefined : 'classroom-lesson-body'} className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1} hidden={!!selectedNotice}>
           {!lesson ? <p>{selectedLesson ? '공개된 수업 목록에서 확인할 수 없는 수업입니다. 목록에서 다시 선택해 주세요.' : '이 기수에 공개된 수업이 없습니다.'}</p> : !canOpen ? <p role="status">학생 기준으로 잠긴 수업입니다. ‘전체 수업 열람’으로 전환하면 검수할 수 있습니다.</p> : <>
             <header className="lesson-header"><span>DAY {lesson.day}{!partner && (lesson.completed ? ' · 학습 완료' : ' · 미완료')} · 읽기 전용</span><h1>{lesson.title}</h1><p>{lesson.description}</p></header>
             {content.error ? <div role="alert">{content.error}<button className="btn" onClick={content.retry}>수업 다시 확인</button></div> : !content.data ? <p role="status">수업을 불러오고 있습니다.</p> : <ReviewBody key={url + ':' + content.data.revision} content={content.data} cohort={data.cohortId} lesson={lesson.id} student={student} partner={partner}/>}
@@ -85,7 +92,7 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
           </>}
         </div>
       </div>
-      {!partner && lesson && canOpen && content.data && <StaffQuestionPreview key={data.cohortId + ':' + lesson.id}
+      {!selectedNotice && !partner && lesson && canOpen && content.data && <StaffQuestionPreview key={data.cohortId + ':' + lesson.id}
         lesson={`${lesson.week}주차 · ${lesson.day}일차 · ${lesson.title}`} />}
     </>}
   </div></div>;

@@ -53,6 +53,7 @@ test('a learner can compare a released edition, follow its instructions and retu
   ]);
   await page.getByText('실습 전 필독', {exact:false}).click();
   await expect(page.getByText('실습 안내 본문')).toBeVisible();
+  await page.getByRole('button',{name:'수업 목록으로 돌아가기'}).click();
   expect(writes).toEqual([]);
   await page.getByRole('button', {name:'0주차 OT · 시작 안내 열기'}).click();
   await expect(page.getByRole('button', {name:'← 이전 수업'}).first()).toBeDisabled();

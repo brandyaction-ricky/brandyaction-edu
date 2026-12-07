@@ -1,27 +1,26 @@
-.outline-notice {
-  margin: 0.35rem 0;
-  border: 1px solid #c6d1de;
-  border-radius: 0.5rem;
-  background: #fff;
-  color: #233246;
-  overflow-wrap: anywhere;
-}
-.outline-notice summary {
-  cursor: pointer;
-  padding: 0.75rem;
+button.outline-notice {
+  display: grid;
+  gap: .25rem;
+  width: 100%;
   min-height: 44px;
-  font-weight: 600;
+  padding: .7rem .85rem;
+  text-align: start;
+  background: white;
+  border: 1px solid transparent;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.outline-notice summary span {
-  font-size: 0.85em;
-  color: #215786;
-}
-.outline-notice p {
-  white-space: pre-wrap;
-  margin: 0;
-  padding: 0.25rem 0.75rem 0.875rem;
-  line-height: 1.6;
-}
+.outline-notice span { font-size: .85em; color: #215786; }
+.outline-notice[aria-current="page"] { background: #fff4f4; border-inline-start: 3px solid #bd2231; }
+.notice-article { min-width: 0; overflow-wrap: anywhere; }
+.notice-body { padding: 1.25rem clamp(1rem, 3vw, 2rem); }
+.notice-article h2 { scroll-margin-top: 6rem; }
+.notice-plain-body { white-space: pre-wrap; line-height: 1.65; }
+.notice-article > .btn { margin-block: 1rem; }
+.notice-lesson-surface:not([hidden]) { display: contents; }
+.learning-content[hidden], .notice-lesson-surface[hidden] { display: none; }
 .outline-notice-manager {
   display: grid;
   gap: 0.75rem;
