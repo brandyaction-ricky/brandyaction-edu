@@ -41,6 +41,8 @@ test('admin grants and revokes access from the same member panel', async ({ page
 
 test('a partner opens the last published lesson and uses only the assigned campus link', async ({ page }, info) => {
   let revoked = false;
+  let campusOpen = true;
+  await page.route('**/api/campus', route => route.fulfill({json: {scopes: campusOpen ? [{enrollmentId:access, cohortId:cohort, courseTitle:'문샷', cohortName:'검수'}] : []}}));
   const reads: string[] = [];
   await page.route('**/api/platform/curriculum-review?**', async route => {
     const query = new URL(route.request().url()).searchParams;
@@ -68,15 +70,19 @@ test('a partner opens the last published lesson and uses only the assigned campu
   if (await nav.isVisible()) await nav.click();
   await page.getByRole('button', { name: /DAY 30.*마지막 공개 수업/ }).click();
   await expect(page.getByText('마지막 공개 수업 내용')).toBeVisible();
-  await expect(page.getByRole('link', { name: '캠퍼스 입장' })).toHaveAttribute('href', '/campus/workspace?enrollmentId=' + access + '&section=space');
+  await expect(page.getByRole('link', { name: '작업 공간 입장 →' })).toHaveAttribute('href', '/campus/workspace?enrollmentId=' + access + '&section=space');
   await expect(page.getByRole('link', { name: '학습 자료 내려받기' })).toHaveAttribute('href', new RegExp('partner=1&access=' + access + '&lesson=' + id(6)));
   await expect(page.getByRole('button', { name: '학습 완료하기' })).toHaveCount(0);
   expect(reads).toEqual([id(5), id(6)]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('partner-curriculum.png'), fullPage: true });
 
+  campusOpen = false;
+  await page.reload();
+  await expect(page.getByText('첫 공개 수업 내용')).toBeVisible();
+  await expect(page.getByRole('link', {name:'작업 공간 입장 →'})).toHaveCount(0);
   revoked = true;
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('이용할 수 있는 협력자 권한');
-  await expect(page.getByRole('link', { name: '캠퍼스 입장' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '작업 공간 입장 →' })).toHaveCount(0);
 });

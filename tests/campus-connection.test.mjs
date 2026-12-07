@@ -18,7 +18,7 @@ function fixture() {
     enrollments: [{ id: uid(2), user_id: user.id, course_id: uid(3), cohort_id: uid(4), status: 'active' },
       { id: uid(12), user_id: uid(11), course_id: uid(3), cohort_id: uid(4), status: 'active' }],
     courses: [{ id: uid(3), title: '문샷', status: 'published', archived_at: null }],
-    cohorts: [{ id: uid(4), course_id: uid(3), name: 'QA 기수' }],
+    cohorts: [{ id: uid(4), course_id: uid(3), name: 'QA 기수', campus_open: true }],
     curriculum_weeks: [{ id: uid(5), course_id: uid(3), is_published: true }],
     edu_cohort_week_visibility:[{cohort_id:uid(4),week_id:uid(5),is_published:true}],
     edu_cohort_lesson_visibility:[{cohort_id:uid(4),lesson_id:uid(6),is_published:true}],
@@ -33,7 +33,7 @@ function fixture() {
 }
 function database(data, { failTable, truncateTable, gates, partners = [] } = {}) {
   const calls = [];
-  return { calls, rpc(name, args) { if(name==='edu_my_external_partner_scopes')return Promise.resolve({data:partners.filter(row=>!args.p_access || row.id===args.p_access),error:null}); calls.push({ rpc: name, args }); return Promise.resolve(gates ? { data: gates, error: null } : { data: null, error: { code: '42501' } }); }, from(table) {
+  return { calls, rpc(name, args) { if(name==='edu_my_campus_partner_scopes')return Promise.resolve({data:partners.filter(row=>!args.p_access || row.id===args.p_access),error:null}); calls.push({ rpc: name, args }); return Promise.resolve(gates ? { data: gates, error: null } : { data: null, error: { code: '42501' } }); }, from(table) {
     const filters = []; let columns, limit = Infinity;
     calls.push({ table, filters });
     const query = {
@@ -81,8 +81,8 @@ test('server-only publication lookup follows owner authorization and never reads
  const lookup=()=>{calls++;return server;};
  const result=await loadCampusSnapshot(student,user,uid(2),now,lookup);
  assert.equal(result.lessons.length,1);assert.equal(calls,1);
- assert.deepEqual(server.calls.filter(c=>c.table).map(c=>c.table),['edu_cohort_week_visibility','edu_cohort_lesson_visibility','site_settings']);
- assert.ok(server.calls.filter(c=>c.table&&c.table!=='site_settings').every(c=>c.filters.some(f=>Array.isArray(f)&&f[0]==='cohort_id'&&f[1]===uid(4))));
+ assert.deepEqual(server.calls.filter(c=>c.table).map(c=>c.table),['edu_cohort_week_visibility','edu_cohort_lesson_visibility']);
+ assert.ok(server.calls.filter(c=>c.table).every(c=>c.filters.some(f=>Array.isArray(f)&&f[0]==='cohort_id'&&f[1]===uid(4))));
  assert.ok(student.calls.every(c=>!c.table.startsWith('edu_cohort_')));
  const denied=()=>{throw Error('Elevated lookup must not run');};
  await loadCampusSnapshot(database(data),user,null,now,denied);
@@ -245,17 +245,20 @@ test('a new course lesson appears on the next campus read after its week and coh
   assert.equal(await visible(), true);
 });
 
-test('the selected enrollment opts into page lessons per cohort without unlocking hidden lessons', async () => {
+test('open campus always provides in-room lessons and uses the assigned curriculum', async () => {
  const data = fixture();
- const setting = { key: 'edu_campus_page_reader_' + uid(4), is_public: false, value: { enabled: true } };
- assert.equal((await load(data)).guidedLessons, false);
- data.site_settings = [{ ...setting, key: 'edu_campus_page_reader_' + uid(99) }];
- assert.equal((await load(data)).guidedLessons, false);
- data.site_settings = [setting];
- data.edu_cohort_lesson_visibility[0].is_published = false;
- const selected = await load(data);
- assert.equal(selected.guidedLessons, true);
- assert.deepEqual(selected.lessons, []);
- setting.value.enabled = false;
- assert.equal((await load(data)).guidedLessons, false);
+ data.cohorts[0].curriculum_track_id = uid(80);
+ assert.deepEqual((await load(data)).lessons, []);
+ data.curriculum_weeks[0].curriculum_track_id = uid(80);
+ const snapshot = await load(data);
+ assert.equal(snapshot.guidedLessons, true);
+ assert.equal(snapshot.lessons[0].id, uid(6));
+});
+
+test('closing a cohort removes its campus entry and rejects a saved workspace link', async () => {
+ const data = fixture();
+ data.cohorts[0].campus_open = false;
+ const listed = await loadCampusSnapshot(database(data), user, null, now);
+ assert.deepEqual(listed.scopes, []);
+ await assert.rejects(load(data), {status:403});
 });

@@ -15,7 +15,6 @@ export function CampusEntryBar({ returnTo, fromLesson, enrollmentId, reviewCohor
  const [failed, setFailed] = useState(false);
  const [attempt, setAttempt] = useState(0);
  useEffect(() => {
-  if (back) return;
   const controller = new AbortController();
   void fetch('/api/campus', {cache:'no-store',credentials:'same-origin',signal:controller.signal})
    .then(async response => {
@@ -28,9 +27,9 @@ export function CampusEntryBar({ returnTo, fromLesson, enrollmentId, reviewCohor
    .then(result => { if (!controller.signal.aborted) { setScopes(result); setFailed(false); } })
    .catch(() => { if (!controller.signal.aborted) { setScopes(null); setFailed(true); } });
   return () => controller.abort();
- }, [back, attempt]);
+ }, [attempt]);
 
- if (back) return <nav className={styles.bar} aria-label="문샷 캠퍼스 바로가기"><strong>문샷 캠퍼스</strong><Link href={back}>← 캠퍼스로 돌아가기</Link></nav>;
+ if (back && scopes?.some(s => s.enrollmentId === previousEnrollment)) return <nav className={styles.bar} aria-label="문샷 캠퍼스 바로가기"><strong>문샷 캠퍼스</strong><Link href={back}>← 캠퍼스로 돌아가기</Link></nav>;
  if (failed) return <nav className={styles.bar} aria-label="문샷 캠퍼스 바로가기"><span role="status">캠퍼스 이용 권한을 확인하지 못했어요.</span><button type="button" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>다시 확인</button></nav>;
  if (!scopes) return null;
  const scope = scopes.find(s => s.enrollmentId === enrollmentId && (!reviewCohort || s.cohortId === reviewCohort));

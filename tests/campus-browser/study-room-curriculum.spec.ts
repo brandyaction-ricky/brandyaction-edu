@@ -77,6 +77,7 @@ async function connect(page: Page, guidedLessons = false, realScene = false, pub
     lesson_progress: [{enrollment_id: scope.enrollmentId, lesson_id: first.id, completed_at: '2026-11-02T10:00:00Z'}],
   });
   await page.route('**/api/platform/lesson-questions?**', route => route.fulfill({json: {questions: [], hasMore: false}}));
+  await page.route('**/api/platform/outline-notices?**', route => route.fulfill({json:{notices:[]}}));
   const reads: string[] = [];
   let deny = false;
   await page.route('**/api/campus?**', route => route.fulfill({json: {...student, guidedLessons, lessons}}));
@@ -517,4 +518,27 @@ test('staff preview of a locked guided lesson reads the published review without
   await verifyRoom(page);
   expect(reviewed).toEqual([locked.id]);
   expect(studentDocuments).toEqual([]);
+});
+
+
+test('independent installation guide opens both desktop downloads without moving the current lesson', async ({page}) => {
+  const title = '내 컴퓨터에 AI 사무실 설치하기';
+  await connect(page);
+  const content = ['Mac','Windows'].map(os => ({type:'paragraph',content:[{type:'text', text:os+' 설치 파일 받기',
+    marks:[{type:'link',attrs:{href:'https://example.com/'+os+'.zip'}}]}]}));
+  await page.route('**/api/platform/outline-notices?**', route => {
+    expect(new URL(route.request().url()).searchParams.get('enrollment')).toBe(scope.enrollmentId);
+    return route.fulfill({json:{notices:[{id:'guide',lesson_id:first.id,independent:true,placement:'before',kind:'required',title,
+      body:'edu-lesson:v1\n'+JSON.stringify({type:'doc',content})}]}});
+  });
+  await page.goto(roomUrl);
+  await page.getByRole('region',{name:'이어서 할 수업·실습'}).getByRole('button',{name:'수업 열기'}).click();
+  const dialog = page.getByRole('dialog',{name:'수업',exact:true});
+  await expect(dialog.getByText(body(2),{exact:true})).toBeVisible();
+  await dialog.locator('summary').filter({hasText:title}).click();
+  for (const os of ['Windows','Mac']) {
+    await expect(dialog.getByRole('link',{name:os+' 설치 파일 받기'})).toHaveAttribute('href','https://example.com/'+os+'.zip');
+  }
+  await expect(dialog.getByRole('combobox',{name:'수업 선택'})).toHaveValue(lessons[1].id);
+  await verifyRoom(page);
 });

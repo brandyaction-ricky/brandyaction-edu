@@ -1,5 +1,5 @@
 import type { createClient } from '@/lib/supabase/server';
-import { myExternalPartnerScope } from '@/lib/external-partner-access';
+import { myCampusPartnerScope } from '@/lib/external-partner-access';
 import type { Row } from '@/lib/platform';
 import { hasLearningAccess } from '@/lib/platform-rules';
 import { campusError, isCampusId } from './snapshot';
@@ -31,13 +31,13 @@ async function scope(db: Database, userId: string, enrollmentId: string, now: nu
   const enrollment = await one(db.from('enrollments').select('id,user_id,course_id,cohort_id,status,revoked_at,access_starts_at,access_ends_at')
     .eq('id', enrollmentId).eq('user_id', userId).maybeSingle());
   if (!enrollment) {
-    const access = await myExternalPartnerScope(db, enrollmentId);
+    const access = await myCampusPartnerScope(db, enrollmentId);
     if (access) return { ...access, externalPartner: true } as Row;
   }
   if (!enrollment || !hasLearningAccess(enrollment, now)) campusError(403, '현재 이용 가능한 수강권을 선택해 주세요.');
   const [course, cohort] = await Promise.all([
     one(db.from('courses').select('id').eq('id', enrollment.course_id).eq('status', 'published').is('archived_at', null).maybeSingle()),
-    one(db.from('cohorts').select('id').eq('id', enrollment.cohort_id).eq('course_id', enrollment.course_id).is('archived_at', null).maybeSingle()),
+    one(db.from('cohorts').select('id').eq('campus_open',true).eq('id', enrollment.cohort_id).eq('course_id', enrollment.course_id).is('archived_at', null).maybeSingle()),
   ]);
   if (!course || !cohort) campusError(403, '현재 이용 가능한 수강권을 선택해 주세요.');
   return enrollment;

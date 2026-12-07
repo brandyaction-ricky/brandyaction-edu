@@ -65,11 +65,10 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const db = createAdminClient();
     if (params.get('campus') === '1') {
-      const { cohortReaderEnabled } = await import('@/features/campus/cohort-reader');
-      const { data: owned, error } = await db.from('enrollments').select('cohort_id')
-        .eq('id', requiredId(params.get('enrollment'))).eq('user_id', user.id).maybeSingle();
+      const { data: owned, error } = await db.from('enrollments').select('id,cohorts!enrollments_cohort_id_fkey!inner(id)')
+        .eq('cohorts.campus_open',true).eq('id', requiredId(params.get('enrollment'))).eq('user_id', user.id).maybeSingle();
       if (error) throw error;
-      if (!owned || !await cohortReaderEnabled(db, owned.cohort_id))
+      if (!owned)
         return reply({ error: '이 기수의 수업은 기존 강의실에서 열어 주세요.' }, 403);
     }
     if (params.get('action') === 'progression') {

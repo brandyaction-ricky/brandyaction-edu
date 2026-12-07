@@ -2,7 +2,7 @@ import {canReviewCampus,campusReviewPath} from '@/features/campus/operator-acces
 import theme from '@/features/campus/ui/theme.module.css';
 import Link from 'next/link';
 import {notFound,redirect} from 'next/navigation';
-import {myExternalPartnerScopes} from '@/lib/external-partner-access';
+import {myCampusPartnerScopes} from '@/lib/external-partner-access';
 import {getAuthenticatedUser} from '@/lib/server-auth';
 import {createClient} from '@/lib/supabase/server';
 import {campusEntry,campusEntryPath} from '@/features/campus/entry';
@@ -20,7 +20,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
  const r=await query;if(r.error)throw Error('수강권을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.');
  const candidates=(r.data||[]).flatMap(e=>{const entry=campusEntry(e,user.id,e.cohort_id);return entry?[{...e,...entry}]:[];});
  const ids=[...new Set(candidates.map(e=>e.course_id))],cohortIds=[...new Set(candidates.map(e=>e.cohort_id))];
- const [courses,cohorts]=ids.length?await Promise.all([db.from('courses').select('id,title').in('id',ids).eq('status','published').is('archived_at',null),db.from('cohorts').select('id,name,course_id').in('id',cohortIds).is('archived_at',null)]):[{data:[],error:null},{data:[],error:null}];
+ const [courses,cohorts]=ids.length?await Promise.all([db.from('courses').select('id,title').in('id',ids).eq('status','published').is('archived_at',null),db.from('cohorts').select('id,name,course_id').in('id',cohortIds).eq('campus_open',true).is('archived_at',null)]):[{data:[],error:null},{data:[],error:null}];
  if(courses.error||cohorts.error)throw Error('클래스를 확인하지 못했습니다. 다시 시도해 주세요.');
  const options = candidates.flatMap(candidate => {
   const course = courses.data?.find(row => row.id === candidate.course_id);
@@ -28,7 +28,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
   return course && group ? [{id:candidate.id, cohort_id:candidate.cohort_id, ready:candidate.ready, startsAt:candidate.startsAt, courseTitle:course.title, cohortName:group.name}] : [];
  });
  if (!options.length && canReviewCampus(user)) redirect(campusReviewPath(cohort));
- const partners = canReviewCampus(user) ? [] : await myExternalPartnerScopes(db);
+ const partners = canReviewCampus(user) ? [] : await myCampusPartnerScopes(db);
  for (const partner of partners) {
   if (cohort && partner.cohort_id !== cohort) continue;
   const existing = options.find(option => option.cohort_id === partner.cohort_id && option.ready);

@@ -16,14 +16,14 @@ const viewer = { id: uid(1) };
 const start = { kind: 'start', requestId: uid(20), enrollmentId: uid(2), lessonId: uid(6), lessonVersion: 'v1', actionText: '고객 한 명의 문제를 적기' };
 function fixture() { return {
   enrollments: [{ id: uid(2), user_id: uid(1), course_id: uid(3), cohort_id: uid(4), status: 'active' }, { id: uid(12), user_id: uid(11), course_id: uid(3), cohort_id: uid(4), status: 'active' }],
-  courses: [{ id: uid(3), status: 'published', archived_at: null }], cohorts: [{ id: uid(4), course_id: uid(3), archived_at: null }],
+  courses: [{ id: uid(3), status: 'published', archived_at: null }], cohorts: [{ campus_open:true, id: uid(4), course_id: uid(3), archived_at: null }],
   curriculum_weeks: [{ id: uid(5), course_id: uid(3), is_published: true }],
   curriculum_lessons: [{ id: uid(6), week_id: uid(5), is_published: true, updated_at: 'v1', title: 'PRIVATE TITLE', content: 'PRIVATE BODY' }],
   edu_campus_focus_sessions: [],
 }; }
 function database(data = fixture(), options = {}) {
   const calls = [];
-  return { data, calls, rpc(name){assert.equal(name,'edu_my_external_partner_scopes');return Promise.resolve({data:[],error:null});},from(table) {
+  return { data, calls, rpc(name){assert.equal(name,'edu_my_campus_partner_scopes');return Promise.resolve({data:[],error:null});},from(table) {
     let columns, mode = 'read', values, limit = Infinity; const filters = [], sorts = [];
     calls.push({ table, filters });
     return {
