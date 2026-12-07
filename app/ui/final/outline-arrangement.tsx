@@ -1,0 +1,137 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import type { Row } from '@/lib/platform';
+import type { ManagedNotice } from '@/lib/curriculum-outline-notice';
+import { outlineArrangement, outlineMove } from '@/lib/outline-arrangement';
+import { NoticeBodyField } from './notice-body-field';
+import { noticeFromLesson } from '@/lib/outline-notice-body';
+import { useReorderDrag } from './reorder-drag';
+import { useReviewRead } from './use-review-read';
+
+type Options = {
+  course: string; weeks: Row[]; lessons: Row[]; cohorts: Row[]; disabled: boolean;
+  guard: (run: () => void) => void; refresh: () => Promise<void>;
+};
+export function useOutlineArrangement({ course, weeks, lessons, cohorts, disabled, guard, refresh }: Options) {
+  const [chosen, setChosen] = useState('');
+  const cohort = cohorts.find(c => c.id === chosen)?.id || (cohorts.length === 1 ? cohorts[0].id : '');
+  const list = useReviewRead<{notices: ManagedNotice[]}>(course && cohort ? '/api/admin/outline-notices?cohort='+cohort : '');
+  const notices = list.data?.notices || [];
+  const order = outlineArrangement(weeks, lessons, notices);
+  const ids = weeks.flatMap(w => [w.id,...order[w.id],'end:'+w.id]);
+  const [status,setStatus] = useState('');
+  const [busy,setBusy] = useState(false);
+  const lock = useRef(false);
+  const [draft,setDraft] = useState<ManagedNotice | null>(null);
+  const blocked = disabled || busy || Boolean(cohort && !list.data);
+  async function saveMove(id: string,target: string) {
+    const change = outlineMove(order,id,target);
+    if (!change || lock.current) return;
+    lock.current=true; setBusy(true); setStatus('순서 저장 중…');
+    let saved = false;
+    try {
+      const res = await fetch('/api/admin/curriculum-outline-order',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({course,cohort:cohort || null,...change})});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '순서를 저장하지 못했습니다.');
+      saved=true; await refresh(); setStatus('새 위치에 저장했습니다.');
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '연결 상태를 확인해 주세요.';
+      setStatus(saved ? '저장은 완료됐습니다. 목차를 새로고침해 주세요.' : message);
+      if (!saved) { try { await refresh(); } catch { /* keep the original error */ } }
+    } finally { list.retry(); lock.current=false; setBusy(false); }
+  }
+  async function importLesson(id: string,weekId: string) {
+    if (!cohort) {setStatus('먼저 필독글을 표시할 기수를 선택해 주세요.');return;}
+    const anchor=lessons.find(l=>l.week_id===weekId);
+    if (!lessons.some(l=>l.id===id) || lock.current) return;
+    const existing=notices.find(n=>n.source_lesson_id===id);
+    if(existing) {
+      if (draft) {setStatus('이미 필독글로 등록한 원고입니다. 목차에 있는 필독글을 옮겨 주세요.');return;}
+      await saveMove(existing.id,weekId);
+      return;
+    }
+    lock.current=true;setBusy(true);setStatus('저장된 본문을 불러오는 중…');
+    try {
+      const res=await fetch('/api/admin/lesson-author?lesson='+encodeURIComponent(id),{cache:'no-store'});
+      const data=await res.json();
+      if(!res.ok) throw new Error(data.error || '저장된 글을 열지 못했습니다.');
+      const content=noticeFromLesson(data.payload);
+      setDraft({id:crypto.randomUUID(),lesson_id:anchor?.id || null,week_id:anchor ? null : weekId,independent:true,source_lesson_id:id,source_revision:data.revision,
+        placement:'before',kind:'required',published:false,version:0,...content});
+      setStatus('');
+    } catch(e){setStatus(e instanceof Error?e.message:'원본 수업을 열지 못했습니다.');}
+    finally {lock.current=false;setBusy(false);}
+  }
+  const targets=[...ids,...weeks.map(w=>'write:'+w.id)];
+  const drag=useReorderDrag(targets,(from,to)=>guard(()=>{
+    const target=targets[to];
+    if(target.startsWith('write:')) void importLesson(targets[from],target.slice(6));
+    else void saveMove(targets[from],target);
+  }),blocked || Boolean(draft), true);
+  function editNotice(n: ManagedNotice) { guard(()=>{setStatus('');setDraft({...n});}); }
+  async function saveNotice(published: boolean) {
+    if (!draft || lock.current || !cohort || !draft.title.trim() || !draft.body.trim()) return;
+    lock.current=true;setBusy(true);setStatus('');
+    try {
+      const res=await fetch('/api/admin/outline-notices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...draft,published,cohort})});
+      const data=await res.json();
+      if (!res.ok) throw new Error(data.error || '저장하지 못했습니다.');
+      setDraft(null);list.retry();setStatus(published ? '필독글을 발행했습니다. 공개 범위는 해당 기수의 목차 설정을 따릅니다.' : '비공개로 저장했습니다.');
+    } catch(e) {setStatus(e instanceof Error ? e.message : '연결을 확인해 주세요.');}
+    finally {lock.current=false;setBusy(false);}
+  }
+  function noticeRows(id: string, before: boolean) {
+    return notices.filter(n=>(n.week_id===id || n.lesson_id===id) && (n.placement==='before')===before).map(n=>
+      <li key={n.id} {...drag.row(n.id)} className={'outline-placement-notice '+(drag.overId===n.id?'reorder-item-over':'')}>
+        {drag.handle(n.id,n.title)}<button type="button" className="studio-lesson-link" disabled={busy || !!draft} onClick={()=>editNotice(n)}>
+          <span><small>{n.kind==='required'?'필독글':'공지'} · {n.published?'공개':'비공개'}</small><b>{n.title}</b></span>
+        </button>
+      </li>);
+  }
+  return { drag, noticeRows,
+    toolbar: <div className="outline-placement-toolbar">
+      <label>필독글을 표시할 기수<select value={cohort} disabled={busy || !!draft} onChange={e=>{setChosen(e.target.value);setStatus('');}}>
+        <option value="">{cohorts.length ? '기수 선택' : '연결된 기수 없음'}</option>
+        {cohorts.map(c=><option key={c.id} value={c.id}>{String(c.name)}</option>)}</select></label>
+      <small>손잡이를 끌거나 방향키로 옮기면 저장됩니다. 수업 순서는 이 커리큘럼을 쓰는 모든 기수에 적용됩니다.</small>
+      {list.error && <p role="alert">{list.error} <button type="button" onClick={list.retry}>다시 불러오기</button></p>}
+      {status && <p role="status">{status}</p>}
+    </div>,
+    newNotice: (weekId: string) => {
+
+      return <button {...drag.row('write:'+weekId)} className={'btn small '+(drag.overId==='write:'+weekId?'reorder-item-over':'')} type="button" title="새 글을 쓰거나, 기존 수업의 손잡이를 여기로 끌어오세요." disabled={blocked || !!draft} onClick={()=>{
+        if (!cohort) {setStatus('필독글을 표시할 기수를 먼저 선택해 주세요.');return;}
+        editNotice({id:crypto.randomUUID(),lesson_id:null,week_id:weekId,independent:true,placement:'before',kind:'required',title:'',body:'',published:false,version:0});
+      }}>{drag.draggedId && lessons.some(l=>l.id===drag.draggedId) ? '여기에 놓아 필독글로 발행' : '＋ 필독글 쓰기'}</button>;
+    },
+    editor: draft && <NoticeForm key={draft.id} draft={draft} busy={busy} cohort={String(cohorts.find(c=>c.id===cohort)?.name || '')}
+      sources={lessons.filter(l=>l.week_id===(draft.week_id || lessons.find(a=>a.id===draft.lesson_id)?.week_id))} importSource={id=>{
+        const week=draft.week_id || String(lessons.find(l=>l.id===draft.lesson_id)?.week_id || '');
+        if (week && (!(draft.title || draft.body) || window.confirm('작성 중인 내용을 선택한 수업 원고로 바꿀까요?'))) void importLesson(id,week);
+      }} status={status} setDraft={setDraft} close={()=>setDraft(null)} save={saveNotice}/>,
+  };
+}
+function NoticeForm({draft,busy,cohort,status,setDraft,close,save,sources,importSource}:{
+  sources:Row[];importSource:(id:string)=>void;
+  draft:ManagedNotice;busy:boolean;cohort:string;status:string;setDraft:(n:ManagedNotice)=>void;close:()=>void;save:(publish:boolean)=>void;
+}) {
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{const el=ref.current;el?.showModal();return ()=>el?.close();},[]);
+  return <dialog ref={ref} className="studio-control-dialog outline-placement-editor" aria-label="목차 글 작성" onCancel={e=>{e.preventDefault();if(!busy)close();}}>
+    <form onSubmit={e=>{e.preventDefault();save(true);}}>
+      <h2>{cohort} · {draft.kind==='required'?'필독글':'공지'}</h2>
+      <p>{draft.independent || draft.week_id ? '이 기수에 주차가 공개되면 수업 완료 여부와 관계없이 읽을 수 있습니다.' : '이 수업을 열 수 있는 수강생의 목차에 표시됩니다.'} 필독글은 일차와 완료 진도에 포함되지 않습니다.</p>
+      {!draft.version && sources.length>0 && <label>기존 원고 가져오기<select disabled={busy} value="" onChange={e=>{if(e.target.value)importSource(e.target.value);}}>
+        <option value="">이 주차에서 작성한 수업 선택</option>
+        {sources.map(s=><option key={s.id} value={s.id}>{String(s.title)}</option>)}
+      </select></label>}
+      <label>제목<input required autoFocus maxLength={160} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
+      <NoticeBodyField value={draft.body} change={body=>setDraft({...draft,body})}/>
+      {draft.source_lesson_id && !draft.version && <p>저장된 원본 수업을 가져왔습니다. 발행하면 이 기수에 필독글이 추가되고 원본 수업은 보관됩니다.</p>}
+      {status && <p role="status">{status}</p>}
+      <footer><button className="btn" type="button" disabled={busy} onClick={close}>닫기</button>
+        <button className="btn" type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={()=>save(false)}>비공개 저장</button>
+        <button className="btn primary" disabled={busy || !draft.title.trim() || !draft.body.trim()}>{draft.published?'변경 저장':'발행'}</button></footer>
+    </form></dialog>;
+}

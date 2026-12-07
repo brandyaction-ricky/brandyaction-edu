@@ -4,6 +4,8 @@ import type {
   OutlineNotice,
   PlacedNotice,
 } from '@/lib/curriculum-outline-notice';
+import { LESSON_BODY_PREFIX } from '@/lib/lesson-body';
+import { LessonText } from './lesson-text';
 import { useReviewRead } from './use-review-read';
 import './outline-notices.css';
 
@@ -21,7 +23,7 @@ export function OutlineNotices({ notices, placement = 'after' }: { notices?: Out
       <summary>
         <span>{n.kind === 'required' ? '필독' : '공지'}</span> {n.title}
       </summary>
-      <p>{n.body}</p>
+      {n.body.startsWith(LESSON_BODY_PREFIX) ? <LessonText text={n.body}/> : <p>{n.body}</p>}
     </details>
   ));
 }

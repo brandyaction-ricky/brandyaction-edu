@@ -1,6 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { canReviewCurriculum, type CurriculumReview, type ReviewContent } from './staff-curriculum-review';
-import { cohortLessonVisible } from './cohort-curriculum-visibility';
+import { cohortLessonVisible, cohortWeekVisible } from './cohort-curriculum-visibility';
 import { curriculumDayNumbers } from './curriculum-days';
 import { hasLearningAccess } from './platform-rules';
 import { legacyLessonUnlocked } from './lesson-completion';
@@ -32,10 +32,13 @@ async function all(db: DB, table: string, columns: string, scope?: [string, stri
     if (page.length < 500) return result;
   }
 }
+function groupWeekNotices(weeks: Row[], notices: import('./curriculum-outline-notice').PlacedNotice[]) {
+  return weeks.map(w => ({week:Number(w.week_number),title:String(w.title),notices:notices.filter(n=>n.week_id===w.id)})).filter(w=>w.notices.length);
+}
 async function publishedOutline(cohort: string, db: DB) {
   const result = await db.from('edu_curriculum_outline_notices')
-    .select('id,lesson_id,placement,kind,title,body').eq('cohort_id',cohort).eq('published',true)
-    .order('created_at').order('id');
+    .select('id,independent,lesson_id,week_id,placement,kind,title,body').eq('cohort_id',cohort).eq('published',true)
+    .order('outline_rank').order('created_at').order('id');
   if (result.error) throw result.error;
   return (result.data || []) as import('./curriculum-outline-notice').PlacedNotice[];
 }
@@ -87,7 +90,7 @@ export async function readCurriculumReview(actor: Actor, options: { cohort?: str
     } catch { studentStateError = true; unlocked.clear(); }
   }
   const notices=options.gatesOnly ? [] : await publishedOutline(cohortId,db);
-  return { cohorts: choices, cohortId, enrollmentId: enrollment?.id || null, studentStateError, lessons: visible.map(l => {
+  return { cohorts: choices, cohortId, enrollmentId: enrollment?.id || null, studentStateError, weekNotices:groupWeekNotices(weeks.filter(w=>cohortWeekVisible(data,cohortId,w)),notices), lessons: visible.map(l => {
     const week = weeks.find(w => w.id === l.week_id)!;
     return { notices:notices.filter(n=>n.lesson_id===l.id), id: l.id, title: String(l.title || ''), description: String(l.description || ''), week: Number(week.week_number), weekTitle: String(week.title), day: days.get(l.id) || Number(l.day_number), completed: completed.has(l.id), studentUnlocked: unlocked.has(l.id) };
   }) };
@@ -176,7 +179,7 @@ export async function readPartnerCurriculum(actor: Actor, access?: string, db = 
   visible.sort((a, b) => Number(weekById.get(String(a.week_id))?.week_number) - Number(weekById.get(String(b.week_id))?.week_number)
     || Number(a.day_number) - Number(b.day_number) || a.id.localeCompare(b.id));
   const notices=await publishedOutline(scope.cohort_id,db);
-  return { cohorts: scopes.map(partnerChoice), cohortId: scope.id, enrollmentId: null, studentStateError: false,
+  return { cohorts: scopes.map(partnerChoice), cohortId: scope.id, enrollmentId: null, studentStateError: false, weekNotices:groupWeekNotices(liveWeeks,notices),
     lessons: visible.map(l => {
       const week = weekById.get(String(l.week_id))!;
       return { notices:notices.filter(n=>n.lesson_id===l.id), id: l.id, title: String(l.title), description: String(l.description || ''), week: Number(week.week_number),

@@ -1,4 +1,5 @@
 'use client';
+import { NoticeBodyField } from './notice-body-field';
 import { useState } from 'react';
 import type { ManagedNotice } from '@/lib/curriculum-outline-notice';
 import type { Row } from '@/lib/platform';
@@ -173,13 +174,13 @@ function NoticeEditor({
           {lessonId && !draft.version ? <p>기준 수업 · {locations.find(l => l.id === lessonId)?.label}</p> : <label className="field">
             기준 수업
             <select
-              value={draft.lesson_id}
+              value={draft.lesson_id || ''}
               onChange={(e) =>
-                setDraft({ ...draft, lesson_id: e.target.value })
+                setDraft({ ...draft, week_id:null, lesson_id: e.target.value })
               }
             >
               {!locations.some((l) => l.id === draft.lesson_id) && (
-                <option value={draft.lesson_id}>보관된 수업</option>
+                <option value={draft.lesson_id || ''}>{draft.week_id ? '주차 맨 위' : '보관된 수업'}</option>
               )}
               {locations.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -221,15 +222,7 @@ function NoticeEditor({
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             />
           </label>
-          <label className="field">
-            본문
-            <textarea
-              value={draft.body}
-              maxLength={6000}
-              rows={5}
-              onChange={(e) => setDraft({ ...draft, body: e.target.value })}
-            />
-          </label>
+          <NoticeBodyField value={draft.body} change={body=>setDraft({...draft,body})}/>
           <label>
             <input
               type="checkbox"

@@ -1,0 +1,21 @@
+.outline-placement-toolbar,.outline-placement-editor form,.outline-placement-editor label {display:grid;gap:.65rem}
+.outline-placement-toolbar {padding:.75rem 0;color:var(--muted,#475569)}
+.outline-placement-toolbar select {margin-inline-start:.5rem}
+.outline-placement-editor textarea {width:100%;resize:vertical}
+.curriculum-outline li.outline-placement-notice {display:flex;align-items:center;justify-content:flex-start}
+.curriculum-outline li.reorder-item-over,.curriculum-outline summary.reorder-item-over {outline:2px solid #2563eb}
+.curriculum-outline .reorder-handle {flex:0 0 auto;min-width:36px;min-height:44px;touch-action:none}
+.outline-placement-editor footer {display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap}
+
+.adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week li[data-reorder-id] {
+  display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;align-items:center;
+}
+.adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week li[data-reorder-id][hidden] {display:none}
+.adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week li[data-reorder-id]>.studio-lesson-link {grid-column:2/-1}
+.adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week li[data-reorder-id]>.reorder-handle {width:44px;min-height:44px;grid-column:1}
+.adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week li[data-reorder-id] > .row {
+  grid-column:3;grid-row:1;align-self:center;
+}
+.adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week li[data-reorder-id] > div:not(.row) {
+  grid-column:2;grid-row:1;min-width:0;
+}

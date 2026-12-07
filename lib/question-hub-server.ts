@@ -7,11 +7,11 @@ export function hubId(value: unknown, optional = false): string | null {
   return value as string;
 }
 export function hubEnabled() { if (process.env.NEXT_PUBLIC_EDU_QUESTION_HUB_ENABLED !== 'true') hubFail('준비 중인 기능입니다.', 404); }
-export async function hubBody(request: Request) {
+export async function hubBody(request: Request, maxBytes = 65000) {
   if (request.headers.get('origin') !== new URL(request.url).origin) hubFail('허용되지 않은 요청입니다.', 403);
   const reader = request.body?.getReader(); if (!reader) hubFail('입력 내용을 확인해 주세요.');
   const decoder = new TextDecoder(); let text = '', size = 0;
-  try { for (;;) { const { value, done } = await reader.read(); if (done) break; size += value.byteLength; if (size > 65000) { await reader.cancel(); hubFail('입력 내용이 너무 큽니다.', 413); } text += decoder.decode(value, { stream: true }); } text += decoder.decode(); } finally { reader.releaseLock(); }
+  try { for (;;) { const { value, done } = await reader.read(); if (done) break; size += value.byteLength; if (size > maxBytes) { await reader.cancel(); hubFail('입력 내용이 너무 큽니다.', 413); } text += decoder.decode(value, { stream: true }); } text += decoder.decode(); } finally { reader.releaseLock(); }
   let body; try { body = JSON.parse(text); } catch { hubFail('입력 형식을 확인해 주세요.'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) hubFail('입력 형식을 확인해 주세요.');
   return body;

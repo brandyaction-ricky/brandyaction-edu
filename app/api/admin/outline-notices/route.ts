@@ -1,6 +1,7 @@
 import { getOperatorUser } from '@/lib/operator-permissions';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { uuid } from '@/lib/edu-workflows';
+import { validNoticeBody } from '@/lib/outline-notice-body';
 import { hubBody, hubError } from '@/lib/question-hub-server';
 
 const reply = (body: unknown, status = 200) =>
@@ -16,9 +17,9 @@ export async function GET(request: Request) {
     if (!uuid(cohort)) return reply({ error: '기수를 선택해 주세요.' }, 400);
     const rows = await createAdminClient()
       .from('edu_curriculum_outline_notices')
-      .select('id,lesson_id,placement,kind,title,body,published,version')
+      .select('id,independent,week_id,lesson_id,placement,kind,title,body,published,version,source_lesson_id')
       .eq('cohort_id', cohort)
-      .order('created_at')
+      .order('outline_rank').order('created_at')
       .order('id');
     if (rows.error) throw rows.error;
     return reply({ notices: rows.data });
@@ -30,11 +31,11 @@ export async function POST(request: Request) {
   try {
     if (!(await getOperatorUser('products')))
       return reply({ error: '상품 관리 권한이 필요합니다.' }, 403);
-    const b = await hubBody(request);
+    const b = await hubBody(request, 450000);
     if (
       !uuid(b.id) ||
       !uuid(b.cohort) ||
-      !uuid(b.lesson_id) ||
+      (!uuid(b.lesson_id) && !uuid(b.week_id)) || (uuid(b.lesson_id) && uuid(b.week_id)) ||
       (b.placement !== undefined && !['before', 'after'].includes(b.placement)) ||
       !['notice', 'required'].includes(String(b.kind)) ||
       typeof b.title !== 'string' ||
@@ -42,7 +43,9 @@ export async function POST(request: Request) {
       b.title.length > 160 ||
       typeof b.body !== 'string' ||
       !b.body.trim() ||
-      b.body.length > 6000 ||
+      !validNoticeBody(b.body) ||
+      (b.source_lesson_id != null && !uuid(b.source_lesson_id)) ||
+      (b.source_revision != null && !uuid(b.source_revision)) ||
       typeof b.published !== 'boolean' ||
       typeof b.version !== 'number' ||
       !Number.isSafeInteger(b.version) ||
@@ -50,9 +53,10 @@ export async function POST(request: Request) {
     )
       return reply({ error: '기수, 위치, 제목과 본문을 확인해 주세요.' }, 400);
     const values = {
-      lesson_id: b.lesson_id,
+      lesson_id: b.lesson_id || null,
+      week_id: b.week_id || null,
       kind: b.kind,
-      placement: b.placement ?? 'after',
+      placement: b.week_id ? 'before' : b.placement ?? 'after',
       title: b.title.trim(),
       body: b.body.trim(),
       published: b.published,
@@ -64,8 +68,9 @@ export async function POST(request: Request) {
           .eq('cohort_id', b.cohort)
           .eq('id', b.id)
           .eq('version', b.version)
-      : table.insert({ ...values, id: b.id, cohort_id: b.cohort });
+      : table.insert({ ...values, independent: Boolean(b.week_id || b.independent === true), source_lesson_id: b.source_lesson_id || null, source_revision: b.source_revision || null, id: b.id, cohort_id: b.cohort });
     const result = await write.select('id').maybeSingle();
+    if (result.error?.message === 'NOTICE_SOURCE_CHANGED') return reply({ error: '원본 수업이 변경됐습니다. 글을 다시 끌어와 최신 본문을 확인해 주세요.' }, 409);
     if (result.error?.message.includes('INVALID_OUTLINE_LOCATION'))
       return reply({ error: '이 기수의 수업을 선택해 주세요.' }, 400);
     if (result.error?.code === '23505' || (!result.error && !result.data))
