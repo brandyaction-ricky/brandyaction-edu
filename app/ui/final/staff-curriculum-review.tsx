@@ -67,10 +67,11 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
       <a className="skip" href="#classroom-lesson-body" onClick={() => setNavOpen(false)}>학습 목차 건너뛰고 수업 본문으로 이동</a>
       <div className="learning-layout">
         <aside id="review-lesson-list" className={'learning-nav ' + (navOpen ? 'open' : '')} aria-label="학습 목록">
-          {[...new Set(data.lessons.map(l => l.week))].map(week => <section className="lesson-week" key={week}><div className="lesson-week-title">WEEK {week} · {data.lessons.find(l => l.week === week)?.weekTitle}</div>
+          {[...new Set([...data.lessons.map(l => l.week),...(data.weekNotices || []).map(n=>n.week)])].sort((a,b)=>a-b).map(week => <section className="lesson-week" key={week}><div className="lesson-week-title">WEEK {week} · {data.lessons.find(l => l.week === week)?.weekTitle || data.weekNotices?.find(n=>n.week===week)?.title}</div>
+            <OutlineNotices placement="before" notices={data.weekNotices?.find(n=>n.week===week)?.notices}/>
             {data.lessons.filter(l => l.week === week).map(l => {
               const locked = student && (data.studentStateError || !l.studentUnlocked);
-              return <Fragment key={l.id}>{!locked && <OutlineNotices placement="before" notices={l.notices}/>}<button className={'lesson-nav ' + (l.id === lesson?.id ? 'active' : '')} aria-current={l.id === lesson?.id ? 'page' : undefined} aria-disabled={locked} onClick={() => { if (!locked && (l.id !== lesson?.id || navOpen)) openLesson(l.id); }}>{l.completed ? <Check/> : <Play/>}<span><span className="meta">DAY {l.day}{locked ? ' · 잠김' : ''}</span><b>{l.title}</b></span></button>{!locked && <OutlineNotices notices={l.notices}/>}</Fragment>;
+              return <Fragment key={l.id}>{<OutlineNotices placement="before" notices={l.notices?.filter(n=>!locked || n.independent)}/>}<button className={'lesson-nav ' + (l.id === lesson?.id ? 'active' : '')} aria-current={l.id === lesson?.id ? 'page' : undefined} aria-disabled={locked} onClick={() => { if (!locked && (l.id !== lesson?.id || navOpen)) openLesson(l.id); }}>{l.completed ? <Check/> : <Play/>}<span><span className="meta">DAY {l.day}{locked ? ' · 잠김' : ''}</span><b>{l.title}</b></span></button>{<OutlineNotices notices={l.notices?.filter(n=>!locked || n.independent)}/>}</Fragment>;
             })}</section>)}
         </aside>
         <div ref={reader} id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>

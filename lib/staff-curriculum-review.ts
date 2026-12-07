@@ -6,6 +6,7 @@ export type ReviewLesson = { notices?: import('./curriculum-outline-notice').Pla
 export type CurriculumReview = {
   cohorts: { id: string; title: string; courseId: string }[];
   cohortId: string; enrollmentId: string | null; lessons: ReviewLesson[];
+  weekNotices?: {week:number; title:string; notices:import('./curriculum-outline-notice').PlacedNotice[]}[];
   studentStateError: boolean;
 };
 export type ReviewContent = { document: PublicBlockDocument | null; revision: string | null; body: string; video: string; external: string; resourceName: string | null };

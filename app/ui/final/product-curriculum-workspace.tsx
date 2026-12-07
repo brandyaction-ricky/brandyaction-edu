@@ -14,6 +14,9 @@ import { LessonText } from "./lesson-text";
 import { LessonBodyEditor } from "./lesson-body-editor";
 import { lessonBodyHasText } from "@/lib/lesson-body";
 import { useUnsavedLearningChanges } from "./use-unsaved-learning-changes";
+import { useOutlineArrangement } from './outline-arrangement';
+import './outline-arrangement.css';
+import { Fragment } from 'react';
 import { OutlineNoticeManager } from './outline-notice-manager';
 import { CurriculumTrackManager } from './curriculum-track-manager';
 import { CurriculumEditionPublisher } from './curriculum-edition-publisher';
@@ -400,6 +403,12 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
     }
   }
 
+  const arrangement = useOutlineArrangement({
+    course: studio && course ? course.id : '', weeks, lessons,
+    cohorts: (curriculum.cohorts || []).filter(c => c.course_id === course?.id && !c.archived_at),
+    disabled: !studio || saving || loading || Boolean(searchTerm), guard: requestNavigation,
+    refresh: async () => { if (course) acceptControlsData(await readCurriculum(course.id)); },
+  });
   if (!course?.id) return <div className="section-pad"><p className="notice">상품을 먼저 저장하면 같은 화면에서 주차·일차·콘텐츠를 등록할 수 있습니다.</p></div>;
 
   return <div className={"section-pad product-curriculum-workspace" + (studio ? " curriculum-workspace--direct" : "") + (focusMode ? " studio-focus-mode" : "")}>
@@ -427,6 +436,8 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
     {studio && <div className="studio-management-bar adm-box"><div><b>본문 준비 {publishedLessons.length}개</b><span>전체 {lessons.length}개 수업 · 기수별 공개는 별도 설정</span></div><div><button type="button" className="btn" disabled={saving} onClick={()=>requestNavigation(()=>setVisibilityOpen(true))}><Eye size={18}/> 기수별 공개 범위</button><button type="button" className="btn" disabled={saving} onClick={()=>{if(archivePanel.current){archivePanel.current.open=true;archivePanel.current.querySelector('summary')?.focus();archivePanel.current.scrollIntoView({block:'center'});}}}><ArchiveRestore size={18}/> 삭제한 항목 복구</button></div></div>}
     <div className="curriculum-studio adm-split">
     <div className="curriculum-outline adm-tree" aria-label="커리큘럼 목차">
+    {studio && arrangement.toolbar}
+    {studio && arrangement.editor}
     {studio && <label className="studio-outline-search">수업 찾기<input type="search" value={outlineSearch} onChange={event => setOutlineSearch(event.target.value)} placeholder="주차 또는 수업 제목" /></label>}
     {studio && searchTerm && <div className="studio-search-result"><p role="status">{weeks.some(matchesWeek) ? '검색어가 포함된 주차와 수업입니다.' : '검색한 수업이 없습니다.'}</p><button type="button" className="btn small" onClick={() => setOutlineSearch('')}>검색 지우기</button></div>}
     <details className="studio-add-week" open={(!studio && weeks.length === 0) || undefined}><summary><Plus size={18} /> 주차 추가</summary><div className="product-curriculum-create">
@@ -436,7 +447,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
     <p className="meta">새 주차는 1주차부터 가장 낮은 빈 번호로 추가됩니다. 삭제한 주차를 되살리려면 아래 ‘삭제한 주차·학습 보기’에서 복구해 주세요.</p></details>
     {!weeks.length && <p className="notice">먼저 주차를 추가해 주세요.</p>}
     {weeks.map((week) => <section hidden={Boolean(studio && searchTerm && !matchesWeek(week))} key={week.id} className="product-curriculum-week" aria-label={`${num(week, "week_number")}주차 ${t(week, "title")}`}>
-      <details open={!studio || Boolean(outlineSearch.trim()) || week.id === outlineLessons.find(item => item.id === lessonId)?.week_id || undefined} className="studio-week-disclosure"><summary>{studio && <span className="studio-chevron"><ChevronRight size={20} aria-hidden="true" /></span>}<span className="studio-week-title"><h3>{num(week, "week_number")}주차 · {t(week, "title")}</h3><span className="meta">{outlineLessons.filter(l=>l.week_id===week.id).length}개 학습</span></span><span className={"studio-visibility " + (week.is_published ? "is-public" : "")}>{week.is_published ? "공개" : "비공개"}</span></summary>
+      <details open={!studio || Boolean(outlineSearch.trim()) || week.id === outlineLessons.find(item => item.id === lessonId)?.week_id || undefined} className="studio-week-disclosure"><summary {...(studio ? arrangement.drag.row(week.id) : {})} className={arrangement.drag.overId === week.id ? "reorder-item-over" : undefined}>{studio && <span className="studio-chevron"><ChevronRight size={20} aria-hidden="true" /></span>}<span className="studio-week-title"><h3>{num(week, "week_number")}주차 · {t(week, "title")}</h3><span className="meta">{outlineLessons.filter(l=>l.week_id===week.id).length}개 학습</span></span><span className={"studio-visibility " + (week.is_published ? "is-public" : "")}>{week.is_published ? "공개" : "비공개"}</span></summary>
       <div className="product-curriculum-week-actions">
         {studio && <button className="btn small studio-lesson-order" type="button" aria-label={`${t(week,'title')} 수업 순서 바꾸기`} disabled={saving || lessons.filter(lesson=>lesson.week_id===week.id).length < 2} onClick={()=>requestNavigation(()=>setLessonOrderWeek(String(week.id)))}>수업 순서 바꾸기</button>}
         {studio && num(week,'week_number') > 0 && <div className="studio-week-order-actions" role="group" aria-label={`${t(week,'title')} 주차 순서`}>
@@ -446,8 +457,10 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
         </div>}
       </div>
       <details className="curriculum-week-settings" ref={element => { if (element) weekSettingsRefs.current.set(String(week.id), element); else weekSettingsRefs.current.delete(String(week.id)); }}><summary>주차 설정</summary><WeekSettings key={`${week.id}:${week.updated_at}`} week={week} disabled={saving} send={send} onDirty={studio ? trackWeekDraft : undefined} onSaved={() => { setLoading(true); setReadVersion((version) => version + 1); }} /><button className="btn small danger studio-week-delete" type="button" onClick={() => archiveCurriculum("week", week, true)} disabled={saving}>주차 삭제</button></details>
-      {outlineLessons.filter((lesson) => lesson.week_id === week.id).length ? <ul>{outlineLessons.filter((lesson) => lesson.week_id === week.id).map((lesson) => <li hidden={Boolean(studio && searchTerm && !matchesTitle(week) && !matchesTitle(lesson))} key={lesson.id} className={lesson.id === lessonId ? "selected" : ""}><div>{studio ? <button type="button" className="studio-lesson-link" aria-current={lesson.id === lessonId ? "page" : undefined} onClick={() => selectLesson(lesson)} disabled={saving}><BookOpen size={17} aria-hidden="true" /><span><small>{curriculumDay(outline, lesson)}일차{outlineDrafts[lesson.id]?.pending && <span className="studio-draft-badge">학생 반영 전</span>}</small><b>{t(lesson, "title")}</b></span></button> : <button type="button" className="curriculum-lesson-select" aria-label={`학습 편집 · ${t(lesson, "title")}`} aria-current={lesson.id===lessonId ? "page" : undefined} disabled={saving} onClick={() => selectLesson(lesson)}>Day {curriculumDay(curriculum, lesson)} · {t(lesson, "title")}</button>}<small>{({text:"텍스트",vod:"영상",material:"자료",link:"외부 링크"} as Record<string,string>)[t(lesson,"content_type")] || "학습"} · {(lesson.has_blocks || (curriculum.lesson_contents || []).some(c=>c.lesson_id===lesson.id)) ? "내용 등록됨" : "내용 없음"} · {studio ? `학생 반영: ${studentLessonState(lesson)}` : lessonVisibility(lesson, week)}</small></div><div className="row"><button className="btn small danger" type="button" aria-label={`${t(lesson, "title")} 삭제`} onClick={() => archiveCurriculum("lesson", lesson, true)} disabled={saving}>삭제</button></div></li>)}</ul> : <p className="meta">등록된 학습이 없습니다.</p>}
-      <button className="btn small curriculum-add-lesson" type="button" disabled={saving} onClick={()=>{setWeekId(String(week.id));setAddingTo(String(week.id));}}>＋ 학습 추가</button>
+      {studio && arrangement.newNotice(week.id)}
+      {studio && !searchTerm && <ul className="outline-week-notices">{arrangement.noticeRows(week.id,true)}</ul>}
+      {outlineLessons.filter((lesson) => lesson.week_id === week.id).length ? <ul>{outlineLessons.filter((lesson) => lesson.week_id === week.id).map((lesson) => <Fragment key={lesson.id}>{studio && !searchTerm && arrangement.noticeRows(lesson.id, true)}<li {...(studio ? arrangement.drag.row(lesson.id) : {})} hidden={Boolean(studio && searchTerm && !matchesTitle(week) && !matchesTitle(lesson))} key={lesson.id} className={[lesson.id === lessonId ? "selected" : "", arrangement.drag.overId === lesson.id ? "reorder-item-over" : ""].join(" ")}>{studio && arrangement.drag.handle(lesson.id,t(lesson,"title"))}<div>{studio ? <button type="button" className="studio-lesson-link" aria-current={lesson.id === lessonId ? "page" : undefined} onClick={() => selectLesson(lesson)} disabled={saving}><BookOpen size={17} aria-hidden="true" /><span><small>{curriculumDay(outline, lesson)}일차{outlineDrafts[lesson.id]?.pending && <span className="studio-draft-badge">학생 반영 전</span>}</small><b>{t(lesson, "title")}</b></span></button> : <button type="button" className="curriculum-lesson-select" aria-label={`학습 편집 · ${t(lesson, "title")}`} aria-current={lesson.id===lessonId ? "page" : undefined} disabled={saving} onClick={() => selectLesson(lesson)}>Day {curriculumDay(curriculum, lesson)} · {t(lesson, "title")}</button>}<small>{({text:"텍스트",vod:"영상",material:"자료",link:"외부 링크"} as Record<string,string>)[t(lesson,"content_type")] || "학습"} · {(lesson.has_blocks || (curriculum.lesson_contents || []).some(c=>c.lesson_id===lesson.id)) ? "내용 등록됨" : "내용 없음"} · {studio ? `학생 반영: ${studentLessonState(lesson)}` : lessonVisibility(lesson, week)}</small></div><div className="row"><button className="btn small danger" type="button" aria-label={`${t(lesson, "title")} 삭제`} onClick={() => archiveCurriculum("lesson", lesson, true)} disabled={saving}>삭제</button></div></li>{studio && !searchTerm && arrangement.noticeRows(lesson.id, false)}</Fragment>)}</ul> : <p className="meta">등록된 학습이 없습니다.</p>}
+      <button {...(studio ? arrangement.drag.row('end:'+week.id) : {})} className={'btn small curriculum-add-lesson '+(arrangement.drag.overId==='end:'+week.id?'reorder-item-over':'')} type="button" disabled={saving} onClick={()=>{setWeekId(String(week.id));setAddingTo(String(week.id));}}>{studio && arrangement.drag.draggedId ? '이 주차 끝에 놓기' : '＋ 학습 추가'}</button>
       {addingTo === week.id && <div className="product-curriculum-create"><label>새 일차 제목<input autoFocus value={lessonTitle} maxLength={300} onChange={event=>setLessonTitle(event.target.value)} disabled={saving}/></label><button type="button" className="btn" disabled={saving || !lessonTitle.trim()} onClick={()=>void createLesson()}>일차 추가</button></div>}
       </details>
     </section>)}

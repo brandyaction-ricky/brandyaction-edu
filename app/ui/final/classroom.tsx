@@ -93,7 +93,7 @@ export function Classroom({
     (e) => e.id === path[1] && hasLearningAccess(e),
   );
   const notices = useOutlineNotices(enrollment?.id);
-  const lessonNotices = (id: string, placement: 'before' | 'after') => <OutlineNotices placement={placement} notices={notices.data?.notices.filter(n => n.lesson_id===id)}/>;
+  const lessonNotices = (id: string, placement: 'before' | 'after', unlocked = true) => <OutlineNotices placement={placement} notices={notices.data?.notices.filter(n => n.lesson_id===id && (unlocked || n.independent))}/>;
   const noticeError = notices.error && <button type="button" className="btn" onClick={notices.retry}>목차 공지 다시 불러오기</button>;
   if (!enrollment)
     return (
@@ -320,15 +320,16 @@ export function Classroom({
               const first = progression.lessons?.filter(item => group(item) === track && allLessons.some(lesson => lesson.id === item.lessonId)).sort((a, b) => (a.dayNumber || 0) - (b.dayNumber || 0))[0];
               return first && <Link className="btn small mb16" key={track || 'legacy'} aria-current={group(selectedGate) === track ? 'page' : undefined} href={lessonStartHref(first.lessonId)}>{track === 'daily' ? '데일리 미션' : track === 'learning' ? '별도 학습' : track === 'ongoing' ? '지속 챌린지' : '기타 학습'}</Link>;
             })}</nav>}
-            {weeks.filter(w => lessons.some(l => l.week_id === w.id)).map((w) => (
+            {weeks.filter(w => lessons.some(l => l.week_id === w.id) || notices.data?.notices.some(n=>n.week_id===w.id)).map((w) => (
               <section className="lesson-week" key={w.id}>
                 <div className="lesson-week-title">
                   WEEK {num(w, "week_number")} · {t(w, "title")}
                 </div>
+                <OutlineNotices placement="before" notices={notices.data?.notices.filter(n=>n.week_id===w.id)}/>
                 {lessons
                   .filter((l) => l.week_id === w.id)
                   .map((l) => (
-                    <Fragment key={l.id}>{canOpen(l.id) && lessonNotices(l.id, 'before')}<Link
+                    <Fragment key={l.id}>{lessonNotices(l.id, 'before', canOpen(l.id))}<Link
                       className={
                         "lesson-nav " + (l.id === lesson?.id ? "active" : "")
                       }
@@ -347,7 +348,7 @@ export function Classroom({
                         <b>{t(l, "title")}</b>
                         {blockLearningEnabled && <LessonTag label={progression.lessons?.find(gate => gate.lessonId === l.id)?.tagLabel} />}
                       </div>
-                    </Link>{canOpen(l.id) && lessonNotices(l.id, 'after')}</Fragment>
+                    </Link>{lessonNotices(l.id, 'after', canOpen(l.id))}</Fragment>
                   ))}
               </section>
             ))}
@@ -359,7 +360,7 @@ export function Classroom({
               <>
                 {graduate && !room && <AlumniReadingPosition enrollment={enrollment.id} lesson={lesson.id}/>}
                 {room?.question}
-                {room && lessonNotices(lesson.id, 'before')}
+                {room && <><OutlineNotices placement="before" notices={notices.data?.notices.filter(n=>n.week_id===lesson.week_id)}/>{lessonNotices(lesson.id, 'before')}</>}
                 <header ref={startLesson} data-lesson={lesson.id} className="lesson-header">
                   <div className="flex gap8">
                     <Badge>{lessonLabel(lesson.id, num(lesson, "day_number"))}</Badge>

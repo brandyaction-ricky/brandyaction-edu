@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     const enrollment = new URL(request.url).searchParams.get('enrollment');
     if (!uuid(enrollment))
       return reply({ error: '수강권을 확인해 주세요.' }, 400);
-    const result = await createAdminClient().rpc('edu_read_outline_notices', {
+    const result = await createAdminClient().rpc('edu_read_curriculum_notices', {
       p_actor: actor.id,
       p_enrollment: enrollment,
     });
