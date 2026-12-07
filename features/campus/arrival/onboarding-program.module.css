@@ -24,8 +24,13 @@
 .more { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 10px; }
 .body .lockNote { display: flex; gap: 7px; align-items: center; color: #2b4565; font-size: 14px; font-weight: 650; }
 .bonuses { display: grid; gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
-.bonuses li { padding: 12px 14px; border: 1px solid #e1e8f0; border-radius: 8px; }
-.bonuses li:first-child { padding: 15px 16px; border-color: #cbdcf0; background: #eff5fc; }
+.bonusLink { display: block; padding: 12px 14px; border: 1px solid #e1e8f0; border-radius: 8px; text-decoration: none; }
+.bonuses li:first-child .bonusLink { padding: 15px 16px; border-color: #cbdcf0; background: #eff5fc; }
+.bonusLink > span { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; color: #214d83; font-size: 14px; font-weight: 650; }
+.bonusLink:focus-visible { outline: 3px solid #235c9c; outline-offset: 2px; }
+@media (hover: hover) {
+  .bonusLink:hover > span { text-decoration: underline; }
+}
 .bonuses h4 { margin: 0 0 5px; color: #182b43; font-size: 16px; line-height: 1.42; word-break: keep-all; }
 .bonuses li:first-child h4 { color: #173b69; font-size: 18px; }
 .bonuses p { color: #465970; font-size: 14px; line-height: 1.55; word-break: keep-all; }
