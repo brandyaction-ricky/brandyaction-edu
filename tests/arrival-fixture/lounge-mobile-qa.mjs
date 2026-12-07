@@ -85,7 +85,7 @@ try {
       await expect(guide.getByRole('listitem')).toHaveCount(3);
       for (const name of [/Garry Tan/, /처음 맡길 일을 찾는 리포트/, /메타 광고에 Claude/]) {
         const card = guide.getByRole('link', {name});
-        await expect(card).toHaveAttribute('href', 'https://edu.brandyaction.com/');
+        await expect(card).toHaveAttribute('href', 'https://free.brandyaction.com/');
         await expect(card).toHaveAttribute('target', '_blank');
       }
       await press(guide.getByRole('button', {name:'라운지로 돌아가기', exact:true}));
