@@ -33,6 +33,7 @@ test('product curriculum tab loads existing scoped lessons without submitting th
   await expect(panel.getByText(/Day 1 · 기존 합성 학습/)).toBeVisible();
   await panel.getByRole('button', { name: '학습 편집' }).click();
   await expect(panel.getByRole('textbox', { name: '학습 본문' })).toHaveText('기존 학습 본문');
+  await panel.locator('.studio-add-week:not([open]) > summary').click();
   await panel.getByRole('textbox', { name: '새 주차 제목' }).fill('새 주차');
   await panel.getByRole('textbox', { name: '새 주차 제목' }).press('Enter');
   await expect(page.getByLabel('합성 저장 횟수')).toHaveText('0');
@@ -166,7 +167,7 @@ test('curriculum can be published independently without losing unsaved product e
   lesson.is_published = true;
   await panel.getByRole('checkbox', { name: '일차 공개' }).check();
   await panel.getByRole('button', { name: '일차 저장' }).click();
-  await expect(guide).toContainText('본문이 준비된 학습이 있습니다. 실제 수강생 공개 여부는 기수별 공개 범위에서 확인해 주세요.');
+  await expect(guide).toContainText('공개 학습 1개');
   await expect(page.locator('aside').getByText('판매 보류', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('합성 저장 횟수')).toHaveText('0');
   await page.getByRole('tab', { name: '기본·판매', exact: true }).click();
@@ -184,7 +185,7 @@ test('curriculum guidance does not count a public lesson under a private week or
   const guide = page.getByRole('region', { name: '학습 공개 상태' });
   await expect(guide.getByRole('status')).toContainText('공개 학습 0개');
   await expect(page.locator('li').getByText(/주차 비공개로 숨김/)).toBeVisible();
-  await page.getByRole('button', { name: '학습 편집', exact: true }).click();
+  await page.getByRole('button', { name: /^학습 편집 ·/ }).click();
   const editor = page.getByRole('region', { name: '일차별 콘텐츠 편집' });
   await expect(editor.getByRole('checkbox', { name: '일차 공개' })).toBeChecked();
   await expect(editor.getByLabel('저장된 학습 공개 상태')).toContainText('주차 비공개로 숨김');

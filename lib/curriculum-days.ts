@@ -12,7 +12,7 @@ export function curriculumDayNumbers(data: Curriculum): Map<string, number> {
   for (const week of weeks) {
     const lessons = (data.curriculum_lessons || []).filter(lesson => lesson.week_id === week.id && !lesson.archived_at)
       .toSorted((a, b) => ordinal(a, 'day_number') - ordinal(b, 'day_number') || a.id.localeCompare(b.id));
-    const course = String(week.course_id);
+    const course = String(week.curriculum_track_id || week.course_id);
     // Preparation week is independent of the main course's day one.
     if (ordinal(week, 'week_number') <= 0) {
       for (const lesson of lessons) result.set(lesson.id, ordinal(lesson, 'day_number'));

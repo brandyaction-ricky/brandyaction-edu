@@ -4,7 +4,7 @@ import { curriculumDay } from '@/lib/curriculum-days';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { number as num, text as t } from '@/lib/platform';
-import { curriculumFingerprint, curriculumRows, lessonReady, plannedVisibility, savedVisibility, visibilityKey, visibilityPlan, type VisibilityDraft } from '@/lib/curriculum-controls';
+import { curriculumForTrack, curriculumFingerprint, curriculumRows, lessonReady, plannedVisibility, savedVisibility, visibilityKey, visibilityPlan, type VisibilityDraft } from '@/lib/curriculum-controls';
 import type { Data } from '../learning-workflows';
 
 export async function readCurriculum(courseId: string): Promise<Data> {
@@ -13,8 +13,8 @@ export async function readCurriculum(courseId: string): Promise<Data> {
   if (!response.ok || !result.data) throw new Error(result.error || '최신 커리큘럼을 확인하지 못했습니다.');
   return result.data;
 }
-export function CurriculumVisibility({ courseId, initial, onRefresh, onClose }: {
-  courseId: string; initial: Data; onRefresh: (data: Data) => void; onClose: () => void;
+export function CurriculumVisibility({ courseId, initial, onRefresh, onClose, track = '' }: {
+  courseId: string; track?: string; initial: Data; onRefresh: (data: Data) => void; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const applying = useRef(false);
@@ -30,7 +30,7 @@ export function CurriculumVisibility({ courseId, initial, onRefresh, onClose }: 
   const plan = visibilityPlan(data,courseId,draft,cohortId);
   const selectedCohort = (data.cohorts || []).find(row => row.id === cohortId);
   useEffect(() => { const element=dialog.current; element?.showModal(); return ()=>element?.close(); }, []);
-  function accept(next: Data) { setData(next); onRefresh(next); }
+  function accept(next: Data) { setData(curriculumForTrack(next,track)); onRefresh(next); }
   async function refresh() {
     setBusy(true);
     try { accept(await readCurriculum(courseId)); setUncertain(false); setError(''); setNotice('현재 저장된 상태를 확인했습니다. 남은 변경 내용을 다시 확인해 주세요.'); }
@@ -41,12 +41,13 @@ export function CurriculumVisibility({ courseId, initial, onRefresh, onClose }: 
     if (applying.current || uncertain || !selectedCohort || !plan.changes.length || plan.invalid.length) return;
     applying.current = true; setBusy(true); setError(''); setNotice('');
     try {
-      const fresh = await readCurriculum(courseId);
+      const full = await readCurriculum(courseId);
+      const fresh = curriculumForTrack(full,track);
       if (curriculumFingerprint(fresh,courseId,cohortId) !== curriculumFingerprint(data,courseId,cohortId)) {
-        accept(fresh); setDraft({}); setReview(false); setError('다른 곳에서 커리큘럼이 변경됐습니다. 최신 내용을 불러왔습니다. 공개 범위를 다시 선택해 주세요.'); return;
+        accept(full); setDraft({}); setReview(false); setError('다른 곳에서 커리큘럼이 변경됐습니다. 최신 내용을 불러왔습니다. 공개 범위를 다시 선택해 주세요.'); return;
       }
       if (visibilityPlan(fresh,courseId,draft,cohortId).invalid.length) {
-        accept(fresh); setReview(false); setError('본문이 없는 수업은 공개할 수 없습니다. 편집기에서 학생 화면에 반영하거나 해당 수업의 체크를 해제해 주세요.'); return;
+        accept(full); setReview(false); setError('본문이 없는 수업은 공개할 수 없습니다. 편집기에서 학생 화면에 반영하거나 해당 수업의 체크를 해제해 주세요.'); return;
       }
       const response = await fetch('/api/platform/cohort-visibility', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
         cohortId, changes: plan.changes.map(change => ({ kind: change.section === 'weeks' ? 'week' : 'lesson', id: change.row.id,

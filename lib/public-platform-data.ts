@@ -169,7 +169,7 @@ export async function readPublicPlatformDataUncached(view: PublicView, slug: str
     if (course) {
       const [cohorts, weeks, reviews] = await Promise.all([
         db.from('cohorts').select('id,course_id,name,price,capacity,status,recruitment_start_at,recruitment_end_at,operation_start_at,operation_end_at').is('archived_at', null).eq('course_id', course.id).order('created_at', { ascending: false }).limit(50),
-        db.from('curriculum_weeks').select('id,course_id,week_number,title,goal,display_order,is_published').eq('course_id', course.id).eq('is_published', true).order('week_number').limit(100),
+        db.from('curriculum_weeks').select('id,course_id,week_number,title,goal,display_order,is_published').eq('course_id', course.id).is('curriculum_track_id',null).eq('is_published', true).order('week_number').limit(100),
         db.from('reviews').select('id,course_id,author_name,author_nickname,rating,body,is_featured,display_order,published_at').eq('course_id', course.id).eq('status', 'published').order('display_order').limit(30),
       ]);
       data.cohorts = rows(cohorts);

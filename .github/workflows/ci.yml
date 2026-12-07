@@ -37,6 +37,19 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "release/cohort-curriculum-222ae1af" ]; then
+            expected_main=d79a18c641a9d68b904e63ab92788696ac246c66
+            reviewed_payload=df942747dc48fce6586285d590114f7322fb4497
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            git merge-base --is-ancestor "$expected_main" "$reviewed_payload"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows vercel.json
+            test "$(git diff --name-only "$expected_main" "$reviewed_payload" -- supabase)" = "$(printf '%s\n' supabase/migrations/20261207010000_cohort_reference_schedule.sql supabase/migrations/20261207011000_regular_curriculum_tracks.sql supabase/migrations/20261207032200_preserve_curriculum_lesson_restore.sql)"
+            exit 0
+          fi
+
           if [ "$head_ref" = "release/moonshot-live-perks-c062d958" ]; then
             expected_main=330b5878e61c2166b57d76bdc7f8888d6bf63602
             reviewed_payload=c6a38b48a61da9b6700bc472b2e587d632d0728c

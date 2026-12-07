@@ -145,3 +145,25 @@ test('reordering uses active weeks only and leaves archived numbers untouched', 
     assert.equal((await db.query("select count(*)::int as count from public.audit_logs where action='curriculum.weeks_reordered'")).rows[0].count, 1);
   } finally { await db.close(); }
 });
+
+test('restoring an old lesson keeps the occupied day and the ability to restore at the end', async () => {
+  const { db, admin } = await fixture();
+  try {
+    await db.exec('reset role');
+    await db.exec('alter table curriculum_weeks add curriculum_track_id uuid; alter table curriculum_lessons add day_number integer, add display_order integer;');
+    await db.exec(fs.readFileSync(new URL('../supabase/migrations/20261207032200_preserve_curriculum_lesson_restore.sql', import.meta.url), 'utf8'));
+    const course = randomUUID(), week = randomUUID(), old = randomUUID(), live = randomUUID();
+    await db.query('insert into courses values ($1)', [course]);
+    await db.query("insert into curriculum_weeks(id,course_id,week_number,title) values ($1,$2,1,'QA')", [week, course]);
+    await db.query('insert into curriculum_lessons(id,week_id,day_number,display_order,archived_at,is_published) values ($1,$3,1,1,now(),false),($2,$3,1,1,null,true)', [old, live, week]);
+    await db.exec('set role service_role');
+    const restore = allow => db.query("select edu_set_curriculum_archive($1,$2,'lesson',$3,false,$4) as result", [admin,course,old,allow]);
+    await assert.rejects(restore(false), /CURRICULUM_LESSON_NUMBER_IN_USE/);
+    const result = (await restore(true)).rows[0].result;
+    assert.equal(result.previous_day_number, 1);
+    assert.equal(result.day_number, 2);
+    assert.deepEqual((await db.query('select day_number,display_order,is_published from curriculum_lessons where week_id=$1 order by day_number',[week])).rows, [
+      {day_number:1,display_order:1,is_published:true}, {day_number:2,display_order:2,is_published:false}
+    ]);
+  } finally { await db.close(); }
+});
