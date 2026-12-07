@@ -1,12 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 
-async function setup(page: Page, options: {fail?: boolean; blocks?: boolean; quiz?: boolean} = {}) {
+async function setup(page: Page, options: {fail?: boolean; blocks?: boolean; quiz?: boolean; cohorts?: {id:string; name:string; course_id:string}[]} = {}) {
   const writes: {section?:string; id?:string; values?:Record<string, unknown>}[] = [];
   const weeks = [{ id: 'week-one', course_id: 'course-one', week_number: 0, title: '온보딩', is_published: true }, {id:'week-two',course_id:'course-one',week_number:1,title:'회사의 두뇌 만들기',is_published:false}];
   const lessons = [{ id: 'lesson-one', week_id:'week-one',day_number:1,title:'학습 목적 이해하기',is_published:true,content_type:'text'}, {id:'lesson-two',week_id:'week-two',day_number:2,title:'AI에게 내 사업 알려주기',is_published:false,content_type:'text'}];
   const quizzes = options.quiz ? [{mission_id:'mission-one',revision:'revision-one',pass_percent:100,questions:[{id:'q1',prompt:'첫 질문',options:['답 A','답 B'],correctIndex:0}]}] : [];
   const contents = [{lesson_id:'lesson-one',body_text:'온보딩 본문'},{lesson_id:'lesson-two',body_text:'비공개 원문'}];
-  await page.route('**/api/platform?**',route=> { const query=new URL(route.request().url()).searchParams;return route.fulfill({json:{data: query.get('record')==='course-two' ? {curriculum_weeks:[],curriculum_lessons:[],lesson_contents:[]} : {curriculum_weeks:weeks,curriculum_lessons:lessons,lesson_contents:contents,curriculum_missions: options.quiz ? [{id:'mission-one',lesson_id:'lesson-one',title:'첫 미션'}] : [],mission_quizzes:quizzes}}}); });
+  await page.route('**/api/platform?**',route=> { const query=new URL(route.request().url()).searchParams;return route.fulfill({json:{data: query.get('record')==='course-two' ? {curriculum_weeks:[],curriculum_lessons:[],lesson_contents:[]} : {cohorts:options.cohorts || [],curriculum_weeks:weeks,curriculum_lessons:lessons,lesson_contents:contents,curriculum_missions: options.quiz ? [{id:'mission-one',lesson_id:'lesson-one',title:'첫 미션'}] : [],mission_quizzes:quizzes}}}); });
   await page.route('**/studio-save',async route=>{
     const body=route.request().postDataJSON();writes.push(body);
     if(options.fail) return route.fulfill({status:409,json:{error:'다른 관리자가 수정했습니다. 다시 확인해 주세요.'}});
@@ -152,4 +152,46 @@ test('lesson search handles case, hides nonmatching lessons, and recovers from n
   await expect(page.getByText('검색한 수업이 없습니다.')).toBeVisible();
   await page.getByRole('button',{name:'검색 지우기'}).click();
   await expect(page.getByRole('searchbox',{name:'수업 찾기'})).toHaveValue('');
+});
+
+test('place and edit a required notice beside the selected lesson order', async ({ page }) => {
+  const { writes } = await setup(page, { cohorts: [
+    { id: 'four', course_id: 'course-one', name: '4기' },
+    { id: 'six', course_id: 'course-one', name: '6기' },
+  ] });
+  const notices = [{ id: 'old', lesson_id: 'lesson-one', kind: 'notice', placement: 'after',
+    title: '다른 수업 공지', body: '이전 글', published: false, version: 1 }];
+  await page.route('**/api/admin/outline-notices**', async route => {
+    if (route.request().method() === 'GET') {
+      expect(new URL(route.request().url()).searchParams.get('cohort')).toBe('six');
+      return route.fulfill({ json: { notices } });
+    }
+    const draft = route.request().postDataJSON();
+    expect(draft).toMatchObject({ cohort: 'six', lesson_id: 'lesson-two', kind: 'required', title: '도구 준비' });
+    notices.splice(1, 1, { ...draft, version: draft.version + 1 });
+    return route.fulfill({ json: { id: draft.id } });
+  });
+  await page.goto('/curriculum-editor-test');
+  await openLesson(page, true);
+  await page.locator('.studio-lesson-settings > summary').click();
+  await page.getByText('이 수업 앞뒤에 공지·필독글 배치', { exact: true }).click();
+  await expect(page.getByLabel('공지할 기수')).toHaveValue('');
+  await page.getByLabel('공지할 기수').selectOption('six');
+  await expect(page.getByRole('button', { name: /다른 수업 공지/ })).toHaveCount(0);
+  await page.getByRole('button', { name: '공지·필독글 추가' }).click();
+  const panel = page.getByRole('group', { name: '새 공지', exact: true });
+  await expect(panel.getByText(/기준 수업 · .*AI에게 내 사업 알려주기/)).toBeVisible();
+  await panel.getByLabel('제목').fill('도구 준비');
+  await panel.getByLabel('제목').press('Enter');
+  await panel.getByLabel('본문').fill('수업 전에 읽어 주세요.');
+  await panel.getByLabel('표시 위치').selectOption('before');
+  await panel.getByRole('button', { name: '저장', exact: true }).click();
+  await page.getByRole('button', { name: '수업 앞 · 비공개 · 필독 · 도구 준비' }).click();
+  const edit = page.getByRole('group', { name: '공지 수정' });
+  await edit.getByLabel('표시 위치').selectOption('after');
+  await edit.getByRole('checkbox').check();
+  await edit.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByRole('button', { name: '수업 뒤 · 공개 · 필독 · 도구 준비' })).toBeVisible();
+  await expect(page.getByLabel('주차 안 수업 순서', { exact: false })).toHaveValue('2');
+  expect(writes).toHaveLength(0);
 });
