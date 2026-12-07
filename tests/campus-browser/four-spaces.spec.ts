@@ -26,5 +26,19 @@ test('all roles see exactly the four remaining destinations even with a legacy w
 test('map role switch and WASD movement work across separate scenes',async({page,isMobile})=>{
  test.skip(isMobile,'Keyboard movement is desktop; mobile scene entry is covered above.');
  await page.goto('/campus-tour');await page.getByLabel('지도에서 권한 체험').selectOption('waiting');await mapRoom(page,'문샷 공부방');await expect(page.getByRole('dialog',{name:'공간 입장 안내',exact:true})).toBeVisible();await page.getByRole('button',{name:'공간 입장 안내 닫기'}).click();await expect(page.getByRole('dialog',{name:'공간 이동',exact:true})).toBeHidden();await page.getByRole('button',{name:'공간 이동',exact:true}).click();await page.getByLabel('지도에서 권한 체험').selectOption('student');
- const world=page.frameLocator('iframe'),root=world.locator('#office');for(const [name,id]of [['문샷 라이브홀','live'],['문샷 자료실','library'],['문샷 공부방','study'],['내 AI 사무실','office']]){await mapRoom(page,name);await expect(root).toHaveAttribute('data-room',id,{timeout:90000});await root.evaluate(el=>(el as HTMLElement).focus());const x=await root.getAttribute('data-player-x');await page.keyboard.down('d');try{await expect(root).not.toHaveAttribute('data-player-x',x!,{timeout:10000});}finally{await page.keyboard.up('d');}expect(await world.locator('canvas.office-gl').count()).toBe(1);}
+ const world=page.frameLocator('iframe'),root=world.locator('#office');
+ for(const [name,id] of [['문샷 라이브홀','live'],['문샷 자료실','library'],['문샷 공부방','study'],['내 AI 사무실','office']]){
+  await mapRoom(page,name);
+  await expect(page.getByRole('dialog',{name:'공간 이동',exact:true})).toBeHidden();
+  await expect(root).toHaveAttribute('data-room',id,{timeout:90000});
+  // The scene may already be loaded while the map still owns keyboard input.
+  await expect(root).toHaveJSProperty('inert',false);
+  await root.focus();
+  await expect(root).toBeFocused();
+  const x=await root.getAttribute('data-player-x');
+  await page.keyboard.down('d');
+  try{await expect(root).not.toHaveAttribute('data-player-x',x!,{timeout:10000});}
+  finally{await page.keyboard.up('d');}
+  expect(await world.locator('canvas.office-gl').count()).toBe(1);
+ }
 });
