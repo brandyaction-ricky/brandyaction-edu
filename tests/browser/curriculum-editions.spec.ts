@@ -115,6 +115,9 @@ test('the editor selects exact content, recipients and a practical transition gu
   await page.getByLabel('공지 본문').fill('첫 문단\n다음 문단');
   await page.getByRole('checkbox', { name: '가상 4기' }).check();
   await page.getByRole('checkbox', { name: '가상 5기' }).check();
+  for (const name of ['가상 4기','가상 5기']) {
+    await page.getByRole('combobox',{name:name+' 공개 방식',exact:true}).selectOption('now');
+  }
   await page.getByLabel('변경 안내를 작성할 수업').selectOption('lesson');
   await page.getByRole('checkbox', { name: /저장본/ }).check();
   const publish = page.getByRole('button', { name: '선택한 기수에 공유' });

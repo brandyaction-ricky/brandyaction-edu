@@ -111,7 +111,7 @@ test('a cohort notice can be inserted, moved, and unpublished independently of l
 
 test('select and edit a separate regular curriculum, assign its cohort and schedule reference reading', async ({page}) => {
   const course = 'synthetic-course';
-  const cohorts = [{id:'fourth',course_id:course,name:'4기'}, {id:'sixth',course_id:course,name:'6기'}];
+  const cohorts = [{id:'fourth',course_id:course,name:'4기'}, {id:'fifth',course_id:course,name:'5기'}, {id:'sixth',course_id:course,name:'6기'}];
   const track = {id:'new-track',title:'신규 정규판'};
   const weeks = ['기존 주차','신규 주차'].map((title,index) => ({
     id:'week-'+index, course_id:course, curriculum_track_id:index ? track.id : null, week_number:1, title, is_published:true,
@@ -127,7 +127,7 @@ test('select and edit a separate regular curriculum, assign its cohort and sched
   });
   await page.route('**/api/admin/curriculum-editions**',async r => {
     if (r.request().method()==='GET') return r.fulfill({json:{editions:[],draft:null}});
-    expect(r.request().postDataJSON()).toMatchObject({source:'sixth',audience:['fourth'],schedule:{fourth:'2027-01-04T01:30:00.000Z'}});
+    expect(r.request().postDataJSON()).toMatchObject({source:'sixth',audience:['fourth','fifth'],schedule:{fourth:'2027-01-04T01:30:00.000Z',fifth:'2027-02-05T02:00:00.000Z'}});
     await r.fulfill({json:{id:'published'}});
   });
   await page.goto('/product-sale-test');
@@ -148,11 +148,20 @@ test('select and edit a separate regular curriculum, assign its cohort and sched
   await expect(page.getByLabel('학생에게 보일 제목')).toHaveValue('6기 참고판');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.getByRole('checkbox',{name:'4기',exact:true}).check();
+  await page.getByRole('checkbox',{name:'5기',exact:true}).check();
+  for (const name of ['4기','5기']) await page.getByRole('combobox',{name:name+' 공개 방식',exact:true}).selectOption('scheduled');
   await page.getByLabel('4기 공개 시간',{exact:false}).fill('2027-01-04T10:30');
   await page.getByLabel('변경 안내를 작성할 수업').selectOption('lesson-1');
   await page.getByLabel('무엇이 바뀌었나요?').fill('실습 파일 변경');
   await page.getByLabel('기존 작업 중 그대로 쓸 수 있는 것').fill('작성한 목록');
   await page.getByLabel('바뀐 부분을 적용하는 순서').fill('목록을 새 파일에 붙여 넣으세요.');
-  await page.getByRole('button',{name:'공개 일정 저장'}).click();
+  const publish = page.getByRole('button',{name:'공개 일정 저장'});
+  await expect(publish).toBeDisabled();
+  await page.getByLabel('5기 공개 시간').fill('2027-02-05T11:00');
+  await page.getByRole('button',{name:'수업 편집',exact:true}).click();
+  await page.getByRole('button',{name:'변경 내용 공유',exact:true}).click();
+  await expect(page.getByLabel('4기 공개 시간')).toHaveValue('2027-01-04T10:30');
+  await expect(page.getByLabel('5기 공개 시간')).toHaveValue('2027-02-05T11:00');
+  await publish.click();
   await expect(page.getByText('기수별 공개 일정을 저장했습니다.')).toBeVisible();
 });

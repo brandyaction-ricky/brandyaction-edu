@@ -11,6 +11,34 @@ type Published = EditionSummary & {
   source_cohort_id: string;
   edu_curriculum_edition_audiences: { cohort_id: string; available_from: string | null }[];
 };
+type Opening = { mode: '' | 'now' | 'scheduled'; at: string };
+const unselected: Opening = { mode: '', at: '' };
+function readyToOpen(opening: Opening = unselected) {
+  return opening.mode === 'now' ||
+    (opening.mode === 'scheduled' && Number.isFinite(Date.parse(opening.at + '+09:00')));
+}
+function OpeningFields({ name, value = unselected, onChange }: {
+  name: string; value?: Opening; onChange: (value: Opening) => void;
+}) {
+  return <>
+    <label className="field">{name} 공개 방식
+      <select value={value.mode} onChange={event => {
+        const mode = event.currentTarget.value;
+        if (mode === '' || mode === 'now' || mode === 'scheduled') onChange({ ...value, mode });
+      }}>
+        <option value="">공개 방식을 선택하세요</option>
+        <option value="now">바로 공개</option>
+        <option value="scheduled">날짜 지정</option>
+      </select>
+    </label>
+    {value.mode === 'scheduled' && <label className="field">{name} 공개 시간 (한국시간)
+      <input type="datetime-local" required value={value.at}
+        onInput={event => onChange({ ...value, at: event.currentTarget.value })}
+        onBlur={event => { if (event.currentTarget.value !== value.at) onChange({ ...value, at: event.currentTarget.value }); }}
+        onChange={event => onChange({ ...value, at: event.currentTarget.value })} />
+    </label>}
+  </>;
+}
 function ReferenceOpening({
   edition,
   cohorts,
@@ -21,19 +49,21 @@ function ReferenceOpening({
   refresh: () => void;
 }) {
   const [cohort, setCohort] = useState('');
-  const [time, setTime] = useState('');
+  const [opening, setOpening] = useState<Opening>(unselected);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const current = edition.edu_curriculum_edition_audiences.find((a) => a.cohort_id === cohort);
   function selectCohort(id: string) {
     setCohort(id);
     setMessage('');
-    const opens = edition.edu_curriculum_edition_audiences.find(
+    const audience = edition.edu_curriculum_edition_audiences.find(
       (a) => a.cohort_id === id,
-    )?.available_from;
-    setTime(opens ? new Date(Date.parse(opens) + 9 * 3600000).toISOString().slice(0, 16) : '');
+    );
+    const opens = audience?.available_from;
+    setOpening(opens ? { mode:'scheduled', at:new Date(Date.parse(opens) + 9 * 3600000).toISOString().slice(0,16) } : {mode:audience ? 'now' : '', at:''});
   }
   async function save() {
+    if (busy || !cohort || !readyToOpen(opening)) return;
     setBusy(true);
     setMessage('');
     try {
@@ -45,7 +75,7 @@ function ReferenceOpening({
           cohort,
           assigned: Boolean(current),
           expected: current?.available_from || null,
-          opens: time ? new Date(time + '+09:00').toISOString() : null,
+          opens: opening.mode === 'scheduled' ? new Date(opening.at + '+09:00').toISOString() : null,
         }),
       });
       const body = await result.json();
@@ -81,12 +111,9 @@ function ReferenceOpening({
         </label>
         {cohort && (
           <>
-            <label className="field">
-              공개 시간 (한국시간, 비우면 즉시 공개)
-              <input type="datetime-local" value={time} onChange={(e) => setTime(e.target.value)} />
-            </label>
-            <button type="button" className="btn" onClick={() => void save()}>
-              {time ? '공개 예약 저장' : '이 기수에 즉시 공개'}
+            <OpeningFields name={text(cohorts.find(c => c.id === cohort), 'name')} value={opening} onChange={setOpening} />
+            <button type="button" className="btn" disabled={!readyToOpen(opening)} onClick={() => void save()}>
+              {opening.mode === 'now' ? '이 기수에 즉시 공개' : '공개 예약 저장'}
             </button>
           </>
         )}
@@ -108,7 +135,7 @@ export function CurriculumEditionPublisher({
   const [action, setAction] = useState<'share' | 'schedule' | 'archive'>('share');
   const [source, setSource] = useState('');
   const [audience, setAudience] = useState<string[]>([]);
-  const [times, setTimes] = useState<Record<string, string>>({});
+  const [openings, setOpenings] = useState<Record<string, Opening>>({});
   const baseline = action === 'archive';
   const [parent, setParent] = useState('');
   const [title, setTitle] = useState('');
@@ -139,7 +166,7 @@ export function CurriculumEditionPublisher({
     Boolean(noticeTitle.trim()) === Boolean(noticeBody.trim()) &&
     visible.length &&
     (baseline ||
-      (audience.length &&
+      (audience.length && audience.every(id => readyToOpen(openings[id])) &&
         notes.length &&
         notes.every((n) => n.summary.trim() && n.keep.trim() && n.steps.trim()))),
   );
@@ -151,8 +178,8 @@ export function CurriculumEditionPublisher({
         ? {}
         : Object.fromEntries(
             audience
-              .filter((id) => times[id])
-              .map((id) => [id, new Date(times[id] + '+09:00').toISOString()]),
+              .filter(id => openings[id]?.mode === 'scheduled')
+              .map((id) => [id, new Date(openings[id].at + '+09:00').toISOString()]),
           ),
       source,
       title: title.trim(),
@@ -187,7 +214,7 @@ export function CurriculumEditionPublisher({
       setNoticeTitle('');
       setNoticeBody('');
       setAudience([]);
-      setTimes({});
+      setOpenings({});
       request.current = null;
       listing.retry();
     } catch (error) {
@@ -306,14 +333,8 @@ export function CurriculumEditionPublisher({
                       {text(c, 'name')}
                     </label>
                     {audience.includes(c.id) && (
-                      <label className="field">
-                        {text(c, 'name')} 공개 시간 (한국시간, 비우면 즉시 공개)
-                        <input
-                          type="datetime-local"
-                          value={times[c.id] || ''}
-                          onChange={(e) => setTimes({ ...times, [c.id]: e.target.value })}
-                        />
-                      </label>
+                      <OpeningFields name={text(c, 'name')} value={openings[c.id]}
+                        onChange={opening => setOpenings(previous => ({ ...previous, [c.id]: opening }))} />
                     )}
                   </div>
                 ))}
@@ -418,7 +439,7 @@ export function CurriculumEditionPublisher({
             disabled={!complete || busy}
             onClick={() => void publish()}
           >
-            {busy ? '처리 중…' : baseline ? '현재 수업 보관' : audience.some(id => times[id]) ? '공개 일정 저장' : '선택한 기수에 공유'}
+            {busy ? '처리 중…' : baseline ? '현재 수업 보관' : audience.some(id => openings[id]?.mode === 'scheduled') ? '공개 일정 저장' : '선택한 기수에 공유'}
           </button>
           </>}
         </fieldset>}
