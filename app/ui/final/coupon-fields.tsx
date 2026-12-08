@@ -1,4 +1,5 @@
 "use client";
+import { cancelZeroOrder } from '@/features/commerce/infrastructure/coupon-client';
 import { useEffect, useState } from 'react';
 import { money, text as t, type Row } from '@/lib/platform';
 import { couponKstInput, couponHistoryLabel, type CouponHistoryView } from '@/lib/coupon-rules';
@@ -70,8 +71,7 @@ function CouponHistory({ id }: { id: string }) {
     if (!window.confirm('0원 주문을 취소하고 이 주문의 수강권을 회수할까요? 쿠폰은 다시 사용할 수 있습니다.')) return;
     setPending(true);
     try {
-      const response = await fetch('/api/coupons', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'cancel-zero', orderId }) });
-      const body = await response.json(); if (!response.ok) throw Error(body.error);
+      await cancelZeroOrder(orderId);
       setRevision(n => n + 1);
     } catch (cause) { setError((cause as Error).message); } finally { setPending(false); }
   }

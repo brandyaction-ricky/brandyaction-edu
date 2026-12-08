@@ -1,5 +1,7 @@
 'use client';
 
+import { AdminButton } from '@/features/admin-ui';
+import { cancelZeroOrder } from '@/features/commerce/infrastructure/coupon-client';
 import { useState, type FormEvent } from 'react';
 import { money, text as t, type Row } from '@/lib/platform';
 import { type Data, type WorkflowSend } from './learning-workflows';
@@ -28,6 +30,32 @@ export function EnrollmentGrant({ data, selection, send, pending }: { data: Data
     <button className="btn primary" disabled={pending || selection.length !== 1 || member?.status !== 'active'}>수강권 발급</button>
     {message && <p className="notice mt16" role="status">{message}</p>}
   </form>;
+}
+
+export function ZeroOrderCancel({ order, onChanged }: { order: Row; onChanged?: () => void }) {
+  const [state, setState] = useState<'idle' | 'saving' | 'done'>('idle');
+  const [error, setError] = useState('');
+  async function cancel() {
+    const couponNote = Number(order.discount_amount) > 0 ? ' 이 주문에 사용한 쿠폰의 사용 내역도 취소됩니다.' : '';
+    if (!window.confirm(`주문 ${t(order, 'order_number')}의 수강을 취소할까요? 이 주문으로 받은 수강권이 회수됩니다.${couponNote}`)) return;
+    setState('saving');
+    setError('');
+    try {
+      await cancelZeroOrder(order.id);
+      setState('done');
+      onChanged?.();
+    } catch (cause) {
+      setState('idle');
+      setError((cause as Error).message);
+    }
+  }
+  return <div className="mt16">
+    {state === 'done' ? <p role="status">수강을 취소했습니다.</p> :
+      <AdminButton variant="outline" disabled={state === 'saving'} onClick={cancel}>
+        {state === 'saving' ? '취소 처리 중…' : '수강 취소'}
+      </AdminButton>}
+    {error && <p role="alert" className="mt16">{error}</p>}
+  </div>;
 }
 
 export function RefundAction({ payment, requests, send, pending }: { payment: Row; requests: Row[]; send: WorkflowSend; pending: boolean }) {

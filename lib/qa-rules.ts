@@ -91,7 +91,7 @@ export function adminSelectColumns(section: string, table: string): string {
     if (table === 'orders') return 'id,order_number,user_id,status,subtotal,discount_amount,total_amount,entry_src,is_test_order,customer_name,customer_email,customer_phone,created_at';
     if (table === 'cohorts') return 'id,course_id,name';
     if (table === 'order_items') return 'id,order_id,course_id,cohort_id,item_name,unit_price';
-    if (table === 'enrollments') return 'id,order_item_id,status';
+    if (table === 'enrollments') return 'id,order_item_id,course_id,status,created_at,access_ends_at,revoked_at';
   }
   return '*';
 }

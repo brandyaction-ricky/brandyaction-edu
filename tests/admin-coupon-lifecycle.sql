@@ -29,6 +29,8 @@ begin
   second:=public.edu_checkout_with_coupon(actor,another,'QA','qa@example.invalid','01012345678','qa','qa','qa','ADMIN_QA');
   perform public.edu_cancel_zero_order(actor,(result->>'orderId')::uuid);
   perform public.edu_cancel_zero_order(actor,(result->>'orderId')::uuid);
+  if not exists(select 1 from public.enrollments e join public.order_items i on i.id=e.order_item_id where i.order_id=(second->>'orderId')::uuid and e.status='active') then raise exception 'QA_OTHER_ORDER_REVOKED'; end if;
+  if (select count(*) from public.audit_logs where action='coupon.zero_order_cancelled' and entity_id=result->>'orderId' and actor_user_id=actor)<>1 then raise exception 'QA_CANCEL_AUDIT'; end if;
   if not exists(select 1 from public.coupon_redemptions where order_id=(result->>'orderId')::uuid and status='cancelled' and used_at is not null) then raise exception 'QA_RESTORE_HISTORY'; end if;
   if exists(select 1 from public.enrollments where user_id=actor and cohort_id=cohort and status='active') then raise exception 'QA_REVOKE'; end if;
   result:=public.edu_checkout_with_coupon(actor,cohort,'QA','qa@example.invalid','01012345678','qa','qa','qa','ADMIN_QA');
