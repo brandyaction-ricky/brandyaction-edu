@@ -34,7 +34,7 @@ import { AnalyticsExclusion } from './final/analytics-exclusion';
 import { AppBrandingEditor } from './final/app-branding-editor';
 import { ShortLinks } from './short-links';
 import { timeLabel, type Data, type WorkflowSend } from "./learning-workflows";
-import { EnrollmentGrant, RefundAction } from "./operations-actions";
+import { EnrollmentGrant, RefundAction, ZeroOrderCancel } from "./operations-actions";
 import { seoText } from "@/lib/edu-seo";
 import {
   AdminButton,
@@ -69,7 +69,8 @@ type Props = {
   setPage?: (page: number) => void;
   orderScope?: OrderListScope;
   onOrderScopeChange?: (scope: OrderListScope) => void;
-  onAnalyticsChanged?: () => void;
+  onOrderChanged?: () => void;
+  canCancelZeroOrder?: boolean;
   loading?: boolean;
 };
 const rows = (data: Data, key: string) => data[key] || [];
@@ -1966,7 +1967,7 @@ function Analytics() {
 }
 function OrdersPanel({
   data, send, pending, pagination, setPage, loading,
-  orderScope = emptyOrderListScope, onOrderScopeChange, onAnalyticsChanged,
+  orderScope = emptyOrderListScope, onOrderScopeChange, onOrderChanged, canCancelZeroOrder,
 }: Props) {
   const entrySourceLabels: Record<string, string> = { paid: '광고', organic: '오가닉', alumni: '기존 수강생', youtube: '유튜브' };
   const [opened, setOpened] = useState("");
@@ -2160,7 +2161,7 @@ function OrdersPanel({
                   <div className="total"><dt>남은 결제액</dt><dd>{money(selectedRemaining)}</dd></div>
                 </dl>
               </section>
-              <AnalyticsExclusion key={selectedOrder.id} kind="order" id={selectedOrder.id} onChanged={onAnalyticsChanged}/>
+              <AnalyticsExclusion key={selectedOrder.id} kind="order" id={selectedOrder.id} onChanged={onOrderChanged}/>
               <section className="order-detail-section">
                 <h3>처리 이력</h3>
                 <ol className="order-timeline mt16">
@@ -2172,12 +2173,15 @@ function OrdersPanel({
                   })}
                   {selectedRefunds.map(refund => <li key={refund.id}><b>환불 {refund.status === "processing" ? "요청" : labels[t(refund, "status")] || t(refund, "status")}</b><time>{timeLabel(refund.created_at)}</time><p>{money(Number(refund.amount || 0))}{t(refund, "reason") ? ` · ${t(refund, "reason")}` : ""}</p></li>)}
                   {selectedRefundResults.map(refund => <li key={`result-${refund.id}`}><b>결제 취소·환불 {refund.status === 'done' ? '완료' : refund.status === 'failed' ? '실패' : '처리 중'}</b><time>{timeLabel(refund.completed_at || refund.requested_at)}</time><p>{money(Number(refund.amount || 0))}{t(refund, 'reason') ? ` · ${t(refund, 'reason')}` : ''}</p></li>)}
-                  {selectedEnrollments.map(enrollment => <li key={enrollment.id}><b>수강 권한 {labels[t(enrollment, "status")] || t(enrollment, "status")}</b><time>{timeLabel(enrollment.created_at)}</time><p>{enrollment.access_ends_at ? `${timeLabel(enrollment.access_ends_at)}까지` : "기한 제한 없음"}</p></li>)}
+                  {selectedEnrollments.map(enrollment => <li key={enrollment.id}><b>수강 권한 {labels[t(enrollment, "status")] || t(enrollment, "status")}</b><time>{timeLabel(enrollment.revoked_at || enrollment.created_at)}</time><p>{enrollment.revoked_at ? "수강 종료" : enrollment.access_ends_at ? `${timeLabel(enrollment.access_ends_at)}까지` : "기한 제한 없음"}</p></li>)}
                 </ol>
               </section>
               <section className="order-detail-section">
                 <div className="between"><h3>수강 권한</h3><AdminStatusBadge status={selectedEnrollments.some(enrollment => enrollment.status === 'active') ? 'active' : 'not_configured'} label={selectedEnrollments.some(enrollment => enrollment.status === 'active') ? '수강 가능' : '권한 없음'}/></div>
-                {selectedEnrollments.map(enrollment => <div className="setting-line mt16" key={enrollment.id}><span>{named(registeredCourses.find(product => product.id === enrollment.course_id)) || "연결 상품"}</span><b>{enrollment.access_ends_at ? timeLabel(enrollment.access_ends_at) : "기한 제한 없음"}</b></div>)}
+                {selectedEnrollments.map(enrollment => <div className="setting-line mt16" key={enrollment.id}><span>{named(registeredCourses.find(product => product.id === enrollment.course_id)) || "연결 상품"}</span><b>{enrollment.revoked_at ? "수강 종료" : enrollment.access_ends_at ? timeLabel(enrollment.access_ends_at) : "기한 제한 없음"}</b></div>)}
+                {canCancelZeroOrder && selectedOrder.status === 'paid' && selectedOrder.total_amount === 0 &&
+                  selectedPayments.length === 0 && selectedEnrollments.some(enrollment => enrollment.status === 'active') &&
+                  <ZeroOrderCancel key={selectedOrder.id} order={selectedOrder} onChanged={onOrderChanged}/>}
                 {!selectedEnrollments.length && <p className="order-detail-notice mt16">결제 실패·입금 대기에는 수강 권한을 부여하지 않습니다. 결제 완료와 권한 회수 결과도 각각 확인할 수 있습니다.</p>}
               </section>
               {selectedPayments.map(payment => <RefundAction key={payment.id} payment={payment} requests={rows(data, "edu_refund_requests")} send={send} pending={pending} />)}
