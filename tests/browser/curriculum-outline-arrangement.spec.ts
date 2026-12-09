@@ -167,3 +167,55 @@ test('필독글 본문에 넣은 이미지와 서식을 저장하고 관리자�
   await article.getByRole('button',{name:/이미지 1 크게 보기/}).click();
   await expect(page.getByRole('dialog',{name:'이미지 크게 보기'})).toBeVisible();
 });
+
+test('공개 필독글과 비공개 부록을 목록과 수정 창에서 확인 후 삭제한다', async ({page}) => {
+  const notices = [
+    {id:'required', kind:'required', title:'공개 안내', published:true},
+    {id:'appendix', kind:'appendix', title:'비공개 읽을거리', published:false},
+  ].map(n=>({...n,week_id:'w',independent:true,placement:'before',body:'본문',version:2}));
+  const deletes: string[] = [];
+  await page.route('**/api/platform?**', r=>r.fulfill({json:{data:{
+    curriculum_weeks:[{id:'w',course_id:'course-one',week_number:1,title:'안내'}],
+    curriculum_lessons:[{id:'l',week_id:'w',day_number:1,title:'기존 수업'}],
+    cohorts:[{id:'c',course_id:'course-one',name:'검수 기수'}],
+  }}}));
+  await page.route('**/api/admin/outline-notices**', r=>{
+    if (r.request().method()==='GET') return r.fulfill({json:{notices}});
+    expect(r.request().method()).toBe('DELETE');
+    const data=r.request().postDataJSON();
+    const index=notices.findIndex(n=>n.id===data.id);
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(data).toEqual({id:notices[index].id,version:2,cohort:'c'});
+    deletes.push(data.id);
+    notices.splice(index,1);
+    return r.fulfill({json:{id:data.id}});
+  });
+  await page.goto('/curriculum-editor-test');
+  await page.getByRole('button',{name:'AI 문샷 챌린지 커리큘럼 열기'}).click();
+  const week=page.getByRole('region',{name:'1주차 안내',exact:true});
+  await week.locator('summary').first().click();
+  const listDelete=week.getByRole('button',{name:'공개 안내 삭제',exact:true});
+  const messages: string[] = [];
+  page.on('dialog', async dialog=>{
+    messages.push(dialog.message());
+    if(messages.length===1) await dialog.dismiss();
+    else await dialog.accept();
+  });
+  await listDelete.click();
+  await expect(listDelete).toBeVisible();
+  expect(deletes).toEqual([]);
+  await listDelete.click();
+  await expect(listDelete).toHaveCount(0);
+  await week.getByRole('button',{name:'주말 부록 · 비공개 비공개 읽을거리',exact:true}).click();
+  const editor=page.getByRole('dialog',{name:'목차 글 작성'});
+  await editor.getByRole('button',{name:'삭제',exact:true}).click();
+  await expect(editor).toHaveCount(0);
+  await expect(week.getByText('비공개 읽을거리',{exact:true})).toHaveCount(0);
+  await expect(week.locator('[data-reorder-id="l"]')).toContainText('1일차');
+  expect(deletes).toEqual(['required','appendix']);
+  expect(messages).toEqual([
+    '공개 안내\n학생에게 보이는 글입니다.\n이 글을 삭제할까요?',
+    '공개 안내\n학생에게 보이는 글입니다.\n이 글을 삭제할까요?',
+    '비공개 읽을거리\n이 글을 삭제할까요?',
+  ]);
+});

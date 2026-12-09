@@ -98,3 +98,22 @@ export async function POST(request: Request) {
     return hubError(error);
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const actor = await getOperatorUser('products');
+    if (!actor) return reply({ error: '상품 관리 권한이 필요합니다.' }, 403);
+    const b = await hubBody(request);
+    if (!uuid(b.id) || !uuid(b.cohort) || !Number.isSafeInteger(b.version) || b.version < 1 || b.version > 2147483647)
+      return reply({ error: '삭제할 글과 기수를 확인해 주세요.' }, 400);
+    const { data, error } = await createAdminClient().rpc('edu_delete_outline_notice', {
+      p_actor: actor.id, p_cohort: b.cohort, p_notice: b.id, p_version: b.version,
+    });
+    if (error?.code === '42501') return reply({ error: '상품 관리 권한이 필요합니다.' }, 403);
+    if (error) throw error;
+    if (!data) return reply({ error: '이미 삭제됐거나 변경된 글입니다. 목차에서 다시 확인해 주세요.' }, 409);
+    return reply({ id: b.id });
+  } catch (error) {
+    return hubError(error);
+  }
+}
