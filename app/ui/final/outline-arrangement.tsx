@@ -105,21 +105,23 @@ export function useOutlineArrangement({ course, weeks, lessons, cohorts, disable
         editNotice({id:crypto.randomUUID(),lesson_id:null,week_id:weekId,independent:true,placement:'before',kind:'required',title:'',body:'',published:false,version:0});
       }}>{drag.draggedId && lessons.some(l=>l.id===drag.draggedId) ? '여기에 놓아 필독글로 발행' : '＋ 필독글 쓰기'}</button>;
     },
-    editor: draft && <NoticeForm key={draft.id} draft={draft} busy={busy} cohort={String(cohorts.find(c=>c.id===cohort)?.name || '')}
+    editor: draft && <NoticeForm course={course} key={draft.id} draft={draft} busy={busy} cohort={String(cohorts.find(c=>c.id===cohort)?.name || '')}
       sources={lessons.filter(l=>l.week_id===(draft.week_id || lessons.find(a=>a.id===draft.lesson_id)?.week_id))} importSource={id=>{
         const week=draft.week_id || String(lessons.find(l=>l.id===draft.lesson_id)?.week_id || '');
         if (week && (!(draft.title || draft.body) || window.confirm('작성 중인 내용을 선택한 수업 원고로 바꿀까요?'))) void importLesson(id,week);
       }} status={status} setDraft={setDraft} close={()=>setDraft(null)} save={saveNotice}/>,
   };
 }
-function NoticeForm({draft,busy,cohort,status,setDraft,close,save,sources,importSource}:{
-  sources:Row[];importSource:(id:string)=>void;
+function NoticeForm({draft,busy:saving,course,cohort,status,setDraft,close,save,sources,importSource}:{
+  course:string;sources:Row[];importSource:(id:string)=>void;
   draft:ManagedNotice;busy:boolean;cohort:string;status:string;setDraft:(n:ManagedNotice)=>void;close:()=>void;save:(publish:boolean)=>void;
 }) {
+  const [uploading,setUploading]=useState(false);
+  const busy=saving || uploading;
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return ()=>el?.close();},[]);
   return <dialog ref={ref} className="studio-control-dialog outline-placement-editor" aria-label="목차 글 작성" onCancel={e=>{e.preventDefault();if(!busy)close();}}>
-    <form onSubmit={e=>{e.preventDefault();save(true);}}>
+    <form onSubmit={e=>{e.preventDefault();if (!busy) save(true);}}>
       <h2>{cohort} · {draft.kind==='required'?'필독글':'공지'}</h2>
       <p>{draft.independent || draft.week_id ? '이 기수에 주차가 공개되면 수업 완료 여부와 관계없이 읽을 수 있습니다.' : '이 수업을 열 수 있는 수강생의 목차에 표시됩니다.'} 필독글은 일차와 완료 진도에 포함되지 않습니다.</p>
       {!draft.version && sources.length>0 && <label>기존 원고 가져오기<select disabled={busy} value="" onChange={e=>{if(e.target.value)importSource(e.target.value);}}>
@@ -127,7 +129,7 @@ function NoticeForm({draft,busy,cohort,status,setDraft,close,save,sources,import
         {sources.map(s=><option key={s.id} value={s.id}>{String(s.title)}</option>)}
       </select></label>}
       <label>제목<input required autoFocus maxLength={160} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
-      <NoticeBodyField value={draft.body} change={body=>setDraft({...draft,body})}/>
+      <NoticeBodyField uploading={uploading} disabled={saving} pending={setUploading} course={course} value={draft.body} change={body=>setDraft({...draft,body})}/>
       {draft.source_lesson_id && !draft.version && <p>저장된 원본 수업을 가져왔습니다. 발행하면 이 기수에 필독글이 추가되고 원본 수업은 보관됩니다.</p>}
       {status && <p role="status">{status}</p>}
       <footer><button className="btn" type="button" disabled={busy} onClick={close}>닫기</button>

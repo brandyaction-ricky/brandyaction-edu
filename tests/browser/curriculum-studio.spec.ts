@@ -95,7 +95,7 @@ test('a cohort notice can be inserted, moved, and unpublished independently of l
   const panel=page.getByRole('group',{name:'새 공지'});
   await panel.getByLabel('종류').selectOption('required');
   await panel.getByLabel('제목').fill('실습 준비물');
-  await panel.getByLabel('본문').fill('실습 전에 읽어 주세요.');
+  await panel.getByRole('textbox',{name:'본문',exact:true}).fill('실습 전에 읽어 주세요.');
   await panel.getByRole('checkbox').check();
   await panel.getByRole('button',{name:'저장',exact:true}).click();
   await page.getByRole('button',{name:'공개 · 필독 · 실습 준비물',exact:true}).click();

@@ -9,13 +9,14 @@ import { TextStyle, FontSize, Color, BackgroundColor } from "@tiptap/extension-t
 import { Bold, Italic, Underline, List, ListOrdered, Link2, Undo2, Redo2, RemoveFormatting, Quote, ListCollapse, Lightbulb, Baseline, Highlighter } from "lucide-react";
 import { LessonCallout, insertLessonNotice } from "./lesson-callout";
 import { LESSON_FONT_SIZES, normalizeLessonColor, lessonDocumentForEditor, serializeLessonDocument } from "@/lib/lesson-body";
+import { uploadLessonMedia } from "@/lib/lesson-media-upload";
 import { safeUrl } from "@/lib/platform";
 import { TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import "./lesson-text.css";
 import "./lesson-body-editor.css";
 
-export type LessonBodyEditorProps = { value: string; onChange: (value: string) => void; label?: string; disabled?: boolean; name?: string; id?: string; showLabel?: boolean };
+export type LessonBodyEditorProps = { value: string; onChange: (value: string) => void; label?: string; disabled?: boolean; name?: string; id?: string; showLabel?: boolean; noticeImages?: { course: string; uploading: boolean; pending: (busy: boolean) => void } };
 
 // A contenteditable's DOM caret is not its sequential keyboard-focus position.
 // Native Tab starts at its first embedded handle, regardless of the caret.
@@ -175,25 +176,69 @@ const LessonInputUndo = Extension.create({
   },
 });
 
-export function lessonRichExtensions() {
+export function lessonRichExtensions(noticeImages = false) {
   return [StarterKit.configure({
       // An automatic trailing paragraph appends a second transaction after an
       // input rule and discards its undo state. Enter already creates paragraphs.
       heading: { levels: [1, 2, 3] }, trailingNode: false, blockquote: false, code: false, codeBlock: false, horizontalRule: false,
       link: { openOnClick: false, HTMLAttributes: { target: "_blank", rel: "noopener noreferrer" }, isAllowedUri: url => Boolean(safeUrl(url)) },
     }), TextStyle, LessonFontSize, LessonColor, LessonBackgroundColor, LessonQuote, LessonDetails, DetailsSummary, LessonDetailsContent, LessonCallout, LessonInputUndo,
-    ...['lessonImage', 'lessonFile', 'lessonEmbed'].map(name => Node.create({ name, group: 'block', atom: true, addAttributes: () => ({ blockId: { default: null } }), renderHTML: () => ['div', { 'data-lesson-image-reference': '' }, name === 'lessonEmbed' ? '학습 항목 · 문서 편집 화면에서 확인' : name === 'lessonFile' ? '첨부 파일 · 문서 편집 화면에서 확인' : '이미지 · 문서 편집 화면에서 확인'] }))];
+    ...['lessonImage', 'lessonFile', 'lessonEmbed'].map(name => Node.create({ name, group: 'block', atom: true, addAttributes: () => ({ blockId: { default: null } }), renderHTML: ({ node }) => noticeImages && name === 'lessonImage'
+      ? ['img', { src: '/api/platform/lesson-media?asset=' + encodeURIComponent(node.attrs.blockId), alt: '본문 이미지', class: 'notice-inline-image' }]
+      : ['div', { 'data-lesson-image-reference': '' }, name === 'lessonEmbed' ? '학습 항목 · 문서 편집 화면에서 확인' : name === 'lessonFile' ? '첨부 파일 · 문서 편집 화면에서 확인' : '이미지 · 문서 편집 화면에서 확인'] }))];
 }
 
-export function LessonRichInput({ value, onChange, label = "학습 내용", disabled = false, name, id, showLabel = true }: LessonBodyEditorProps) {
+export function LessonRichInput({ value, onChange, label = "학습 내용", disabled = false, name, id, showLabel = true, noticeImages }: LessonBodyEditorProps) {
   const generatedId = useId(), editorId = id || `lesson-body-${generatedId}`;
   const lastValue = useRef(value);
+  const picker = useRef<HTMLInputElement>(null);
+  const uploading = useRef(false);
+  const [imageMessage, setImageMessage] = useState("");
+  async function insertImages(files: File[], at?: number): Promise<void> {
+    if (!editor || !noticeImages || disabled || uploading.current || !files.length) return;
+    const position = at ?? editor.state.selection.from;
+    uploading.current = true;
+    noticeImages.pending(true);
+    editor.setEditable(false, false);
+    setImageMessage("이미지를 올리는 중입니다.");
+    try {
+      const images = [];
+      for (const file of files) {
+        const asset = await uploadLessonMedia(file, 'image', noticeImages.course, crypto.randomUUID());
+        images.push({ type: 'lessonImage', attrs: { blockId: asset } });
+      }
+      if (!editor.isDestroyed) {
+        if (!editor.chain().focus().insertContentAt(position, images).run()) throw new Error("본문에 이미지를 넣지 못했습니다.");
+        setImageMessage("");
+      }
+    } catch (error) {
+      if (!editor.isDestroyed) setImageMessage(error instanceof Error ? error.message : "이미지를 다시 선택해 주세요.");
+    } finally {
+      uploading.current = false;
+      if (!editor.isDestroyed) {
+        editor.setEditable(!disabled, false);
+        noticeImages.pending(false);
+      }
+    }
+  }
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: lessonRichExtensions(),
+    extensions: lessonRichExtensions(!!noticeImages),
     content: lessonDocumentForEditor(value),
     editable: !disabled,
-    editorProps: { attributes: { id: editorId, role: "textbox", "aria-label": label, "aria-multiline": "true", "aria-describedby": `${editorId}-help`, class: "lesson-rich-body" }, handleKeyDown: focusOutsideLessonEditor },
+    editorProps: { attributes: { id: editorId, role: "textbox", "aria-label": label, "aria-multiline": "true", "aria-describedby": `${editorId}-help`, class: "lesson-rich-body" }, handleKeyDown: focusOutsideLessonEditor,
+      handlePaste: (_view, event) => {
+        const files = Array.from(event.clipboardData?.files || []);
+        if (!noticeImages || !files.length) return false;
+        void insertImages(files);
+        return true;
+      },
+      handleDrop: (view, event) => {
+        const files = Array.from(event.dataTransfer?.files || []);
+        if (!noticeImages || !files.length) return false;
+        void insertImages(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos);
+        return true;
+      } },
     onUpdate: ({ editor }) => {
       const next = serializeLessonDocument(editor.getJSON());
       lastValue.current = next;
@@ -210,7 +255,14 @@ export function LessonRichInput({ value, onChange, label = "학습 내용", disa
   return <div className="lesson-body-field field">
     {showLabel && <label className="field-label" htmlFor={editorId}>{label}</label>}
     <div className="lesson-body-editor" aria-disabled={disabled}>
-      <LessonFormatToolbar editor={editor} disabled={disabled} />
+      <LessonFormatToolbar editor={editor} disabled={disabled || noticeImages?.uploading} />
+      {noticeImages && <>
+        <button type="button" className="btn small" disabled={disabled || noticeImages.uploading || !editor || !noticeImages.course}
+          onMouseDown={event => event.preventDefault()} onClick={() => picker.current?.click()}>이미지 넣기</button>
+        <input hidden ref={picker} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" aria-label="이미지 파일 선택"
+          onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ""; void insertImages(files); }}/>
+        {imageMessage && <p role="status">{imageMessage}</p>}
+      </>}
       {!editor && <p role="status" className="lesson-editor-loading">편집기를 준비하고 있습니다.</p>}
       <EditorContent editor={editor} />
     </div>

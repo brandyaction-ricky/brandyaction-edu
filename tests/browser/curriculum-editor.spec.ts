@@ -183,7 +183,7 @@ test('place and edit a required notice beside the selected lesson order', async 
   await expect(panel.getByText(/기준 수업 · .*AI에게 내 사업 알려주기/)).toBeVisible();
   await panel.getByLabel('제목').fill('도구 준비');
   await panel.getByLabel('제목').press('Enter');
-  await panel.getByLabel('본문').fill('수업 전에 읽어 주세요.');
+  await panel.getByRole('textbox',{name:'본문',exact:true}).fill('수업 전에 읽어 주세요.');
   await panel.getByLabel('표시 위치').selectOption('before');
   await panel.getByRole('button', { name: '저장', exact: true }).click();
   await page.getByRole('button', { name: '수업 앞 · 비공개 · 필독 · 도구 준비' }).click();

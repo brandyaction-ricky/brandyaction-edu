@@ -40,7 +40,7 @@ test('write a required notice directly in the outline and drag it independently 
   await week.getByRole('button',{name:'＋ 필독글 쓰기'}).click();
   const dialog=page.getByRole('dialog',{name:'목차 글 작성'});
   await dialog.getByLabel('제목').fill('시작 전 안내');
-  await dialog.getByLabel('본문').fill('기존 일차 사이에 들어가는 안내');
+  await dialog.getByRole('textbox',{name:'본문',exact:true}).fill('기존 일차 사이에 들어가는 안내');
   await dialog.getByRole('button',{name:'발행',exact:true}).click();
   const notice=week.locator('li.outline-placement-notice');
   await expect(notice).toContainText('필독글 · 공개');
@@ -82,7 +82,7 @@ test('write a required notice directly in the outline and drag it independently 
   await empty.locator('summary').first().click();
   await empty.getByRole('button',{name:'＋ 필독글 쓰기'}).click();
   await dialog.getByLabel('제목').fill('수업 전 읽을 글');
-  await dialog.getByLabel('본문').fill('수업을 만들기 전에 발행합니다.');
+  await dialog.getByRole('textbox',{name:'본문',exact:true}).fill('수업을 만들기 전에 발행합니다.');
   await dialog.getByRole('button',{name:'발행',exact:true}).click();
   await expect(empty.getByRole('button',{name:/필독글 · 공개 수업 전 읽을 글/})).toBeVisible();
   expect(notices[2]).toMatchObject({week_id:'empty',lesson_id:null});
@@ -90,4 +90,70 @@ test('write a required notice directly in the outline and drag it independently 
   await expect(empty.locator('li[data-reorder-id="one"]')).toContainText('2일차');
   await expect(week.locator('li[data-reorder-id="two"]')).toContainText('1일차');
 
+});
+
+test('필독글 본문에 넣은 이미지와 서식을 저장하고 관리자와 독자가 같은 순서로 본다', async ({page}) => {
+  const imageId = 'aa000000-0000-4000-8000-000000000001';
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5xkAAAAASUVORK5CYII=', 'base64');
+  let saved: ManagedNotice | undefined;
+  await page.route('**/api/platform?**', r => r.fulfill({json:{data:{
+    curriculum_weeks:[{id:'w',course_id:'course-one',week_number:1,title:'안내'}],
+    curriculum_lessons:[{id:'l',week_id:'w',day_number:1,title:'수업'}],
+    cohorts:[{id:'c',course_id:'course-one',name:'검수 기수'}],
+  }}}));
+  await page.route('**/api/admin/outline-notices**', r => {
+    if (r.request().method() === 'POST') saved = {...r.request().postDataJSON(), version:1};
+    return r.fulfill({json:r.request().method() === 'POST' ? {id:saved!.id} : {notices:saved?[saved]:[]}});
+  });
+  const calls: string[] = [];
+  await page.route('**/api/platform/lesson-media**', r => {
+    if (r.request().method()==='GET') return r.fulfill({body:png,contentType:'image/png'});
+    const body = r.request().postDataJSON();
+    calls.push(body.action);
+    if (body.action==='prepare') expect(body.courseId).toBe('course-one');
+    return r.fulfill({json:{id:imageId, signedUrl:'/fixture/upload', contentType:'image/png'}});
+  });
+  await page.route('**/fixture/upload', r => r.fulfill({status:200}));
+  await page.goto('/curriculum-editor-test');
+  await page.getByRole('button',{name:'AI 문샷 챌린지 커리큘럼 열기'}).click();
+  const week = page.getByRole('region',{name:'1주차 안내',exact:true});
+  await week.locator('summary').first().click();
+  await week.getByRole('button',{name:'＋ 필독글 쓰기'}).click();
+  const dialog = page.getByRole('dialog',{name:'목차 글 작성'});
+  await dialog.getByLabel('제목').fill('그림 안내');
+  const body = dialog.getByRole('textbox',{name:'본문',exact:true});
+  await body.fill('설치 위치');
+  await body.press('ControlOrMeta+a');
+  await dialog.getByRole('button',{name:'굵게',exact:true}).click();
+  await body.press('ControlOrMeta+End');
+  await dialog.getByLabel('이미지 파일 선택').setInputFiles({name:'step.png',mimeType:'image/png',buffer:png});
+  await expect(dialog.locator('img.notice-inline-image')).toBeVisible();
+  await dialog.getByRole('button',{name:'발행',exact:true}).click();
+  const edit = week.getByRole('button',{name:/필독글 · 공개 그림 안내/});
+  await edit.click();
+  await expect(body.locator('strong')).toHaveText('설치 위치');
+  await expect(body.locator('img')).toHaveCount(1);
+  expect(calls).toEqual(['prepare','complete']);
+  expect(saved!.body).toContain(imageId);
+  expect(saved!.body).not.toContain('/fixture/upload');
+  await page.route('**/api/platform/curriculum-review?**',r=>{
+    const q = new URL(r.request().url()).searchParams;
+    if(q.has('noticeImage')) {
+      expect(q.get('notice')).toBe(saved!.id);
+      expect(q.get('noticeImage')).toBe(imageId);
+      return r.fulfill({body:png,contentType:'image/png'});
+    }
+    if(q.has('lesson')) return r.fulfill({json:{document:null,body:'다음 수업'}});
+    return r.fulfill({json:{cohortId:'c',cohorts:[{id:'c',courseId:'course-one',title:'검수'}],lessons:[
+      {id:'l',title:'수업',week:1,day:1,weekTitle:'안내',studentUnlocked:true,notices:[saved]}]}});
+  });
+  await page.goto('/staff-curriculum-review-test');
+  const menu = page.getByRole('button',{name:'학습 목록',exact:true});
+  if (await menu.isVisible() && await menu.getAttribute('aria-expanded')==='false') await menu.click();
+  await page.getByRole('button',{name:/필독.*그림 안내/}).click();
+  const article=page.getByRole('article',{name:'그림 안내'});
+  await expect(article.locator('p strong')).toHaveText('설치 위치');
+  await expect.poll(()=>article.locator('img').evaluate(n=>(n as HTMLImageElement).naturalWidth)).toBe(1);
+  await article.getByRole('button',{name:/이미지 1 크게 보기/}).click();
+  await expect(page.getByRole('dialog',{name:'이미지 크게 보기'})).toBeVisible();
 });

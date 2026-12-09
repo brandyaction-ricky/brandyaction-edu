@@ -1,3 +1,4 @@
+import { readNoticeImage } from '@/lib/outline-notice-image-server';
 import { hubBody, hubId, hubError } from '@/lib/question-hub-server';
 import { getAuthenticatedUser } from '@/lib/server-auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -37,6 +38,10 @@ export async function GET(request: Request) {
       return reply({ error: '이 수강권으로 열람할 수 없습니다.' }, 403);
     if (outline.error) throw outline.error;
     const visible: (EditionLesson & { course_id: string })[] = outline.data;
+    if (q.has('noticeImage')) {
+      const row = visible.find(l => l.outline_notices?.some(n => n.id === q.get('notice')));
+      return await readNoticeImage(db, q, row?.course_id, row?.outline_notices || []);
+    }
     if (!lesson) return reply({ lessons: visible });
     if (!visible.length) return reply({ error: '아직 이 수업을 열람할 수 없습니다.' }, 403);
     const course = visible[0].course_id;

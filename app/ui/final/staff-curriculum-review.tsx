@@ -79,7 +79,7 @@ export function StaffCurriculumReview({ enrollmentId = '', initialCohort = '', i
             })}</section>)}
         </aside>
         {selectedNotice && <div id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
-          <NoticeArticle notice={selectedNotice} back={noticeSelection.back}/>
+          <NoticeArticle imageBase={'/api/platform/curriculum-review?'+query} notice={selectedNotice} back={noticeSelection.back}/>
         </div>}
         <div ref={reader} id={selectedNotice ? undefined : 'classroom-lesson-body'} className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1} hidden={!!selectedNotice}>
           {!lesson ? <p>{selectedLesson ? '공개된 수업 목록에서 확인할 수 없는 수업입니다. 목록에서 다시 선택해 주세요.' : '이 기수에 공개된 수업이 없습니다.'}</p> : !canOpen ? <p role="status">학생 기준으로 잠긴 수업입니다. ‘전체 수업 열람’으로 전환하면 검수할 수 있습니다.</p> : <>

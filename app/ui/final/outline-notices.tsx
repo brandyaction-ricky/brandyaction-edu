@@ -5,7 +5,9 @@ import type {
   OutlineNotice,
   PlacedNotice,
 } from '@/lib/curriculum-outline-notice';
+import { noticeImageIds } from '@/lib/outline-notice-body';
 import { LESSON_BODY_PREFIX } from '@/lib/lesson-body';
+import { LessonImage } from './lesson-image';
 import { LessonText } from './lesson-text';
 import { useReviewRead } from './use-review-read';
 import './outline-notices.css';
@@ -52,20 +54,23 @@ export function OutlineNotices({ notices, placement = 'after', selection, onOpen
   ));
 }
 
-export function NoticeArticle({ notice, back, backLabel = '수업으로 돌아가기' }: {
-  notice: OutlineNotice; back: () => void; backLabel?: string;
+export function NoticeArticle({ notice, imageBase, back, backLabel = '수업으로 돌아가기' }: {
+  notice: OutlineNotice; imageBase:string; back: () => void; backLabel?: string;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [notice.id]);
+  const images = new Map(noticeImageIds(notice.body).map((id, index) => [id,
+    <LessonImage key={id} priority={index === 0} alt={notice.title + ' · 이미지 ' + (index + 1)}
+      src={imageBase + '&' + new URLSearchParams({ notice: notice.id, noticeImage: id })}/>]));
   return <article className="notice-article" aria-label={notice.title}>
     <header className="lesson-header">
       <span>{notice.kind === 'required' ? '필독' : '공지'}</span>
       <h2 ref={heading} tabIndex={-1}>{notice.title}</h2>
     </header>
-    <div className="reading-copy notice-body">{notice.body.startsWith(LESSON_BODY_PREFIX) ? <LessonText text={notice.body}/> : <p className="notice-plain-body">{notice.body}</p>}</div>
+    <div className="reading-copy notice-body">{notice.body.startsWith(LESSON_BODY_PREFIX) ? <LessonText text={notice.body} images={images}/> : <p className="notice-plain-body">{notice.body}</p>}</div>
     <button type="button" className="btn" onClick={back}>{backLabel}</button>
   </article>;
 }

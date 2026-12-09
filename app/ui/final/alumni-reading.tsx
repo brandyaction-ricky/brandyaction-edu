@@ -59,7 +59,7 @@ export function AlumniContents({ data, enrollment, lessons, notices, retryNotice
     <Link className="link" href="/my/classes">← 내 클래스</Link>
     <h1>전체 커리큘럼</h1>
     <p className="meta">{text(data.courses?.find(row => row.id === enrollment.course_id), 'title')} · {text(data.cohorts?.find(row => row.id === enrollment.cohort_id), 'name')}</p>
-    {selectedNotice && <NoticeArticle notice={selectedNotice} back={noticeSelection.back} backLabel="수업 목록으로 돌아가기"/>}
+    {selectedNotice && <NoticeArticle imageBase={'/api/platform/outline-notices?enrollment='+enrollment.id} notice={selectedNotice} back={noticeSelection.back} backLabel="수업 목록으로 돌아가기"/>}
     <div className="notice-lesson-surface" hidden={!!selectedNotice}>
     {weeks.map(week => <section key={week.id}><h2>{text(week, 'week_number')}주차 {text(week, 'title')}</h2>
       <OutlineNotices selection={noticeSelection} placement="before" notices={notices?.filter(n=>n.week_id===week.id)}/>

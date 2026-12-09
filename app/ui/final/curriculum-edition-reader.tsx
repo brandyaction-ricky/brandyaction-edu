@@ -97,7 +97,7 @@ export function CurriculumEditionReader({ enrollment }: { enrollment: string }) 
             <p className="meta">참고 열람 중에는 내 수업의 답변·진도·이어보기 위치가 유지됩니다.</p>
           </div>
           {!outline.data && !outline.error && <p role="status">수업 목록을 불러오고 있습니다.</p>}
-          {selectedNotice && <NoticeArticle notice={selectedNotice} back={noticeSelection.back} backLabel="수업 목록으로 돌아가기"/>}
+          {selectedNotice && <NoticeArticle imageBase={editionUrl(enrollment, edition!.id)} notice={selectedNotice} back={noticeSelection.back} backLabel="수업 목록으로 돌아가기"/>}
           {!lesson && outline.data && (
             <>
               <div className="notice-lesson-surface" hidden={!!selectedNotice}>

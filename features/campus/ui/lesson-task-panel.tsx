@@ -86,7 +86,7 @@ function RoomLessons({snapshot, sharedProgression, initialLesson, initialMission
   return <section className={styles.reader} aria-label="캠퍼스 수업">
     {independent?.length ? <div aria-label="기수 공지와 필독글"><OutlineNotices selection={noticeSelection} notices={independent} placement="before"/><OutlineNotices selection={noticeSelection} notices={independent} placement="after"/></div> : null}
     {notices.error && <p role="status">기수 공지를 불러오지 못했어요. <button type="button" onClick={notices.retry}>다시 확인</button></p>}
-    {selectedNotice && <NoticeArticle notice={selectedNotice} back={noticeSelection.back}/>}
+    {selectedNotice && <NoticeArticle imageBase={'/api/platform/outline-notices?enrollment='+enrollment} notice={selectedNotice} back={noticeSelection.back}/>}
     <div className="notice-lesson-surface" hidden={!!selectedNotice}>
     {snapshot.lessons.length > 0 && <div className={styles.top}><label>수업 선택<select value={lessonId || ''} onChange={event => navigate(event.target.value)}>
       {!lesson && <option value="">수업을 선택해 주세요</option>}

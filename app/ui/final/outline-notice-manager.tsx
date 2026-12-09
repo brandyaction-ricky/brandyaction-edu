@@ -68,7 +68,7 @@ export function OutlineNoticeManager({
           </label>
           {!cohorts.length && <p>이 커리큘럼에 연결된 기수가 없습니다.</p>}
           {cohort && locations.length > 0 && (
-            <NoticeEditor key={cohort} cohort={cohort} locations={locations} lessonId={lessonId} onEditing={setEditing} />
+            <NoticeEditor course={String(cohorts.find(c=>c.id===cohort)?.course_id || '')} key={cohort} cohort={cohort} locations={locations} lessonId={lessonId} onEditing={setEditing} />
           )}
           {cohort && !locations.length && <p>수업을 등록하면 공지를 추가할 수 있습니다.</p>}
         </div>
@@ -77,11 +77,12 @@ export function OutlineNoticeManager({
   );
 }
 function NoticeEditor({
-  cohort,
+  course, cohort,
   locations,
   lessonId,
   onEditing,
 }: {
+  course: string;
   cohort: string;
   locations: Option[];
   lessonId?: string;
@@ -91,10 +92,11 @@ function NoticeEditor({
     endpoint + '?cohort=' + encodeURIComponent(cohort),
   );
   const [draft, setDraft] = useState<ManagedNotice | null>(null);
+  const [uploading,setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   async function save() {
-    if (!draft || busy) return;
+    if (!draft || busy || uploading) return;
     setBusy(true);
     setMessage('');
     try {
@@ -222,7 +224,7 @@ function NoticeEditor({
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             />
           </label>
-          <NoticeBodyField value={draft.body} change={body=>setDraft({...draft,body})}/>
+          <NoticeBodyField uploading={uploading} course={course} disabled={busy} pending={setUploading} value={draft.body} change={body=>setDraft({...draft,body})}/>
           <label>
             <input
               type="checkbox"
@@ -237,7 +239,7 @@ function NoticeEditor({
             <button
               type="button"
               className="btn primary"
-              disabled={!draft.title.trim() || !draft.body.trim()}
+              disabled={uploading || !draft.title.trim() || !draft.body.trim()}
               onClick={save}
             >
               저장
@@ -245,6 +247,7 @@ function NoticeEditor({
             <button
               type="button"
               className="btn"
+              disabled={uploading}
               onClick={() => {
                 setDraft(null);
                 onEditing(false);

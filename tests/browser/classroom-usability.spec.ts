@@ -6,7 +6,15 @@ test('lesson navigation keeps the selected lesson visible without scrolling the 
   await page.route('**/api/platform/outline-notices?**',route=>route.fulfill({json:{notices:[
     {id:'start',lesson_id:id(10),placement:'before',kind:'required',title:'이번 주 시작 안내',body:'준비물'},
     {id:'middle',lesson_id:id(23),placement:'before',kind:'notice',title:'중간 점검',body:'안내문'},
-    {id:'notice',lesson_id:id(34),kind:'required',title:'준비물 확인',body:'준비할 파일 안내'}]}}));
+    {id:'notice',lesson_id:id(34),kind:'required',title:'준비물 확인',body:'edu-lesson:v1\n'+JSON.stringify({type:'doc',content:[
+      {type:'paragraph',content:[{type:'text',text:'준비할 파일 안내'}]},{type:'lessonImage',attrs:{blockId:id(90)}}]})}]}}));
+  await page.route('**/api/platform/outline-notices?**noticeImage=*', r => {
+    const query=new URL(r.request().url()).searchParams;
+    expect(query.get('notice')).toBe('notice');
+    expect(query.get('enrollment')).toBeTruthy();
+    expect(query.get('noticeImage')).toBe(id(90));
+    return r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5xkAAAAASUVORK5CYII=','base64')});
+  });
   await page.route('**/api/platform/lesson-blocks**', async route => {
     if(route.request().method() !== 'GET') { writes++; await route.fulfill({status:500}); return; }
     if(new URL(route.request().url()).searchParams.get('action') === 'progression') {
@@ -35,6 +43,7 @@ test('lesson navigation keeps the selected lesson visible without scrolling the 
   await notice.click();
   const article = page.getByRole('article',{name:'준비물 확인'});
   await expect(article.getByText('준비할 파일 안내')).toBeVisible();
+  await expect.poll(()=>article.locator('img').evaluate(n=>(n as HTMLImageElement).naturalWidth)).toBe(1);
   await expect(nav.getByText('준비할 파일 안내')).toHaveCount(0);
   expect(page.url()).toBe(lessonUrl);
   expect(writes).toBe(0);
