@@ -82,12 +82,41 @@ export function useOutlineArrangement({ course, weeks, lessons, cohorts, disable
     } catch(e) {setStatus(e instanceof Error ? e.message : '연결을 확인해 주세요.');}
     finally {lock.current=false;setBusy(false);}
   }
+  async function deleteNotice(notice: ManagedNotice) {
+    if (!cohort || lock.current || !notice.version) return;
+    const message = [notice.title, notice.published && '학생에게 보이는 글입니다.', '이 글을 삭제할까요?'].filter(Boolean).join('\n');
+    if (!window.confirm(message)) return;
+    lock.current = true;
+    setBusy(true);
+    setStatus('');
+    try {
+      const res = await fetch('/api/admin/outline-notices', {
+        method: 'DELETE',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({cohort, id:notice.id, version:notice.version}),
+      });
+      if (!res.ok) {
+        if (res.status === 409) list.retry();
+        throw new Error((await res.json()).error || '삭제하지 못했습니다.');
+      }
+      setDraft(null);
+      list.retry();
+      setStatus('목차에서 글을 삭제했습니다.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : '연결을 확인해 주세요.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
   function noticeRows(id: string, before: boolean) {
     return notices.filter(n=>(n.week_id===id || n.lesson_id===id) && (n.placement==='before')===before).map(n=>
       <li key={n.id} {...drag.row(n.id)} className={'outline-placement-notice '+(drag.overId===n.id?'reorder-item-over':'')}>
         {drag.handle(n.id,n.title)}<button type="button" className="studio-lesson-link" disabled={busy || !!draft} onClick={()=>editNotice(n)}>
           <span><small>{n.kind==='required'?'필독글':noticeKindLabels[n.kind]} · {n.published?'공개':'비공개'}</small><b>{n.title}</b></span>
         </button>
+        <div className="row"><button type="button" className="btn small danger notice-delete"
+          aria-label={n.title+' 삭제'} disabled={blocked || !!draft} onClick={()=>void deleteNotice(n)}>삭제</button></div>
       </li>);
   }
   const weekId = draft?.week_id ?? lessons.find(lesson => lesson.id === draft?.lesson_id)?.week_id;
@@ -112,11 +141,12 @@ export function useOutlineArrangement({ course, weeks, lessons, cohorts, disable
       sources={lessons.filter(l=>l.week_id===weekId)} importSource={id=>{
         const week=draft.week_id || String(lessons.find(l=>l.id===draft.lesson_id)?.week_id || '');
         if (week && (!(draft.title || draft.body) || window.confirm('작성 중인 내용을 선택한 수업 원고로 바꿀까요?'))) void importLesson(id,week);
-      }} status={status} setDraft={setDraft} close={()=>setDraft(null)} save={saveNotice}/>,
+      }} status={status} setDraft={setDraft} close={()=>setDraft(null)} save={saveNotice}
+      remove={draft.version ? () => void deleteNotice({...draft, title:notices.find(n=>n.id===draft.id)?.title ?? draft.title}) : undefined}/>,
   };
 }
-function NoticeForm({draft,busy:saving,course,cohort,weekLabel,status,setDraft,close,save,sources,importSource}:{
-  course:string;weekLabel:string;sources:Row[];importSource:(id:string)=>void;
+function NoticeForm({draft,busy:saving,course,cohort,weekLabel,status,setDraft,close,save,remove,sources,importSource}:{
+  remove?:()=>void;course:string;weekLabel:string;sources:Row[];importSource:(id:string)=>void;
   draft:ManagedNotice;busy:boolean;cohort:string;status:string;setDraft:(n:ManagedNotice)=>void;close:()=>void;save:(publish:boolean)=>void;
 }) {
   const [uploading,setUploading]=useState(false);
@@ -149,6 +179,7 @@ function NoticeForm({draft,busy:saving,course,cohort,weekLabel,status,setDraft,c
       {draft.source_lesson_id && !draft.version && <p>저장된 원본 수업을 가져왔습니다. 발행하면 이 기수에 페이지가 추가되고 원본 수업은 보관됩니다.</p>}
       </div>
       <footer className="notice-compose-actions">{status && <p role="status">{status}</p>}
+        {remove && <button className="btn danger notice-delete" type="button" disabled={busy} onClick={remove}>삭제</button>}
         <button className="btn" type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={()=>save(false)}>{draft.published ? '비공개로 전환' : '비공개 저장'}</button>
         <button className="btn primary" disabled={busy || !draft.title.trim() || !draft.body.trim()}>{draft.published?'변경 저장':'발행'}</button></footer>
     </form></dialog>;

@@ -28,6 +28,12 @@ test('a mixed outline commits together, preserves progress and archived slots, a
     `);
     await db.exec(readFileSync(new URL('../supabase/migrations/20261207095500_curriculum_outline_drag.sql',import.meta.url),'utf8'));
     await db.exec(readFileSync(new URL('../supabase/migrations/20261209030100_outline_weekend_appendix.sql',import.meta.url),'utf8'));
+    await db.exec(`create table edu_curriculum_edition_lessons(edition_id uuid,lesson_id uuid,outline_notices jsonb);
+      create function edu_read_curriculum_edition_outline(uuid,uuid,uuid,uuid)
+      returns table(lesson_id uuid,title text,week_number int,day_number int,summary text,keep_work text,apply_steps text,course_id uuid)
+      language sql as $$select l.lesson_id,'수업'::text,1,1,null::text,null::text,null::text,null::uuid
+        from public.edu_curriculum_edition_lessons l where l.edition_id=$3 and l.lesson_id=$4$$;`);
+    await db.exec(readFileSync(new URL('../supabase/migrations/20261209101500_delete_outline_notice.sql',import.meta.url),'utf8'));
     await db.exec('create trigger notice_location before insert or update on edu_curriculum_outline_notices for each row execute function edu_private.edu_validate_outline_notice()');
     const [course,cohort,other,w,v,foreign,a,b,c,arch,n1,n2,n3,actor,enroll]=Array.from({length:15},()=>randomUUID());
     const q=(sql,args)=>db.query(sql,args);
@@ -93,6 +99,29 @@ test('a mixed outline commits together, preserves progress and archived slots, a
     await db.exec("create or replace function edu_private.edu_cohort_week_visible(uuid,uuid) returns boolean language sql as $$select false$$");
     assert.equal((await readWeek()).rows.length,0);
     await db.exec("create or replace function edu_private.edu_cohort_week_visible(uuid,uuid) returns boolean language sql as $$select true$$");
+    const edition=randomUUID();
+    const snapshot=[{id:n1},{id:appendix},{id:n2}];
+    await q('insert into edu_curriculum_edition_lessons values($1,$2,$3)',[edition,a,JSON.stringify(snapshot)]);
+    const remove=(id,version=1,group=cohort,user=actor)=>q('select edu_delete_outline_notice($1,$2,$3,$4) as removed',[user,group,id,version]).then(r=>r.rows[0].removed);
+    assert.equal(await remove(appendix,2),false);
+    assert.equal(await remove(appendix,1,other),false);
+    await assert.rejects(remove(appendix,1,cohort,null),/insufficient_privilege|insufficient privilege/i);
+    assert.ok((await visibleFor(actor)).rows.some(row=>row.id===appendix));
+    assert.equal(await remove(appendix),true);
+    assert.equal(await remove(appendix),false);
+    const privatePage=(await q('update edu_curriculum_outline_notices set published=false where id=$1 returning version',[standalone])).rows[0];
+    assert.equal(await remove(standalone,privatePage.version),true);
+    assert.deepEqual((await readWeek()).rows,[{id:n2,week_id:w},{id:n1,week_id:w}]);
+    assert.equal((await q('select count(*)::int as n from edu_curriculum_outline_notices where id in ($1,$2)',[appendix,standalone])).rows[0].n,0);
+    assert.equal((await q("select original->>'title' title from edu_private.deleted_outline_notices where id=$1",[appendix])).rows[0].title,'주말 읽을거리');
+    assert.deepEqual((await q('select outline_notices from edu_read_curriculum_edition_outline_with_notices($1,$2,$3,$4)',[actor,enroll,edition,a])).rows[0].outline_notices,[{id:n1},{id:n2}]);
+    assert.deepEqual((await q('select outline_notices from edu_curriculum_edition_lessons where edition_id=$1',[edition])).rows[0].outline_notices,snapshot);
+    const otherEnrollment=randomUUID();
+    await q('insert into enrollments(id,user_id,cohort_id,course_id) values($1,$2,$3,$4)',[otherEnrollment,actor,other,course]);
+    assert.deepEqual((await q('select outline_notices from edu_read_curriculum_edition_outline_with_notices($1,$2,$3,$4)',[actor,otherEnrollment,edition,a])).rows[0].outline_notices,snapshot);
+    await assert.rejects(q("insert into edu_curriculum_outline_notices(id,cohort_id,week_id,kind,title,body,published,placement,independent) values($1,$2,$3,'appendix','이전 재시도','본문',true,'before',true)",[appendix,cohort,w]),/NOTICE_ALREADY_DELETED/);
+    assert.deepEqual(await learningState(),withoutPages);
+    assert.equal((await q("select has_function_privilege('authenticated','edu_delete_outline_notice(uuid,uuid,uuid,integer)','execute') allowed")).rows[0].allowed,false);
     await q("update enrollments set revoked_at=now() where id=$1",[enroll]);
     assert.equal((await readWeek()).rows.length,0);
   } finally {await db.close();}
