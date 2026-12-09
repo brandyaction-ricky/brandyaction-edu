@@ -5,7 +5,7 @@ test('lesson navigation keeps the selected lesson visible without scrolling the 
   let writes=0;
   await page.route('**/api/platform/outline-notices?**',route=>route.fulfill({json:{notices:[
     {id:'start',lesson_id:id(10),placement:'before',kind:'required',title:'이번 주 시작 안내',body:'준비물'},
-    {id:'middle',lesson_id:id(23),placement:'before',kind:'notice',title:'중간 점검',body:'안내문'},
+    {id:'middle',lesson_id:id(23),placement:'before',kind:'appendix',title:'중간 점검',body:'안내문'},
     {id:'notice',lesson_id:id(34),kind:'required',title:'준비물 확인',body:'edu-lesson:v1\n'+JSON.stringify({type:'doc',content:[
       {type:'paragraph',content:[{type:'text',text:'준비할 파일 안내'}]},{type:'lessonImage',attrs:{blockId:id(90)}}]})}]}}));
   await page.route('**/api/platform/outline-notices?**noticeImage=*', r => {
@@ -35,7 +35,7 @@ test('lesson navigation keeps the selected lesson visible without scrolling the 
   const week=selected.locator('xpath=ancestor::section[1]');
   const rows=week.locator(':scope > .lesson-nav, :scope > .outline-notice');
   await expect(rows.first()).toContainText('이번 주 시작 안내');
-  await expect(week.getByRole('button',{name:/중간 점검/}).locator('xpath=following-sibling::*[1]')).toContainText('합성 학습 23');
+  await expect(week.getByRole('button',{name:/주말 부록.*중간 점검/}).locator('xpath=following-sibling::*[1]')).toContainText('합성 학습 23');
   await expect(rows.last()).toContainText('준비물 확인');
   const notice=selected.locator('xpath=following-sibling::*[1]');
   await expect(notice).toHaveClass('outline-notice');

@@ -37,7 +37,8 @@ export async function POST(request: Request) {
       !uuid(b.cohort) ||
       (!uuid(b.lesson_id) && !uuid(b.week_id)) || (uuid(b.lesson_id) && uuid(b.week_id)) ||
       (b.placement !== undefined && !['before', 'after'].includes(b.placement)) ||
-      !['notice', 'required'].includes(String(b.kind)) ||
+      !['notice', 'required','appendix'].includes(String(b.kind)) ||
+      (b.version === 0 && !uuid(b.week_id) && b.independent !== true) ||
       typeof b.title !== 'string' ||
       !b.title.trim() ||
       b.title.length > 160 ||

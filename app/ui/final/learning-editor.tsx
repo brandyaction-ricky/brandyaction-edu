@@ -33,7 +33,7 @@ export type LearningEditorSession = { dirty: boolean; busy: boolean; save: () =>
 function EditorSettings({ embedded, children }: { embedded?: boolean; children: ReactNode }) {
   return embedded ? <details className="studio-lesson-settings"><summary>수업 설정 <span>주차 · 일차 · 공개 범위</span></summary>{children}</details> : <>{children}</>;
 }
-type Props = { outlineNotices?: ReactNode; courseId?: string; serverDraftsEnabled?: boolean; embedded?: boolean; sessionRef?: Ref<LearningEditorSession>; onSaved?: () => void; onOutlineDraft?: (draft: OutlineDraft) => void; data: Data; row?: Row; pending: boolean; send: WorkflowSend; back: () => void; blockEditingEnabled?: boolean; actorId?: string };
+type Props = { courseId?: string; serverDraftsEnabled?: boolean; embedded?: boolean; sessionRef?: Ref<LearningEditorSession>; onSaved?: () => void; onOutlineDraft?: (draft: OutlineDraft) => void; data: Data; row?: Row; pending: boolean; send: WorkflowSend; back: () => void; blockEditingEnabled?: boolean; actorId?: string };
 type ContentType = "text" | "vod" | "material" | "link";
 const formats: { key: ContentType; label: string; icon: typeof FileText }[] = [
   { key: "text", label: "학습 본문", icon: FileText },
@@ -114,7 +114,7 @@ export function LearningEditor(props: Props) {
   }}</LessonAuthorWorkspace>;
 }
 
-function LoadedLearningEditor({ outlineNotices, publication, courseId, data, row, pending, send, back, actorId, embedded, sessionRef, onSaved, onOutlineDraft, blockEditingEnabled = process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' }: Props & { publication?: AuthorSession }) {
+function LoadedLearningEditor({ publication, courseId, data, row, pending, send, back, actorId, embedded, sessionRef, onSaved, onOutlineDraft, blockEditingEnabled = process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' }: Props & { publication?: AuthorSession }) {
   const authorSnapshot = publication?.snapshot;
   useEffect(() => { if (authorSnapshot) onOutlineDraft?.(outlineDraft(authorSnapshot)); }, [authorSnapshot, onOutlineDraft]);
   const content = (data.lesson_contents || []).find(item => item.lesson_id === row?.id);
@@ -436,7 +436,6 @@ function LoadedLearningEditor({ outlineNotices, publication, courseId, data, row
         <fieldset className="section-pad form-grid learning-editor-fields" disabled={busy}>
           <Field label="주차 안 수업 순서 *" hint="표시 일차는 앞 주차의 수업 수를 합산해 자동으로 계산합니다. 0주차는 제외합니다."><input type="number" min={1} max={2147483647} value={basic.day_number} required onChange={event => changeBasic("day_number", event.target.value)} /></Field>
           <Field label="주차 (Week) *"><select value={basic.week_id} required onChange={event => changeBasic("week_id", event.target.value)}><option value="">주차 선택</option>{(data.curriculum_weeks || []).filter(item=>courseId ? item.course_id === courseId : !publication || publication.isNew || item.course_id === course?.id).map(item => <option key={item.id} value={item.id}>{t((data.courses || []).find(entry => entry.id === item.course_id), "title")} · {num(item, "week_number")}주차 · {t(item, "title")}</option>)}</select></Field>
-          {outlineNotices}
           <Field label="제목 *" wide><input value={basic.title} maxLength={300} required pattern={".*\\S.*"} onChange={event => changeBasic("title", event.target.value)} /></Field>
           {!blockState.active && <Field label="콘텐츠 유형"><select value={format} onChange={event => changeFormat(event.target.value as ContentType)}>{formats.map(item => <option value={item.key} key={item.key}>{item.label}</option>)}</select></Field>}
           <Field label="소요 시간" hint="예: 20분 · 영상 15분 + 실습 10분"><input value={basic.duration_label} onChange={event => changeBasic("duration_label", event.target.value)} /></Field>

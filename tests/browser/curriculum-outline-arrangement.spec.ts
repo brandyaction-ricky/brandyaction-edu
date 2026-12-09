@@ -37,7 +37,7 @@ test('write a required notice directly in the outline and drag it independently 
   await page.getByRole('button',{name:'AI 문샷 챌린지 커리큘럼 열기'}).click();
   const week=page.getByRole('region',{name:'1주차 회사 소개',exact:true});
   await week.locator('summary').first().click();
-  await week.getByRole('button',{name:'＋ 필독글 쓰기'}).click();
+  await week.getByRole('button',{name:'＋ 필독글·주말 부록 쓰기'}).click();
   const dialog=page.getByRole('dialog',{name:'목차 글 작성'});
   await dialog.getByLabel('제목').fill('시작 전 안내');
   await dialog.getByRole('textbox',{name:'본문',exact:true}).fill('기존 일차 사이에 들어가는 안내');
@@ -68,7 +68,7 @@ test('write a required notice directly in the outline and drag it independently 
   await expect(second).toContainText('1일차');
   await expect(first).toContainText('2일차');
   await week.locator('ul:has(> li[data-reorder-id="two"])').screenshot({path:test.info().outputPath('목차-배치.png')});
-  const write=week.getByRole('button',{name:'＋ 필독글 쓰기'});
+  const write=week.getByRole('button',{name:'＋ 필독글·주말 부록 쓰기'});
   await expect(write).toBeEnabled();
   const writeTarget=week.locator('[data-reorder-id="write:week"]');
   await second.getByRole('button',{name:/순서 변경/}).dragTo(writeTarget);
@@ -80,12 +80,13 @@ test('write a required notice directly in the outline and drag it independently 
   expect(notices[1].body).toBe(rich);
   const empty=page.getByRole('region',{name:'2주차 시작 전',exact:true});
   await empty.locator('summary').first().click();
-  await empty.getByRole('button',{name:'＋ 필독글 쓰기'}).click();
+  await empty.getByRole('button',{name:'＋ 필독글·주말 부록 쓰기'}).click();
+  await dialog.getByLabel('페이지 종류').selectOption('appendix');
   await dialog.getByLabel('제목').fill('수업 전 읽을 글');
   await dialog.getByRole('textbox',{name:'본문',exact:true}).fill('수업을 만들기 전에 발행합니다.');
   await dialog.getByRole('button',{name:'발행',exact:true}).click();
-  await expect(empty.getByRole('button',{name:/필독글 · 공개 수업 전 읽을 글/})).toBeVisible();
-  expect(notices[2]).toMatchObject({week_id:'empty',lesson_id:null});
+  await expect(empty.getByRole('button',{name:/주말 부록 · 공개 수업 전 읽을 글/})).toBeVisible();
+  expect(notices[2]).toMatchObject({week_id:'empty',lesson_id:null,kind:'appendix',independent:true});
   await first.getByRole('button',{name:/순서 변경/}).dragTo(empty.locator('summary').first());
   await expect(empty.locator('li[data-reorder-id="one"]')).toContainText('2일차');
   await expect(week.locator('li[data-reorder-id="two"]')).toContainText('1일차');
@@ -118,7 +119,7 @@ test('필독글 본문에 넣은 이미지와 서식을 저장하고 관리자�
   await page.getByRole('button',{name:'AI 문샷 챌린지 커리큘럼 열기'}).click();
   const week = page.getByRole('region',{name:'1주차 안내',exact:true});
   await week.locator('summary').first().click();
-  await week.getByRole('button',{name:'＋ 필독글 쓰기'}).click();
+  await week.getByRole('button',{name:'＋ 필독글·주말 부록 쓰기'}).click();
   const dialog = page.getByRole('dialog',{name:'목차 글 작성'});
   await dialog.getByLabel('제목').fill('그림 안내');
   const body = dialog.getByRole('textbox',{name:'본문',exact:true});

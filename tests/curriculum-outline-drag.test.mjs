@@ -13,7 +13,7 @@ test('a mixed outline commits together, preserves progress and archived slots, a
       create table curriculum_weeks(id uuid primary key,course_id uuid,curriculum_track_id uuid,archived_at timestamptz);
       create table curriculum_lessons(id uuid primary key,week_id uuid,day_number int,display_order int,updated_at timestamptz,archived_at timestamptz,
         constraint curriculum_lessons_week_id_day_number_key unique(week_id,day_number) deferrable initially immediate);
-      create table edu_curriculum_outline_notices(id uuid primary key,cohort_id uuid,lesson_id uuid,placement text,kind text,title text,body text constraint edu_curriculum_outline_notices_body_check check(length(body)<=6000),published boolean,version int default 1,created_at timestamptz default now());
+      create table edu_curriculum_outline_notices(id uuid primary key,cohort_id uuid,lesson_id uuid,placement text,kind text constraint edu_curriculum_outline_notices_kind_check check(kind in ('notice','required')),title text,body text constraint edu_curriculum_outline_notices_body_check check(length(body)<=6000),published boolean,version int default 1,created_at timestamptz default now());
       create table enrollments(id uuid,user_id uuid,cohort_id uuid,course_id uuid,status text default 'active',revoked_at timestamptz,access_starts_at timestamptz,access_ends_at timestamptz);
       create table profiles(id uuid,status text);
       create function edu_private.edu_cohort_lesson_visible(uuid,uuid) returns boolean language sql as $$select true$$;
@@ -27,6 +27,7 @@ test('a mixed outline commits together, preserves progress and archived slots, a
       create function edu_read_lesson_progression(uuid,uuid) returns jsonb language sql as $$select jsonb_agg(jsonb_build_object('lessonId',id,'isUnlocked',true)) from public.curriculum_lessons where archived_at is null$$;
     `);
     await db.exec(readFileSync(new URL('../supabase/migrations/20261207095500_curriculum_outline_drag.sql',import.meta.url),'utf8'));
+    await db.exec(readFileSync(new URL('../supabase/migrations/20261209030100_outline_weekend_appendix.sql',import.meta.url),'utf8'));
     await db.exec('create trigger notice_location before insert or update on edu_curriculum_outline_notices for each row execute function edu_private.edu_validate_outline_notice()');
     const [course,cohort,other,w,v,foreign,a,b,c,arch,n1,n2,n3,actor,enroll]=Array.from({length:15},()=>randomUUID());
     const q=(sql,args)=>db.query(sql,args);
@@ -73,8 +74,20 @@ test('a mixed outline commits together, preserves progress and archived slots, a
     const readWeek=()=>q('select id,week_id from edu_read_curriculum_notices($1,$2) where lesson_id is null',[actor,enroll]);
     assert.deepEqual((await readWeek()).rows,[{id:n2,week_id:w},{id:n1,week_id:w}]);
     const standalone=randomUUID();
+    const learningState = async () => ({
+      days:(await q('select week_id,id,day_number from curriculum_lessons where archived_at is null order by week_id,day_number')).rows,
+      completed:(await q('select * from progress order by lesson_id')).rows,
+      gates:(await q('select edu_read_lesson_progression($1,$2) gates',[actor,enroll])).rows,
+    });
+    const withoutPages = await learningState();
+    const appendix = randomUUID();
+    await q("insert into edu_curriculum_outline_notices(id,cohort_id,week_id,kind,title,body,published,placement,independent) values($1,$2,$3,'appendix','주말 읽을거리','부록 본문',true,'before',true)",[appendix,cohort,w]);
     await q("insert into edu_curriculum_outline_notices(id,cohort_id,week_id,kind,title,body,published,placement,independent) values($1,$2,$3,'required','주차 준비','독립 본문',true,'before',true)",[standalone,cohort,w]);
     assert.ok((await readWeek()).rows.some(n=>n.id===standalone));
+    const shown = (await q('select id,kind from edu_read_curriculum_notices($1,$2)',[actor,enroll])).rows;
+    assert.ok(shown.some(n=>n.id===appendix && n.kind==='appendix'));
+    assert.ok(shown.some(n=>n.id===standalone && n.kind==='required'));
+    assert.deepEqual(await learningState(),withoutPages);
     const visibleFor=(user)=>q('select id from edu_read_curriculum_notices($1,$2)',[user,enroll]);
     assert.equal((await visibleFor(randomUUID())).rows.length,0);
     await db.exec("create or replace function edu_private.edu_cohort_week_visible(uuid,uuid) returns boolean language sql as $$select false$$");

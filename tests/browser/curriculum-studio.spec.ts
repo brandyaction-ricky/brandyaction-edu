@@ -74,39 +74,11 @@ test('a restore conflict discovered during the request asks before retrying in a
  await expect(page.getByLabel('합성 보관 요청')).toContainText('"reassignOnConflict":true');
 });
 
-test('a cohort notice can be inserted, moved, and unpublished independently of lesson numbers', async ({page}) => {
-  const lessons=['첫 수업','두 번째 수업'].map((title,i)=>({id:'lesson'+i,week_id:'w',day_number:i+1,title,content_type:'text'}));
-  await page.route('**/api/platform?**part=curriculum',route=>route.fulfill({json:{data:{
-    cohorts:[{id:'cohort',name:'가상 기수',course_id:'synthetic-course'}],
-    curriculum_weeks:[{id:'w',course_id:'synthetic-course',week_number:1,title:'첫 주'}],curriculum_lessons:lessons
-  }}}));
-  let notices:Record<string,unknown>[]=[];
-  await page.route('**/api/admin/outline-notices**',async route=>{
-    if (route.request().method()==='GET') return route.fulfill({json:{notices}});
-    const draft=route.request().postDataJSON();
-    expect(draft.cohort).toBe('cohort');
-    notices=[{...draft,version:draft.version+1}];
-    return route.fulfill({json:{id:draft.id}});
-  });
+test('상품 커리큘럼 탭에서 수업을 편집할 수 있고 이전 배치 메뉴는 없다', async ({page}) => {
   await page.goto('/product-sale-test');
   await page.getByRole('tab',{name:'커리큘럼',exact:true}).click();
-  await page.getByText('목차 공지·필독글 관리',{exact:true}).click();
-  await page.getByRole('button',{name:'공지·필독글 추가'}).click();
-  const panel=page.getByRole('group',{name:'새 공지'});
-  await panel.getByLabel('종류').selectOption('required');
-  await panel.getByLabel('제목').fill('실습 준비물');
-  await panel.getByRole('textbox',{name:'본문',exact:true}).fill('실습 전에 읽어 주세요.');
-  await panel.getByRole('checkbox').check();
-  await panel.getByRole('button',{name:'저장',exact:true}).click();
-  await page.getByRole('button',{name:'공개 · 필독 · 실습 준비물',exact:true}).click();
-  const edit=page.getByRole('group',{name:'공지 수정'});
-  await edit.getByLabel('표시 위치').selectOption('before');
-  await edit.getByLabel('기준 수업').selectOption('lesson1');
-  await edit.getByRole('checkbox').uncheck();
-  await edit.getByRole('button',{name:'저장',exact:true}).click();
-  await expect(page.getByRole('button',{name:'비공개 · 필독 · 실습 준비물',exact:true})).toBeVisible();
-  expect(notices[0].lesson_id).toBe('lesson1');
-  expect(notices[0].placement).toBe('before');
+  await expect(page.getByRole('tab',{name:'커리큘럼',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByText('목차 공지·필독글 관리',{exact:true})).toHaveCount(0);
 });
 
 test('select and edit a separate regular curriculum, assign its cohort and schedule reference reading', async ({page}) => {
