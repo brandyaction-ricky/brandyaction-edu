@@ -6,7 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import Blockquote from "@tiptap/extension-blockquote";
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
 import { TextStyle, FontSize, Color, BackgroundColor } from "@tiptap/extension-text-style";
-import { Bold, Italic, Underline, List, ListOrdered, Link2, Undo2, Redo2, RemoveFormatting, Quote, ListCollapse, Lightbulb, Baseline, Highlighter } from "lucide-react";
+import { ImagePlus, Type, Bold, Italic, Underline, List, ListOrdered, Link2, Undo2, Redo2, RemoveFormatting, Quote, ListCollapse, Lightbulb, Baseline, Highlighter } from "lucide-react";
 import { LessonCallout, insertLessonNotice } from "./lesson-callout";
 import { LESSON_FONT_SIZES, normalizeLessonColor, lessonDocumentForEditor, serializeLessonDocument } from "@/lib/lesson-body";
 import { uploadLessonMedia } from "@/lib/lesson-media-upload";
@@ -193,6 +193,7 @@ export function LessonRichInput({ value, onChange, label = "학습 내용", disa
   const lastValue = useRef(value);
   const picker = useRef<HTMLInputElement>(null);
   const uploading = useRef(false);
+  const [showNoticeFormatting, setShowNoticeFormatting] = useState(false);
   const [imageMessage, setImageMessage] = useState("");
   async function insertImages(files: File[], at?: number): Promise<void> {
     if (!editor || !noticeImages || disabled || uploading.current || !files.length) return;
@@ -255,19 +256,23 @@ export function LessonRichInput({ value, onChange, label = "학습 내용", disa
   return <div className="lesson-body-field field">
     {showLabel && <label className="field-label" htmlFor={editorId}>{label}</label>}
     <div className="lesson-body-editor" aria-disabled={disabled}>
-      <LessonFormatToolbar editor={editor} disabled={disabled || noticeImages?.uploading} />
-      {noticeImages && <>
-        <button type="button" className="btn small" disabled={disabled || noticeImages.uploading || !editor || !noticeImages.course}
-          onMouseDown={event => event.preventDefault()} onClick={() => picker.current?.click()}>이미지 넣기</button>
+      {noticeImages ? <>
+        <div className="notice-author-tools">
+          <button type="button" disabled={disabled || noticeImages.uploading || !editor || !noticeImages.course}
+            onMouseDown={event => event.preventDefault()} onClick={() => picker.current?.click()}><ImagePlus size={17} aria-hidden="true"/>이미지 넣기</button>
+          <button type="button" aria-expanded={showNoticeFormatting} aria-controls={editorId+'-formatting'}
+            onMouseDown={event => event.preventDefault()} onClick={() => setShowNoticeFormatting(open => !open)}><Type size={17} aria-hidden="true"/>본문 서식</button>
+        </div>
+        <div id={editorId+'-formatting'} hidden={!showNoticeFormatting}><LessonFormatToolbar editor={editor} disabled={disabled || noticeImages.uploading} /></div>
         <input hidden ref={picker} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" aria-label="이미지 파일 선택"
           onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ""; void insertImages(files); }}/>
         {imageMessage && <p role="status">{imageMessage}</p>}
-      </>}
+      </> : <LessonFormatToolbar editor={editor} disabled={disabled} />}
       {!editor && <p role="status" className="lesson-editor-loading">편집기를 준비하고 있습니다.</p>}
       <EditorContent editor={editor} />
     </div>
     {name && <input type="hidden" name={name} value={value} />}
-    <small id={`${editorId}-help`} className="field-hint">줄 맨 앞에 <code>#</code> · <code>##</code> · <code>###</code>와 공백을 입력하면 제목, <code>-</code>는 글머리 목록, <code>1.</code>은 번호 목록, <code>&gt;</code>는 접기·펼치기, <code>&quot;</code>는 인용문이 됩니다. 토글 제목에서 Enter를 누르면 펼쳐져 안쪽에 글을 쓸 수 있습니다. Ctrl+Enter(맥은 ⌘+Enter)는 토글 밖에 새 문단을 만듭니다. Shift+Enter는 줄바꿈입니다. 변경 후 학습을 저장해 주세요.</small>
+    <small id={`${editorId}-help`} className="field-hint">{noticeImages ? '이미지는 본문에 붙여 넣거나 끌어다 놓을 수도 있습니다.' : <>줄 맨 앞에 <code>#</code> · <code>##</code> · <code>###</code>와 공백을 입력하면 제목, <code>-</code>는 글머리 목록, <code>1.</code>은 번호 목록, <code>&gt;</code>는 접기·펼치기, <code>&quot;</code>는 인용문이 됩니다. 토글 제목에서 Enter를 누르면 펼쳐져 안쪽에 글을 쓸 수 있습니다. Ctrl+Enter(맥은 ⌘+Enter)는 토글 밖에 새 문단을 만듭니다. Shift+Enter는 줄바꿈입니다. 변경 후 학습을 저장해 주세요.</>}</small>
   </div>;
 }
 

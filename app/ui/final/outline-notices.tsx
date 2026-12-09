@@ -50,7 +50,7 @@ export function OutlineNotices({ notices, placement = 'after', selection, onOpen
     <button type="button" className="outline-notice" key={n.id}
       aria-current={selection.selectedId === n.id ? 'page' : undefined}
       onClick={event => { selection.open(n.id, event.currentTarget); onOpen?.(); }}>
-      <span>{noticeKindLabels[n.kind]}</span><strong>{n.title}</strong>
+      <span className="notice-kind-label" data-kind={n.kind}>{noticeKindLabels[n.kind]}</span><strong>{n.title}</strong>
     </button>
   ));
 }
@@ -68,7 +68,7 @@ export function NoticeArticle({ notice, imageBase, back, backLabel = '수업으�
       src={imageBase + '&' + new URLSearchParams({ notice: notice.id, noticeImage: id })}/>]));
   return <article className="notice-article" aria-label={notice.title}>
     <header className="lesson-header">
-      <span>{noticeKindLabels[notice.kind]}</span>
+      <span className="notice-kind-label" data-kind={notice.kind}>{noticeKindLabels[notice.kind]}</span>
       <h2 ref={heading} tabIndex={-1}>{notice.title}</h2>
     </header>
     <div className="reading-copy notice-body">{notice.body.startsWith(LESSON_BODY_PREFIX) ? <LessonText text={notice.body} images={images}/> : <p className="notice-plain-body">{notice.body}</p>}</div>
