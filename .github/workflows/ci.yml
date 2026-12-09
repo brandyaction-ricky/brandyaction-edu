@@ -39,13 +39,19 @@ jobs:
           head_ref="$HEAD_REF"
           if [ "$head_ref" = "codex/notice-editor-1209" ]; then
             expected_main=ecebc4f8957960d07aa935d215c44197428cd301
-            reviewed_payload=147969c5e70e639785a52e9b77fb86190d7f33ee
+            original_payload=147969c5e70e639785a52e9b77fb86190d7f33ee
+            initial_pr=599012d88bef7838d197b479a5114fc888419513
+            reviewed_payload=15c3975e68c06b9a71eb88daa771d47f9458a28b
             test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
             test "$(git rev-parse HEAD^1)" = "$expected_main"
             test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
-            test "$(git show -s --format=%P "$reviewed_payload")" = "$expected_main"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$initial_pr"
+            test "$(git show -s --format=%P "$initial_pr")" = "$original_payload"
+            test "$(git show -s --format=%P "$original_payload")" = "$expected_main"
             test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
-            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows supabase vercel.json
+            git diff --exit-code "$expected_main" "$original_payload" -- .github/workflows supabase vercel.json
+            git diff --exit-code "$initial_pr" "$reviewed_payload" -- .github/workflows vercel.json
+            test "$(git diff --name-only "$expected_main" "$reviewed_payload" -- supabase)" = "supabase/migrations/20261209030100_outline_weekend_appendix.sql"
             exit 0
           fi
 
