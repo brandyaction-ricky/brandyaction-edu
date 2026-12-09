@@ -358,7 +358,7 @@ export function Classroom({
             {noticeError}
           </aside>}
           {selectedNotice && <div id="classroom-lesson-body" className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1}>
-            <NoticeArticle notice={selectedNotice} back={noticeSelection.back}/>
+            <NoticeArticle imageBase={'/api/platform/outline-notices?enrollment='+enrollment.id} notice={selectedNotice} back={noticeSelection.back}/>
           </div>}
           <div id={selectedNotice ? undefined : 'classroom-lesson-body'} className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1} hidden={!!selectedNotice}>
             {!room && <LearningProgress complete={lessons.filter(l => completedIds.has(l.id)).length} total={lessons.length} label="현재 공개된 학습 진도"/>}

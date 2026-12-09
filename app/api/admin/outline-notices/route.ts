@@ -1,7 +1,7 @@
 import { getOperatorUser } from '@/lib/operator-permissions';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { uuid } from '@/lib/edu-workflows';
-import { validNoticeBody } from '@/lib/outline-notice-body';
+import { noticeImageIds, validNoticeBody } from '@/lib/outline-notice-body';
 import { hubBody, hubError } from '@/lib/question-hub-server';
 
 const reply = (body: unknown, status = 200) =>
@@ -37,7 +37,8 @@ export async function POST(request: Request) {
       !uuid(b.cohort) ||
       (!uuid(b.lesson_id) && !uuid(b.week_id)) || (uuid(b.lesson_id) && uuid(b.week_id)) ||
       (b.placement !== undefined && !['before', 'after'].includes(b.placement)) ||
-      !['notice', 'required'].includes(String(b.kind)) ||
+      !['notice', 'required','appendix'].includes(String(b.kind)) ||
+      (b.version === 0 && !uuid(b.week_id) && b.independent !== true) ||
       typeof b.title !== 'string' ||
       !b.title.trim() ||
       b.title.length > 160 ||
@@ -52,6 +53,19 @@ export async function POST(request: Request) {
       b.version < 0
     )
       return reply({ error: '기수, 위치, 제목과 본문을 확인해 주세요.' }, 400);
+    const db = createAdminClient();
+    const images = noticeImageIds(b.body);
+    if (images.length) {
+      const cohort = await db.from('cohorts').select('course_id').eq('id', b.cohort).single();
+      if (cohort.error) throw cohort.error;
+      for (let start = 0; start < images.length; start += 50) {
+        const batch = images.slice(start, start + 50);
+        const files = await db.from('edu_lesson_media').select('id').in('id', batch)
+          .eq('course_id', cohort.data.course_id).eq('kind', 'image').not('ready_at', 'is', null);
+        if (files.error) throw files.error;
+        if (files.data.length !== batch.length) return reply({ error: '이 과정에 업로드된 이미지를 선택해 주세요.' }, 400);
+      }
+    }
     const values = {
       lesson_id: b.lesson_id || null,
       week_id: b.week_id || null,
@@ -61,7 +75,7 @@ export async function POST(request: Request) {
       body: b.body.trim(),
       published: b.published,
     };
-    const table = createAdminClient().from('edu_curriculum_outline_notices');
+    const table = db.from('edu_curriculum_outline_notices');
     const write = b.version
       ? table
           .update(values)

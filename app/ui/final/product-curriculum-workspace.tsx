@@ -17,7 +17,6 @@ import { useUnsavedLearningChanges } from "./use-unsaved-learning-changes";
 import { useOutlineArrangement } from './outline-arrangement';
 import './outline-arrangement.css';
 import { Fragment } from 'react';
-import { OutlineNoticeManager } from './outline-notice-manager';
 import { CurriculumTrackManager } from './curriculum-track-manager';
 import { CurriculumEditionPublisher } from './curriculum-edition-publisher';
 import { CurriculumCopyPanel } from "./curriculum-copy-panel";
@@ -486,9 +485,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
     </div>
     <div className="curriculum-editor-column">
     {!selectedLesson && <div className="curriculum-editor-empty adm-empty"><h3>편집할 학습을 선택해 주세요</h3><p>목차에서 수업 제목을 누르면 바로 내용을 작성할 수 있습니다.</p></div>}
-    {studio && selectedLesson && course && <CurriculumLessonPane key={`${selectedLesson.id}:${controlsRevision}`} lesson={selectedLesson} course={course} curriculum={outline} outlineNotices={
-      <OutlineNoticeManager key={selectedLesson.id} lessonId={selectedLesson.id} cohorts={(curriculum.cohorts || []).filter(c => c.course_id === course.id && !c.archived_at)} weeks={weeks} lessons={lessons} data={curriculum}/>
-    } pending={pending} send={send} actorId={studio.actorId} sessionRef={editorSession} blockEditingEnabled={studio.blockEditingEnabled} onSaved={() => { setReadVersion(version => version + 1); }} onOutlineDraft={acceptOutlineDraft} />}
+    {studio && selectedLesson && course && <CurriculumLessonPane key={`${selectedLesson.id}:${controlsRevision}`} lesson={selectedLesson} course={course} curriculum={outline} pending={pending} send={send} actorId={studio.actorId} sessionRef={editorSession} blockEditingEnabled={studio.blockEditingEnabled} onSaved={() => { setReadVersion(version => version + 1); }} onOutlineDraft={acceptOutlineDraft} />}
     {!studio && selectedLesson && <section ref={contentEditorRef} tabIndex={-1} className="product-curriculum-content" aria-label="일차별 콘텐츠 편집">
       <header className="curriculum-editor-heading"><div><p className="meta">{num(weeks.find(w=>w.id===selectedLesson.week_id), "week_number")}주차 · 선택한 학습</p><h3>Day {curriculumDay(curriculum, selectedLesson)} · {t(selectedLesson, "title")}</h3></div><button className="btn small" type="button" hidden={Boolean(selectedLesson.has_blocks)} aria-expanded={previewOpen} onClick={()=>setPreviewOpen(value=>!value)}>{previewOpen ? "미리보기 닫기" : "학습 내용 미리보기"}</button></header>
       {previewOpen && !selectedLesson.has_blocks && <div className="curriculum-lesson-preview" role="region" aria-label="학습 내용 미리보기"><p className="meta">현재 편집 내용의 미리보기입니다. 저장·공개·수강 권한은 변경되지 않습니다.</p>{contentType === "text" ? <div className="reading-copy"><LessonText text={contentValue || "아직 작성한 내용이 없습니다."} /></div> : contentType === "vod" && safeUrl(contentValue) ? <Video url={contentValue}/> : <p>{contentType === "material" ? resourceName || "학습 자료" : contentValue}</p>}</div>}
@@ -509,8 +506,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
       <ProductMissionWorkspace course={course} pending={pending} send={send} lessonScope={id} />
     </div>)}
     </div></div>
-    <section className="curriculum-secondary-tools" aria-label="목차 공지와 자료 가져오기">
-      {!studio && <OutlineNoticeManager key={'notices-'+course.id} cohorts={(curriculum.cohorts || []).filter(c=>c.course_id===course.id && !c.archived_at)} weeks={weeks} lessons={lessons} data={curriculum}/>}
+    <section className="curriculum-secondary-tools" aria-label="커리큘럼 자료 가져오기">
       <details className="curriculum-copy-disclosure"><summary>기존 커리큘럼 불러오기</summary><CurriculumCopyPanel targetId={String(course.id)} eligible={t(course, "status") === "draft" && !(allCurriculum.curriculum_weeks || []).length && resourceCount === 0} disabled={saving} dirty={productDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onCopied={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>
       {!track && process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' && <details><summary>외부 커리큘럼 가져오기</summary><LessonCurriculumImport key={String(course.id)} courseId={String(course.id)} disabled={saving || productDirty || contentDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim())} onImported={() => { setLoading(true); setReadVersion(version => version + 1); }} /></details>}
     </section>

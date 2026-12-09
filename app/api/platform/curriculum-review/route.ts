@@ -1,3 +1,4 @@
+import { readNoticeImage } from '@/lib/outline-notice-image-server';
 import { getAuthenticatedUser } from '@/lib/server-auth';
 import { lessonDownloadLocation } from '@/lib/lesson-download-location';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -29,7 +30,13 @@ export async function GET(request: Request) {
       return Response.json(partner ? await readPartnerContent(actor, cohort, lesson) : await readReviewContent(actor, cohort, lesson, student), { headers });
     }
     if (lesson || p.has('asset') || p.has('resource')) return Response.json({ error: '검수할 기수와 수업을 선택해 주세요.' }, { status: 400, headers });
-    return Response.json(partner ? await readPartnerCurriculum(actor, cohort) : await readCurriculumReview(actor, { cohort, enrollment }), { headers });
+    const review = partner ? await readPartnerCurriculum(actor, cohort) : await readCurriculumReview(actor, { cohort, enrollment });
+    if (p.has('noticeImage')) {
+      const notices = [...review.lessons.flatMap(l => l.notices || []), ...(review.weekNotices || []).flatMap(w => w.notices)];
+      const course = review.cohorts.find(c => c.id === review.cohortId)?.courseId;
+      return await readNoticeImage(createAdminClient(), p, course, notices);
+    }
+    return Response.json(review, { headers });
   } catch (error) {
     const status = (error as { status?: number }).status || 503;
     return Response.json({ error: status < 500 ? (error as Error).message : '검수 화면을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' }, { status, headers });

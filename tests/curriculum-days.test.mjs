@@ -24,3 +24,14 @@ test('server ordinal survives partial visibility; unnumbered legacy rows fall ba
  const row=lesson('b','w2',1,{curriculum_day_number:6});assert.equal(days.curriculumDay({curriculum_weeks:[week('w2',2)],curriculum_lessons:[row]},row),6);
  assert.equal(days.curriculumDay({},lesson('missing','missing',8)),8);assert.equal(days.curriculumDay({},undefined),0);
 });
+
+test('필독과 주말 부록을 한 주차에 앞뒤로 배치해도 다음 주차의 첫 수업은 여전히 6일차다', () => {
+  const data = model();
+  const original = days.curriculumDayNumbers(data);
+  data.edu_curriculum_outline_notices = [
+    { id:'guide', kind:'required', independent:true, lesson_id:'a0', placement:'before' },
+    { id:'weekend', kind:'appendix', independent:true, lesson_id:'a4', placement:'after' },
+  ];
+  assert.deepEqual(days.curriculumDayNumbers(data), original);
+  assert.equal(days.curriculumDayNumbers(data).get('b'), 6);
+});

@@ -1,9 +1,11 @@
 export type NoticePlacement = 'before' | 'after';
+export const noticeKindLabels = { notice: '공지', required: '필독', appendix: '주말 부록' } as const;
+export type NoticeKind = keyof typeof noticeKindLabels;
 export type OutlineNotice = {
   independent?: boolean;
   placement?: NoticePlacement;
   id: string;
-  kind: 'notice' | 'required';
+  kind: NoticeKind;
   title: string;
   body: string;
 };
