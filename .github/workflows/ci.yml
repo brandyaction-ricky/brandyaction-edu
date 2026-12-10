@@ -49,6 +49,19 @@ jobs:
             exit 0
           fi
 
+          if [ "$head_ref" = "codex/notice-autosave-1210" ]; then
+            expected_main=bc3b50e63d6109935e02bcf7e1a407fdbb569629
+            reviewed_payload=ce648bede60577c17f8a522a6b3fe0e9dac6a8c5
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows vercel.json
+            test "$(git diff --name-only "$expected_main" "$reviewed_payload" -- supabase)" = "supabase/migrations/20261210101000_outline_notice_author_history.sql"
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/notice-blocks-1210" ]; then
             expected_main=d1533f504051d3b262f9a0c79f5ea40260b00247
             reviewed_payload=a73603406687409047ca539f879aab5e81f7f954
