@@ -1,4 +1,4 @@
-export type AuthorHistoryItem={revision:string;createdAt:string;createdBy:string;editor:string;title:string;source:'manual'|'autosave'|'backup'|'legacy';note:string;baseline:boolean;published:boolean};
+export type AuthorHistoryItem={revision:string;createdAt:string;createdBy:string;editor:string;title:string;source:'manual'|'autosave'|'backup'|'legacy'|'baseline'|'publish'|'hide';note:string;baseline:boolean;published:boolean};
 export type AuthorHistoryPage={rows:AuthorHistoryItem[];next:{at:string;id:string}|null};
 export function groupAuthorHistory(rows:AuthorHistoryItem[]){
  const groups:AuthorHistoryItem[][]=[];

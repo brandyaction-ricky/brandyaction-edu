@@ -13,8 +13,11 @@ test('write a required notice directly in the outline and drag it independently 
   await page.route('**/api/platform?**',r=>r.fulfill({json:{data:{curriculum_weeks:weeks,curriculum_lessons:lessons,cohorts:[{id:'cohort',course_id:'course-one',name:'가상 6기'}]}}}));
   await page.route('**/api/admin/outline-notices**',r=>{
     if(r.request().method()==='POST') {
-      notices.push({...r.request().postDataJSON(),version:1});
-      return r.fulfill({json:{id:notices[0].id}});
+      const input=r.request().postDataJSON();
+      const saved={...input,version:input.version+1};
+      const index=notices.findIndex(n=>n.id===saved.id);
+      if(index<0)notices.push(saved);else notices[index]=saved;
+      return r.fulfill({json:{id:saved.id,version:saved.version,published:saved.published}});
     }
     return r.fulfill({json:{notices}});
   });
@@ -106,8 +109,8 @@ test('필독글 본문에 넣은 이미지와 서식을 저장하고 관리자�
     cohorts:[{id:'c',course_id:'course-one',name:'검수 기수'}],
   }}}));
   await page.route('**/api/admin/outline-notices**', r => {
-    if (r.request().method() === 'POST') saved = {...r.request().postDataJSON(), version:1};
-    return r.fulfill({json:r.request().method() === 'POST' ? {id:saved!.id} : {notices:saved?[saved]:[]}});
+    if (r.request().method() === 'POST') saved = {...r.request().postDataJSON(),version:r.request().postDataJSON().version+1};
+    return r.fulfill({json:r.request().method() === 'POST' ? {id:saved!.id,version:saved!.version,published:saved!.published} : {notices:saved?[saved]:[]}});
   });
   await page.route('https://example.org/notice.mp4', r => r.fulfill({path:'tests/browser/fixture/media/video-preview.mp4',contentType:'video/mp4'}));
   const calls: string[] = [];

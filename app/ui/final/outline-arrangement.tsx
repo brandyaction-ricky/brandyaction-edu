@@ -1,19 +1,22 @@
 'use client';
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { Row } from '@/lib/platform';
 import { noticeKindLabels, type ManagedNotice } from '@/lib/curriculum-outline-notice';
 import { outlineArrangement, outlineMove } from '@/lib/outline-arrangement';
+import { LessonAuthorHistory } from './lesson-author-history';
+import { useNoticeAuthor } from './use-notice-author';
 import { NoticeBodyField } from './notice-body-field';
 import { noticeFromLesson } from '@/lib/outline-notice-body';
 import { useReorderDrag } from './reorder-drag';
 import { useReviewRead } from './use-review-read';
 
 type Options = {
+  actorId?: string;
   course: string; weeks: Row[]; lessons: Row[]; cohorts: Row[]; disabled: boolean;
   guard: (run: () => void) => void; refresh: () => Promise<void>;
 };
-export function useOutlineArrangement({ course, weeks, lessons, cohorts, disabled, guard, refresh }: Options) {
+export function useOutlineArrangement({ actorId, course, weeks, lessons, cohorts, disabled, guard, refresh }: Options) {
   const [chosen, setChosen] = useState('');
   const cohort = cohorts.find(c => c.id === chosen)?.id || (cohorts.length === 1 ? cohorts[0].id : '');
   const list = useReviewRead<{notices: ManagedNotice[]}>(course && cohort ? '/api/admin/outline-notices?cohort='+cohort : '');
@@ -71,21 +74,10 @@ export function useOutlineArrangement({ course, weeks, lessons, cohorts, disable
     else void saveMove(targets[from],target);
   }),blocked || Boolean(draft), true);
   function editNotice(n: ManagedNotice) { guard(()=>{setStatus('');setDraft({...n});}); }
-  async function saveNotice(published: boolean) {
-    if (!draft || lock.current || !cohort || !draft.title.trim() || !draft.body.trim()) return;
-    lock.current=true;setBusy(true);setStatus('');
-    try {
-      const res=await fetch('/api/admin/outline-notices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...draft,published,cohort})});
-      const data=await res.json();
-      if (!res.ok) throw new Error(data.error || '저장하지 못했습니다.');
-      setDraft(null);list.retry();setStatus(published ? noticeKindLabels[draft.kind]+' 페이지를 발행했습니다.' : '비공개로 저장했습니다.');
-    } catch(e) {setStatus(e instanceof Error ? e.message : '연결을 확인해 주세요.');}
-    finally {lock.current=false;setBusy(false);}
-  }
   async function deleteNotice(notice: ManagedNotice) {
-    if (!cohort || lock.current || !notice.version) return;
+    if (!cohort || lock.current || !notice.version) return false;
     const message = [notice.title, notice.published && '학생에게 보이는 글입니다.', '이 글을 삭제할까요?'].filter(Boolean).join('\n');
-    if (!window.confirm(message)) return;
+    if (!window.confirm(message)) return false;
     lock.current = true;
     setBusy(true);
     setStatus('');
@@ -102,8 +94,10 @@ export function useOutlineArrangement({ course, weeks, lessons, cohorts, disable
       setDraft(null);
       list.retry();
       setStatus('목차에서 글을 삭제했습니다.');
+      return true;
     } catch (error) {
       setStatus(error instanceof Error ? error.message : '연결을 확인해 주세요.');
+      return false;
     } finally {
       lock.current = false;
       setBusy(false);
@@ -113,7 +107,7 @@ export function useOutlineArrangement({ course, weeks, lessons, cohorts, disable
     return notices.filter(n=>(n.week_id===id || n.lesson_id===id) && (n.placement==='before')===before).map(n=>
       <li key={n.id} {...drag.row(n.id)} className={'outline-placement-notice '+(drag.overId===n.id?'reorder-item-over':'')}>
         {drag.handle(n.id,n.title)}<button type="button" className="studio-lesson-link" disabled={busy || !!draft} onClick={()=>editNotice(n)}>
-          <span><small>{n.kind==='required'?'필독글':noticeKindLabels[n.kind]} · {n.published?'공개':'비공개'}</small><b>{n.title}</b></span>
+          <span><small>{n.kind==='required'?'필독글':noticeKindLabels[n.kind]} · {n.published?'공개':'비공개'}</small><b>{n.title || '제목 없는 초안'}</b></span>
         </button>
         <div className="row"><button type="button" className="btn small danger notice-delete"
           aria-label={n.title+' 삭제'} disabled={blocked || !!draft} onClick={()=>void deleteNotice(n)}>삭제</button></div>
@@ -137,51 +131,85 @@ export function useOutlineArrangement({ course, weeks, lessons, cohorts, disable
         editNotice({id:crypto.randomUUID(),lesson_id:null,week_id:weekId,independent:true,placement:'before',kind:'required',title:'',body:'',published:false,version:0});
       }}>{drag.draggedId && lessons.some(l=>l.id===drag.draggedId) ? '여기에 놓아 필독글로 발행' : '＋ 필독글·주말 부록 쓰기'}</button>;
     },
-    editor: draft && <NoticeForm course={course} key={draft.id} weekLabel={week ? String(week.week_number) + '주차' : ''} draft={draft} busy={busy} cohort={String(cohorts.find(c=>c.id===cohort)?.name || '')}
+    editor: draft && <NoticeForm course={course} key={draft.id} scope={['edu-notice-draft-v1',actorId,course,cohort].join(':')} cohortId={cohort} weekLabel={week ? String(week.week_number) + '주차' : ''} draft={draft} busy={busy} cohort={String(cohorts.find(c=>c.id===cohort)?.name || '')}
       sources={lessons.filter(l=>l.week_id===weekId)} importSource={id=>{
-        const week=draft.week_id || String(lessons.find(l=>l.id===draft.lesson_id)?.week_id || '');
-        if (week && (!(draft.title || draft.body) || window.confirm('작성 중인 내용을 선택한 수업 원고로 바꿀까요?'))) void importLesson(id,week);
-      }} status={status} setDraft={setDraft} close={()=>setDraft(null)} save={saveNotice}
-      remove={draft.version ? () => void deleteNotice({...draft, title:notices.find(n=>n.id===draft.id)?.title ?? draft.title}) : undefined}/>,
+        const targetWeek=draft.week_id || String(lessons.find(l=>l.id===draft.lesson_id)?.week_id || '');
+        if(targetWeek)void importLesson(id,targetWeek);
+      }} status={status} close={(message)=>{setDraft(null);list.retry();setStatus(message || '');}}
+      remove={deleteNotice}/>,
   };
 }
-function NoticeForm({draft,busy:saving,course,cohort,weekLabel,status,setDraft,close,save,remove,sources,importSource}:{
-  remove?:()=>void;course:string;weekLabel:string;sources:Row[];importSource:(id:string)=>void;
-  draft:ManagedNotice;busy:boolean;cohort:string;status:string;setDraft:Dispatch<SetStateAction<ManagedNotice|null>>;close:()=>void;save:(publish:boolean)=>void;
+function NoticeForm({draft:initial,busy:saving,course,cohortId,scope,cohort,weekLabel,status,close,remove,sources,importSource}:{
+  remove:(notice:ManagedNotice)=>Promise<boolean>;course:string;weekLabel:string;sources:Row[];importSource:(id:string)=>void;
+  draft:ManagedNotice;busy:boolean;cohort:string;cohortId:string;scope:string;status:string;close:(message?:string)=>void;
 }) {
-  const [uploading,setUploading]=useState(false);
-  const busy=saving || uploading;
-  const changeBody = useCallback((body: string) => setDraft(old => old && old.body !== body ? {...old, body} : old), [setDraft]);
+  const author=useNoticeAuthor(initial,scope,cohortId);
+  const {draft,change}=author;
+  const [uploading,setUploading]=useState(false),[loadingHistory,setLoadingHistory]=useState(false);
+  const [historyError,setHistoryError]=useState('');
+  const busy=saving || uploading || author.pending || loadingHistory;
+  const locked=saving || loadingHistory || author.conflicting || author.explicitWrite;
+  function closeEditor(){
+    if(!author.offlineError || window.confirm('이 기기에 저장하지 못한 내용이 있습니다. 창을 닫을까요?'))close();
+  }
+  const changeBody = useCallback((body: string) => change({body}), [change]);
+  async function restore(revision:string) {
+    setLoadingHistory(true);setHistoryError('');
+    try {
+      if(author.dirty() && !await author.save('autosave'))return;
+      const q=new URLSearchParams({cohort:cohortId,notice:draft.id,version:revision});
+      const res=await fetch('/api/admin/outline-notices?'+q,{cache:'no-store'});
+      const data=await res.json();
+      if(!res.ok)throw Error(data.error || '기록을 불러오지 못했습니다.');
+      author.loadContent({title:data.title,kind:data.kind,body:data.body});
+    } catch(e){setHistoryError(e instanceof Error?e.message:'기록을 확인해 주세요.');}
+    finally{setLoadingHistory(false);}
+  }
+  async function publish() {
+    if(await author.save('publish'))close(noticeKindLabels[draft.kind]+' 페이지를 발행했습니다.');
+  }
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return ()=>el?.close();},[]);
-  return <dialog ref={ref} className="studio-control-dialog outline-placement-editor" aria-label="목차 글 작성" onCancel={e=>{e.preventDefault();if(!busy)close();}}>
-    <form onSubmit={e=>{e.preventDefault();if (!busy) save(true);}}>
+  return <dialog ref={ref} className="studio-control-dialog outline-placement-editor" aria-label="목차 글 작성" onCancel={e=>{e.preventDefault();if(!busy)closeEditor();}}>
+    <div className="notice-compose-layout">
       <header className="notice-compose-head">
         <div><p>{[cohort, weekLabel].filter(Boolean).join(' · ')}</p>
           <h2>{draft.version ? '목차 글 수정' : '목차 글 쓰기'}</h2></div>
-        <button className="btn notice-compose-close" type="button" aria-label="닫기" disabled={busy} onClick={close}><X aria-hidden="true" size={20}/></button>
+        <button className="btn notice-compose-close" type="button" aria-label="닫기" disabled={busy} onClick={closeEditor}><X aria-hidden="true" size={20}/></button>
       </header>
       <div className="notice-compose-fields">
         {draft.independent && <fieldset className="notice-kind-choice">
           <legend>페이지 종류</legend>
           <div className="notice-kind-options">
           {(Object.keys(noticeKindLabels) as ManagedNotice['kind'][]).filter(kind => kind !== 'notice' || draft.kind === 'notice').map(kind =>
-            <label key={kind}><input type="radio" name="noticeKind" checked={draft.kind === kind} disabled={busy}
-              onChange={() => setDraft({...draft,kind})}/><span>{noticeKindLabels[kind]}</span></label>)}
+            <label key={kind}><input type="radio" name="noticeKind" checked={draft.kind === kind} disabled={busy || author.conflicting}
+              onChange={() => change({kind})}/><span>{noticeKindLabels[kind]}</span></label>)}
           </div>
         </fieldset>}
         <p className="notice-scope-hint">{draft.independent || draft.week_id ? '주차가 공개되면 읽을 수 있습니다.' : '연결된 수업이 열리면 읽을 수 있습니다.'} 일차와 완료율은 그대로입니다.</p>
-        <label>제목<input required autoFocus maxLength={160} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
-        <NoticeBodyField disabled={saving} pending={setUploading} course={course} value={draft.body} change={changeBody}/>
-        {!draft.version && sources.length>0 && <label>기존 원고 가져오기<select disabled={busy} value="" onChange={e=>{if(e.target.value)importSource(e.target.value);}}>
+        <p>변경 내용은 자동저장됩니다. 학생 화면은 발행할 때 바뀝니다.</p>
+        <label>제목<input disabled={locked} required autoFocus maxLength={160} value={draft.title} onChange={e=>change({title:e.target.value})}/></label>
+        <NoticeBodyField key={author.bodyKey} disabled={locked} pending={setUploading} course={course} value={draft.body} change={changeBody}/>
+        {!draft.version && sources.length>0 && <label>기존 원고 가져오기<select disabled={busy} value="" onChange={e=>{if(e.target.value && (!(draft.title || draft.body) || window.confirm('작성 중인 내용을 선택한 수업 원고로 바꿀까요?')))importSource(e.target.value);}}>
           <option value="">이 주차에서 작성한 수업 선택</option>
           {sources.map(s=><option key={s.id} value={s.id}>{String(s.title)}</option>)}
         </select></label>}
       {draft.source_lesson_id && !draft.version && <p>저장된 원본 수업을 가져왔습니다. 발행하면 이 기수에 페이지가 추가되고 원본 수업은 보관됩니다.</p>}
+        <details><summary>저장 메모 남기기 (선택)</summary><label>이번 수정 메모<input maxLength={160} disabled={locked} value={author.note} onChange={e=>author.changeNote(e.target.value)}/></label></details>
+        {draft.version>0 && <LessonAuthorHistory lessonId={draft.id} noticeContext={cohortId} revision={String(draft.version)} disabled={busy || author.conflicting} onRestore={restore}/>}
+        {historyError && <p role="alert">{historyError}</p>}
+        {draft.published && <button className="btn small" type="button" disabled={busy || author.conflicting} onClick={async()=>{
+          if(window.confirm('이 글을 학생 목차에서 숨길까요?') && await author.save('hide'))close('비공개로 전환했습니다.');
+        }}>비공개로 전환</button>}
       </div>
-      <footer className="notice-compose-actions">{status && <p role="status">{status}</p>}
-        {remove && <button className="btn danger notice-delete" type="button" disabled={busy} onClick={remove}>삭제</button>}
-        <button className="btn" type="button" disabled={busy || !draft.title.trim() || !draft.body.trim()} onClick={()=>save(false)}>{draft.published ? '비공개로 전환' : '비공개 저장'}</button>
-        <button className="btn primary" disabled={busy || !draft.title.trim() || !draft.body.trim()}>{draft.published?'변경 저장':'발행'}</button></footer>
-    </form></dialog>;
+      <footer className="notice-compose-actions">
+        {(status || author.message) && <p role="status">{status || author.message}</p>}
+        {author.offlineError && <p role="alert">이 기기에 원고를 보관하지 못했습니다. 창을 닫기 전에 지금 저장을 눌러 주세요.</p>}
+        {author.conflicting && <p role="alert">다른 저장 기록이 있습니다. 창을 닫았다가 글을 다시 열어 최신 내용과 기기 원고를 확인해 주세요.
+          {author.recover && <button className="btn small" type="button" onClick={author.recover}>기기 원고 불러오기</button>}</p>}
+        {draft.version>0 && <button className="btn danger notice-delete" type="button" disabled={busy} onClick={async()=>{if(await remove(draft))author.forget();}}>삭제</button>}
+        <button className="btn" type="button" disabled={busy || author.conflicting || !(draft.title || draft.body)} onClick={()=>void author.save('manual')}>지금 저장</button>
+        <button type="button" className="btn primary" disabled={busy || author.conflicting || !draft.title.trim() || !draft.body.trim()} onClick={publish}>{draft.published?'학생 화면에 반영':'발행'}</button>
+      </footer>
+    </div></dialog>;
 }

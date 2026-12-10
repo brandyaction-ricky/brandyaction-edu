@@ -3,8 +3,8 @@ import {useEffect,useRef,useState} from 'react';
 import {groupAuthorHistory,type AuthorHistoryItem,type AuthorHistoryPage} from '@/lib/lesson-author-history';
 import './lesson-author-history.css';
 const date=(v:string)=>new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const label=(r:AuthorHistoryItem)=>r.published?'학생에게 반영':r.baseline?'기존 공개본':r.source==='manual'?'직접 저장':r.source==='backup'?'동시 편집 보관본':r.source==='autosave'?'자동저장':'이전 저장';
-export function LessonAuthorHistory({lessonId,revision,disabled,onRestore}:{lessonId:string;revision:string|null;disabled:boolean;onRestore:(id:string)=>void}){
+const label=(r:AuthorHistoryItem)=>r.published?'학생에게 반영':r.baseline?(r.source==='baseline'?'기존 저장본':'기존 공개본'):r.source==='hide'?'비공개 전환':r.source==='manual'?'직접 저장':r.source==='backup'?'동시 편집 보관본':r.source==='autosave'?'자동저장':'이전 저장';
+export function LessonAuthorHistory({lessonId,revision,disabled,onRestore,noticeContext}:{noticeContext?:string;lessonId:string;revision:string|null;disabled:boolean;onRestore:(id:string)=>void}){
  const [opened,setOpened]=useState(false),[rows,setRows]=useState<AuthorHistoryItem[]>([]),[next,setNext]=useState<AuthorHistoryPage['next']>(null);
  const [mode,setMode]=useState('important'),[from,setFrom]=useState(''),[to,setTo]=useState(''),[editor,setEditor]=useState('');
  const [loading,setLoading]=useState(false),[error,setError]=useState(''),[loaded,setLoaded]=useState(false),[seen,setSeen]=useState(revision);
@@ -16,7 +16,7 @@ export function LessonAuthorHistory({lessonId,revision,disabled,onRestore}:{less
   try{
    const q=new URLSearchParams({lesson:lessonId,history:'1',...selected});for(const k of ['from','to','editor'])if(!q.get(k))q.delete(k);
    if(more&&next){q.set('beforeAt',next.at);q.set('beforeId',next.id);}
-   const response=await fetch('/api/admin/lesson-author?'+q,{cache:'no-store',signal:controller.signal}),data=await response.json();
+   const response=await fetch((noticeContext ? '/api/admin/outline-notices?cohort='+encodeURIComponent(noticeContext)+'&notice='+encodeURIComponent(lessonId)+'&' : '/api/admin/lesson-author?')+q,{cache:'no-store',signal:controller.signal}),data=await response.json();
    if(!response.ok||!Array.isArray(data.rows))throw Error(data.error||'저장 기록을 불러오지 못했습니다.');
    if(run!==sequence.current)return;
    setRows(old=>more?[...old,...data.rows.filter((item:AuthorHistoryItem)=>!old.some(r=>r.revision===item.revision))]:data.rows);setNext(data.next);setLoaded(true);if(!more)setSeen(revision);
@@ -25,7 +25,7 @@ export function LessonAuthorHistory({lessonId,revision,disabled,onRestore}:{less
  }
  function item(r:AuthorHistoryItem){return <div className="lesson-author-history" key={r.revision}><div><strong>{label(r)}</strong><span>{date(r.createdAt)} · {r.editor}</span><span>{r.note||r.title||'제목 없음'}</span></div><button className="btn small" type="button" disabled={disabled||loading} onClick={()=>onRestore(r.revision)}>이 내용 불러오기</button></div>;}
  return <details className="author-history-browser" onToggle={e=>{if(e.target!==e.currentTarget)return;const open=e.currentTarget.open;setOpened(open);if(open&&!loaded&&!loading)void load();}}>
-  <summary>이전 초안·반영 이력</summary>
+  <summary>{noticeContext?'저장 기록 · 이전 편집본 복구':'이전 초안·반영 이력'}</summary>
   {opened&&<>
    <p>직접 저장과 학생 반영 기록부터 보여 드립니다. 자동저장을 포함한 이전 기록도 끝까지 찾아볼 수 있어요. 불러와도 학생 화면은 바뀌지 않습니다.</p>
    <form className="author-history-filters" onSubmit={e=>{e.preventDefault();if(from&&to&&from>to){setError('시작 날짜가 종료 날짜보다 늦습니다.');return;}filters.current={mode,from,to,editor};void load(false);}}>

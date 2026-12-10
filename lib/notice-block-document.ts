@@ -1,3 +1,4 @@
+import { isBlockEditorDocument } from './learning-editor-draft';
 import { publicLessonBlocks, validateLessonBlocks, type LessonBlockDocument, type PublicBlockDocument } from './lesson-blocks';
 import { lessonBodyHasText, parseLessonDocument, serializeLessonDocument, type LessonNode } from './lesson-body';
 import type { LessonMediaKind } from './lesson-media';
@@ -37,6 +38,7 @@ export function noticeMediaReferences(document: PublicBlockDocument) {
 // Give each occurrence its own canvas block, including repeated uses of one asset.
 export function noticeDocumentForEditor(body: string): LessonBlockDocument {
   const blocks = readNoticeBlocks(body);
+  if (blocks && isBlockEditorDocument(blocks)) return blocks;
   if (blocks) return validateLessonBlocks(blocks);
   const document: LessonBlockDocument = {schemaVersion:1, blocks:[], checklist:[]};
   const rich = parseLessonDocument(body);
