@@ -37,6 +37,18 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "release/moonshot-free-library-1210" ]; then
+            expected_main=27ae6bf13b9f27b7ae4af71515fa9763e97ee7f1
+            reviewed_payload=09988e01a4f62de78b68ffa6a23540946cf01949
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows supabase vercel.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/outline-delete-1209" ]; then
             expected_main=8f32742e7c1110fe41aff012cf5030f58726821f
             reviewed_payload=9979b99b2d4524ff051bae05a99310296fb0fa95
