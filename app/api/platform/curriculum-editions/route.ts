@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       return reply({ error: '이 수강권으로 열람할 수 없습니다.' }, 403);
     if (outline.error) throw outline.error;
     const visible: (EditionLesson & { course_id: string })[] = outline.data;
-    if (q.has('noticeImage')) {
+    if (q.has('noticeImage') || q.has('noticeMedia')) {
       const row = visible.find(l => l.outline_notices?.some(n => n.id === q.get('notice')));
       return await readNoticeImage(db, q, row?.course_id, row?.outline_notices || []);
     }

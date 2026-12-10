@@ -40,7 +40,8 @@ test('write a required notice directly in the outline and drag it independently 
   await week.getByRole('button',{name:'＋ 필독글·주말 부록 쓰기'}).click();
   const dialog=page.getByRole('dialog',{name:'목차 글 작성'});
   await dialog.getByLabel('제목').fill('시작 전 안내');
-  await dialog.getByRole('textbox',{name:'본문',exact:true}).fill('기존 일차 사이에 들어가는 안내');
+  await dialog.locator('[data-lesson-text] p').first().click();
+  await page.keyboard.insertText('기존 일차 사이에 들어가는 안내');
   await dialog.getByRole('button',{name:'발행',exact:true}).click();
   const notice=week.locator('li.outline-placement-notice');
   await expect(notice).toContainText('필독글 · 공개');
@@ -84,7 +85,8 @@ test('write a required notice directly in the outline and drag it independently 
   await dialog.getByRole('radio',{name:'주말 부록'}).check();
   await dialog.getByLabel('제목').fill('수업 전 읽을 글');
   await expect(dialog).toContainText('2주차');
-  await dialog.getByRole('textbox',{name:'본문',exact:true}).fill('수업을 만들기 전에 발행합니다.');
+  await dialog.locator('[data-lesson-text] p').first().click();
+  await page.keyboard.insertText('수업을 만들기 전에 발행합니다.');
   await dialog.getByRole('button',{name:'발행',exact:true}).click();
   await expect(empty.getByRole('button',{name:/주말 부록 · 공개 수업 전 읽을 글/})).toBeVisible();
   expect(notices[2]).toMatchObject({week_id:'empty',lesson_id:null,kind:'appendix',independent:true});
@@ -107,6 +109,7 @@ test('필독글 본문에 넣은 이미지와 서식을 저장하고 관리자�
     if (r.request().method() === 'POST') saved = {...r.request().postDataJSON(), version:1};
     return r.fulfill({json:r.request().method() === 'POST' ? {id:saved!.id} : {notices:saved?[saved]:[]}});
   });
+  await page.route('https://example.org/notice.mp4', r => r.fulfill({path:'tests/browser/fixture/media/video-preview.mp4',contentType:'video/mp4'}));
   const calls: string[] = [];
   await page.route('**/api/platform/lesson-media**', r => {
     if (r.request().method()==='GET') return r.fulfill({body:png,contentType:'image/png'});
@@ -124,16 +127,31 @@ test('필독글 본문에 넣은 이미지와 서식을 저장하고 관리자�
   const dialog = page.getByRole('dialog',{name:'목차 글 작성'});
   await dialog.getByLabel('제목').fill('그림 안내');
   const body = dialog.getByRole('textbox',{name:'본문',exact:true});
-  await body.fill('설치 위치');
-  await body.press('ControlOrMeta+a');
-  const format = dialog.getByRole('button',{name:'본문 서식',exact:true});
-  await expect(format).toHaveAttribute('aria-expanded','false');
-  await format.click();
+  await body.locator('p').first().click();
+  await page.keyboard.type('/');
+  await dialog.getByRole('group',{name:'문서에 넣을 항목'}).getByRole('button',{name:'닫기'}).click();
+  await page.keyboard.insertText('설치 위치');
+  await body.press('Shift+Home');
   await dialog.getByRole('button',{name:'굵게',exact:true}).click();
-  await format.click();
   await body.press('ControlOrMeta+End');
+  const add = dialog.getByRole('button',{name:'+ 현재 위치에 추가',exact:true});
+  const menuItems = dialog.getByRole('group',{name:'문서에 넣을 항목'});
+  await add.click();
+  await expect(menuItems.getByRole('button')).toHaveText([
+    '큰 제목','작은 제목','본문','이미지','파일 첨부','음성','영상','중간 질문','외부 링크','복사할 프롬프트',
+    '프롬프트 생성기','확인 문제','구분선','페르소나 생성기','랜딩페이지 기획 문답','레시피 실행 계산기','마진 계산기','마케팅 퍼널','닫기',
+  ]);
+  await menuItems.getByRole('button',{name:'이미지',exact:true}).click();
   await dialog.getByLabel('이미지 파일 선택').setInputFiles({name:'step.png',mimeType:'image/png',buffer:png});
-  await expect(dialog.locator('img.notice-inline-image')).toBeVisible();
+  await expect(body.locator('img')).toBeVisible();
+  await dialog.getByRole('button',{name:'설정 닫기'}).click();
+  await add.click();
+  await menuItems.getByRole('button',{name:'영상',exact:true}).click();
+  await dialog.getByPlaceholder('https://').fill('https://example.org/notice.mp4');
+  await dialog.getByRole('button',{name:'설정 닫기'}).click();
+  await add.click();
+  await menuItems.getByRole('button',{name:'구분선',exact:true}).click();
+  await dialog.getByRole('button',{name:'설정 닫기'}).click();
   const dialogBounds = await dialog.boundingBox();
   const saveBounds = await dialog.getByRole('button',{name:'발행',exact:true}).boundingBox();
   expect(saveBounds!.y + saveBounds!.height).toBeLessThanOrEqual(dialogBounds!.y + dialogBounds!.height + 1);
@@ -141,16 +159,16 @@ test('필독글 본문에 넣은 이미지와 서식을 저장하고 관리자�
   await dialog.getByRole('button',{name:'발행',exact:true}).click();
   const edit = week.getByRole('button',{name:/필독글 · 공개 그림 안내/});
   await edit.click();
-  await expect(body.locator('strong')).toHaveText('설치 위치');
+  await expect(body.locator('[data-lesson-text] strong')).toHaveText('설치 위치');
   await expect(body.locator('img')).toHaveCount(1);
   expect(calls).toEqual(['prepare','complete']);
   expect(saved!.body).toContain(imageId);
   expect(saved!.body).not.toContain('/fixture/upload');
   await page.route('**/api/platform/curriculum-review?**',r=>{
     const q = new URL(r.request().url()).searchParams;
-    if(q.has('noticeImage')) {
+    if(q.has('noticeMedia')) {
       expect(q.get('notice')).toBe(saved!.id);
-      expect(q.get('noticeImage')).toBe(imageId);
+      expect(q.get('noticeMedia')).toBe(imageId);
       return r.fulfill({body:png,contentType:'image/png'});
     }
     if(q.has('lesson')) return r.fulfill({json:{document:null,body:'다음 수업'}});
@@ -164,7 +182,12 @@ test('필독글 본문에 넣은 이미지와 서식을 저장하고 관리자�
   const article=page.getByRole('article',{name:'그림 안내'});
   await expect(article.locator('p strong')).toHaveText('설치 위치');
   await expect.poll(()=>article.locator('img').evaluate(n=>(n as HTMLImageElement).naturalWidth)).toBe(1);
-  await article.getByRole('button',{name:/이미지 1 크게 보기/}).click();
+  await expect(article.locator('video')).toHaveAttribute('src','https://example.org/notice.mp4');
+  await expect(article.locator('hr')).toBeVisible();
+  const video = article.locator('video');
+  await video.evaluate((el: HTMLVideoElement) => { el.muted = true; return el.play(); });
+  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime)).toBeGreaterThan(0);
+  await article.getByRole('button',{name:/크게 보기/}).click();
   await expect(page.getByRole('dialog',{name:'이미지 크게 보기'})).toBeVisible();
 });
 

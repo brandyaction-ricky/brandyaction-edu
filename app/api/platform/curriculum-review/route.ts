@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     }
     if (lesson || p.has('asset') || p.has('resource')) return Response.json({ error: '검수할 기수와 수업을 선택해 주세요.' }, { status: 400, headers });
     const review = partner ? await readPartnerCurriculum(actor, cohort) : await readCurriculumReview(actor, { cohort, enrollment });
-    if (p.has('noticeImage')) {
+    if (p.has('noticeImage') || p.has('noticeMedia')) {
       const notices = [...review.lessons.flatMap(l => l.notices || []), ...(review.weekNotices || []).flatMap(w => w.notices)];
       const course = review.cohorts.find(c => c.id === review.cohortId)?.courseId;
       return await readNoticeImage(createAdminClient(), p, course, notices);

@@ -19,6 +19,7 @@ import type { LessonImagePosition } from '@/lib/lesson-image-position';
 import './lesson-document-canvas.css';
 
 type Props = {
+  label?: string;
   blocks: LessonBlock[]; disabled: boolean; choices: { type: LessonBlockType; label: string }[];
   onChange: (blocks: LessonBlock[]) => void; onSettings: (id: string) => void;
   onError: (message: string) => void;
@@ -229,7 +230,7 @@ export function LessonDocumentCanvas(props: Props) {
     content: initialContent,
     editable: !props.disabled,
     editorProps: {
-      attributes: { role: 'textbox', 'aria-label': '수업 문서', 'aria-multiline': 'true', class: 'lesson-rich-body ldc-document' },
+      attributes: { role: 'textbox', 'aria-label': props.label || '수업 문서', 'aria-multiline': 'true', class: 'lesson-rich-body ldc-document' },
       handleDOMEvents: { copy: syncTextSelection, cut: syncTextSelection, paste: syncTextSelection },
       transformCopied(slice, view) {
         return new Slice(Fragment.fromJSON(view.state.schema, lessonClipboardNodes(slice.content.toJSON() || [])), slice.openStart, slice.openEnd);

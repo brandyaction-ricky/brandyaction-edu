@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { Row } from '@/lib/platform';
 import { noticeKindLabels, type ManagedNotice } from '@/lib/curriculum-outline-notice';
@@ -147,10 +147,11 @@ export function useOutlineArrangement({ course, weeks, lessons, cohorts, disable
 }
 function NoticeForm({draft,busy:saving,course,cohort,weekLabel,status,setDraft,close,save,remove,sources,importSource}:{
   remove?:()=>void;course:string;weekLabel:string;sources:Row[];importSource:(id:string)=>void;
-  draft:ManagedNotice;busy:boolean;cohort:string;status:string;setDraft:(n:ManagedNotice)=>void;close:()=>void;save:(publish:boolean)=>void;
+  draft:ManagedNotice;busy:boolean;cohort:string;status:string;setDraft:Dispatch<SetStateAction<ManagedNotice|null>>;close:()=>void;save:(publish:boolean)=>void;
 }) {
   const [uploading,setUploading]=useState(false);
   const busy=saving || uploading;
+  const changeBody = useCallback((body: string) => setDraft(old => old && old.body !== body ? {...old, body} : old), [setDraft]);
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return ()=>el?.close();},[]);
   return <dialog ref={ref} className="studio-control-dialog outline-placement-editor" aria-label="목차 글 작성" onCancel={e=>{e.preventDefault();if(!busy)close();}}>
@@ -171,7 +172,7 @@ function NoticeForm({draft,busy:saving,course,cohort,weekLabel,status,setDraft,c
         </fieldset>}
         <p className="notice-scope-hint">{draft.independent || draft.week_id ? '주차가 공개되면 읽을 수 있습니다.' : '연결된 수업이 열리면 읽을 수 있습니다.'} 일차와 완료율은 그대로입니다.</p>
         <label>제목<input required autoFocus maxLength={160} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
-        <NoticeBodyField uploading={uploading} disabled={saving} pending={setUploading} course={course} value={draft.body} change={body=>setDraft({...draft,body})}/>
+        <NoticeBodyField disabled={saving} pending={setUploading} course={course} value={draft.body} change={changeBody}/>
         {!draft.version && sources.length>0 && <label>기존 원고 가져오기<select disabled={busy} value="" onChange={e=>{if(e.target.value)importSource(e.target.value);}}>
           <option value="">이 주차에서 작성한 수업 선택</option>
           {sources.map(s=><option key={s.id} value={s.id}>{String(s.title)}</option>)}
