@@ -136,3 +136,22 @@ test('embedded tools reject missing, recursive, wrong-type and repeated referenc
  const saved=serializeLessonDocument({type:'doc',content:[{type:'lessonEmbed',attrs:{blockId:'prompt',block:{quiz:{secret:1}},onclick:'bad'}}]});
  assert.deepEqual(parseLessonDocument(saved).content,[{type:'lessonEmbed',attrs:{blockId:'prompt'}}]);
 });
+
+test('notice drafts retain inline legacy images and only publish the learner version of quiz blocks', () => {
+  const { noticeDocumentForEditor, encodeNoticeDocument, prepareNoticeDocument, readNoticeBlocks, noticeMediaReferences } = load('notice-block-document');
+  const asset = 'ed000000-0000-4000-8000-000000000001';
+  const image = {type:'lessonImage',attrs:{blockId:asset}};
+  const body = serializeLessonDocument({type:'doc',content:[image,{type:'paragraph',content:[{type:'text',text:'중간 설명'}]},image]});
+  const doc = noticeDocumentForEditor(body);
+  assert.equal(doc.blocks.filter(b => b.assetId === asset).length,2);
+  assert.equal(new Set(doc.blocks.map(b => b.id)).size,3);
+  assert.deepEqual(blocksFromCanvas(lessonCanvasNodes(doc.blocks)),doc.blocks);
+  const quiz = {id:'quiz',type:'quiz',quiz:{passPercent:100,questions:[{id:'choice',prompt:'고르세요',options:['가','나'],correctIndex:1}]}};
+  doc.blocks.push(quiz);
+  const stored = prepareNoticeDocument(encodeNoticeDocument(doc));
+  assert.deepEqual(stored.document.blocks.at(-1).quiz,quiz.quiz);
+  assert.ok(!stored.body.includes('correctIndex'));
+  assert.deepEqual([...noticeMediaReferences(readNoticeBlocks(stored.body))],[[asset,'image']]);
+  assert.equal(noticeDocumentForEditor('첫 줄\n둘째 줄').blocks[0].content,'첫 줄\n둘째 줄');
+  assert.throws(() => prepareNoticeDocument(encodeNoticeDocument(noticeDocumentForEditor(''))));
+});

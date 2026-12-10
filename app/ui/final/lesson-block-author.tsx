@@ -28,7 +28,7 @@ import './lesson-block-author.css';
 
 export type BlockAuthorState = { active: boolean; dirty: boolean; blocked: boolean; blockedReason?: string; uploading?: boolean; draftReady?: boolean; changeKey?: string };
 export type BlockAuthorHandle = { validate: () => boolean; showPreview: () => void; save: (lessonId: string) => Promise<void>; captureDraft: () => BlockEditorDraft; restoreDraft: (draft: BlockEditorDraft, fromServer?: boolean) => void; acknowledgeDraft: (revision: string, committed?: LessonBlockDocument | null) => void };
-type Props = { autosave?: boolean; initialSnapshot?: Snapshot; lessonId: string; courseId?: string; sources?: LessonCardSource[]; legacyBlocks: LessonBlock[]; disabled: boolean; onState: (state: BlockAuthorState) => void };
+type Props = { notice?: boolean; autosave?: boolean; initialSnapshot?: Snapshot; lessonId: string; courseId?: string; sources?: LessonCardSource[]; legacyBlocks: LessonBlock[]; disabled: boolean; onState: (state: BlockAuthorState) => void };
 type Snapshot = { revision: string | null; document: LessonBlockDocument | null; editable: boolean };
 const DocumentCanvas = lazy(() => import('./lesson-document-canvas').then(module => ({ default: module.LessonDocumentCanvas })));
 const empty = (): LessonBlockDocument => ({ schemaVersion: 1, blocks: [], checklist: [] });
@@ -105,7 +105,7 @@ function QuizFields({ block, update }: { block: LessonBlock; update: (patch: Par
   </>;
 }
 
-const LoadedAuthor = forwardRef<BlockAuthorHandle, Props & { snapshot: Snapshot }>(function LoadedAuthor({ autosave = false, snapshot, legacyBlocks, disabled, onState, courseId, lessonId, sources = [] }, ref) {
+const LoadedAuthor = forwardRef<BlockAuthorHandle, Props & { snapshot: Snapshot }>(function LoadedAuthor({ notice = false, autosave = false, snapshot, legacyBlocks, disabled, onState, courseId, lessonId, sources = [] }, ref) {
   const [document, setDocument] = useState<LessonBlockDocument>(() => snapshot.document || empty());
   const [active, setActive] = useState(Boolean(snapshot.document)), [saved, setSaved] = useState<LessonBlockDocument | null>(snapshot.document);
   const [type, setType] = useState<LessonBlockType>('text'), [preview, setPreview] = useState(false), [message, setMessage] = useState(''), [invalid, setInvalid] = useState(false), [conflict, setConflict] = useState(false);
@@ -280,8 +280,15 @@ const LoadedAuthor = forwardRef<BlockAuthorHandle, Props & { snapshot: Snapshot 
         {block.type === 'quiz' && <QuizFields block={block} update={patch => update(block.id, patch)} />}
         {!choices.some(choice => choice.type === block.type) && <p role="alert">이 도구의 편집 화면을 연결하고 있습니다. 원래 설정은 그대로 보관됩니다.</p>}
       </article>; }
+  const canvas = <div className={"ldc-layout" + (selectedBlock ? " has-selection" : "")}><Suspense fallback={<p role="status">문서 편집기를 준비하고 있습니다.</p>}><DocumentCanvas label={notice ? '본문' : '수업 문서'} blocks={document.blocks} disabled={disabled || conflict || uploading} choices={choices} create={newBlock} onChange={blocks => setDocument(previous => ({ ...previous, blocks }))} onError={setCanvasError} onSettings={setSelectedBlockId} onImage={(files, position) => { void insertImage(files, position); }} /></Suspense>
+        {selectedBlock && <aside className="ldc-inspector" aria-label="선택 항목 설정" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setSelectedBlockId(null); } }}><div className="ldc-inspector-title"><strong>항목 설정</strong><button type="button" className="btn small" onClick={() => setSelectedBlockId(null)}>설정 닫기</button></div><div className="ldc-inspector-body">{renderBlock(selectedBlock, document.blocks.indexOf(selectedBlock))}</div></aside>}
+      </div>;
   if (!snapshot.editable) return <p role="alert">이 학습을 편집할 권한이 없습니다.</p>;
   if (!active) return <div className="lba-intro"><p>본문 사이에 질문·영상·생성기를 넣을 수 있습니다. 기존 내용은 첫 항목으로 가져옵니다.</p><button type="button" className="btn" disabled={disabled} onClick={() => { setDocument({ ...empty(), blocks: structuredClone(legacyBlocks) }); setActive(true); }}>여러 항목으로 구성하기</button></div>;
+  if (notice) return <div ref={root} className="lb-author notice-block-author">
+    {canvas}
+    {(message || canvasError) && <p role="status">{canvasError || message}</p>}
+  </div>;
   return <div ref={root} className={'lb-author' + (invalid ? ' was-validated' : '')}>
     <div className="lba-actions"><strong>수업 문서 편집</strong><button type="button" className="btn small" onClick={() => setPreview(value => !value)}>{preview ? '편집 화면으로' : '구성 미리보기'}</button><span>항목 {document.blocks.length}개</span><button type="button" className="btn small" onClick={() => setDetailed(value => !value)}>{detailed ? '문서로 편집' : '항목별 상세 설정'}</button></div>
     <p className="meta">{autosave ? "작성 내용은 자동저장됩니다. 이전 학생 답변도 유지됩니다." : "아래 저장 버튼을 누르면 기본 정보와 함께 저장됩니다. 이전 학생 답변은 해당 수업 버전과 함께 보관됩니다."}</p>
@@ -313,9 +320,7 @@ const LoadedAuthor = forwardRef<BlockAuthorHandle, Props & { snapshot: Snapshot 
         <p className="meta">필수 체크리스트는 항상 확인합니다. 연습용 시험은 통과 조건을 끌 수 있습니다. 멘토 확인 방식은 제출만으로 학습 완료가 되지 않습니다.</p>
       </section>
       </details>
-      {!detailed && <div className={"ldc-layout" + (selectedBlock ? " has-selection" : "")}><Suspense fallback={<p role="status">문서 편집기를 준비하고 있습니다.</p>}><DocumentCanvas blocks={document.blocks} disabled={disabled || conflict || uploading} choices={choices} create={newBlock} onChange={blocks => setDocument(previous => ({ ...previous, blocks }))} onError={setCanvasError} onSettings={setSelectedBlockId} onImage={(files, position) => { void insertImage(files, position); }} /></Suspense>
-        {selectedBlock && <aside className="ldc-inspector" aria-label="선택 항목 설정" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setSelectedBlockId(null); } }}><div className="ldc-inspector-title"><strong>항목 설정</strong><button type="button" className="btn small" onClick={() => setSelectedBlockId(null)}>설정 닫기</button></div><div className="ldc-inspector-body">{renderBlock(selectedBlock, document.blocks.indexOf(selectedBlock))}</div></aside>}
-      </div>}
+      {!detailed && canvas}
       {detailed && <>
       <p className="meta">이미지를 원하는 문단 사이로 끌어 넣으세요. 파란 선 위치에 들어갑니다. 본문에 붙여 넣으면 현재 문단 다음에 들어갑니다. 등록된 이미지는 이동 손잡이나 ↑·↓ 버튼으로 옮길 수 있습니다.</p>
       <LessonImageLayout blocks={document.blocks} disabled={disabled || conflict} uploading={uploading} onMove={positionImage} onFiles={(files, position) => { void insertImage(files, position); }}>

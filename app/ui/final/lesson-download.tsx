@@ -5,8 +5,8 @@ import { Download, FileText } from 'lucide-react';
 import { lessonMediaUrl, type LessonMediaContext } from '@/lib/lesson-media';
 
 type Metadata = { name: string; size: number; kind: string };
-export function LessonDownload({ assetId, caption, context, submissionId }: { assetId: string; caption?: string; context?: LessonMediaContext; submissionId?: string }) {
-  const url = lessonMediaUrl(assetId, context, submissionId);
+export function LessonDownload({ sourceUrl, assetId, caption, context, submissionId }: { sourceUrl?: string; assetId: string; caption?: string; context?: LessonMediaContext; submissionId?: string }) {
+  const url = (sourceUrl ?? lessonMediaUrl(assetId, context, submissionId));
   const [state, setState] = useState<{ url: string; data?: Metadata; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

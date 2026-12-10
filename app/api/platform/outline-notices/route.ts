@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     if (result.error?.message.includes('FORBIDDEN'))
       return reply({ error: '열람할 수 없습니다.' }, 403);
     if (result.error) throw result.error;
-    if (query.has('noticeImage')) {
+    if (query.has('noticeImage') || query.has('noticeMedia')) {
       const owner = await db.from('enrollments').select('course_id').eq('id', enrollment).eq('user_id', actor.id).maybeSingle();
       if (owner.error) throw owner.error;
       return await readNoticeImage(db, query, owner.data?.course_id, result.data || []);

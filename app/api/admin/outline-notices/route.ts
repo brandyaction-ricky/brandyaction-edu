@@ -2,6 +2,7 @@ import { getOperatorUser } from '@/lib/operator-permissions';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { uuid } from '@/lib/edu-workflows';
 import { noticeImageIds, validNoticeBody } from '@/lib/outline-notice-body';
+import { encodeNoticeDocument, NOTICE_BLOCK_PREFIX, noticeMediaReferences, prepareNoticeDocument } from '@/lib/notice-block-document';
 import { hubBody, hubError } from '@/lib/question-hub-server';
 
 const reply = (body: unknown, status = 200) =>
@@ -17,12 +18,12 @@ export async function GET(request: Request) {
     if (!uuid(cohort)) return reply({ error: '기수를 선택해 주세요.' }, 400);
     const rows = await createAdminClient()
       .from('edu_curriculum_outline_notices')
-      .select('id,independent,week_id,lesson_id,placement,kind,title,body,published,version,source_lesson_id')
+      .select('id,independent,week_id,lesson_id,placement,kind,title,body,author_document,published,version,source_lesson_id')
       .eq('cohort_id', cohort)
       .order('outline_rank').order('created_at')
       .order('id');
     if (rows.error) throw rows.error;
-    return reply({ notices: rows.data });
+    return reply({ notices: rows.data.map(({author_document, ...row}) => ({...row, body:author_document ? encodeNoticeDocument(author_document) : row.body})) });
   } catch {
     return reply({ error: '공지 목록을 불러오지 못했습니다.' }, 503);
   }
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   try {
     if (!(await getOperatorUser('products')))
       return reply({ error: '상품 관리 권한이 필요합니다.' }, 403);
-    const b = await hubBody(request, 450000);
+    const b = await hubBody(request, 2400000);
     if (
       !uuid(b.id) ||
       !uuid(b.cohort) ||
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
       b.title.length > 160 ||
       typeof b.body !== 'string' ||
       !b.body.trim() ||
-      !validNoticeBody(b.body) ||
+      (!b.body.startsWith(NOTICE_BLOCK_PREFIX) && !validNoticeBody(b.body)) ||
       (b.source_lesson_id != null && !uuid(b.source_lesson_id)) ||
       (b.source_revision != null && !uuid(b.source_revision)) ||
       typeof b.published !== 'boolean' ||
@@ -54,16 +55,25 @@ export async function POST(request: Request) {
     )
       return reply({ error: '기수, 위치, 제목과 본문을 확인해 주세요.' }, 400);
     const db = createAdminClient();
-    const images = noticeImageIds(b.body);
-    if (images.length) {
+    let prepared;
+    let media: Map<string,string>;
+    try {
+      if (b.body.startsWith(NOTICE_BLOCK_PREFIX)) prepared = prepareNoticeDocument(b.body);
+      media = prepared ? noticeMediaReferences(prepared.document) : new Map(noticeImageIds(b.body).map(id => [id,'image']));
+    } catch (error) {
+      return reply({error:error instanceof Error ? error.message : '글에 넣은 항목을 확인해 주세요.'},400);
+    }
+    if (media.size) {
       const cohort = await db.from('cohorts').select('course_id').eq('id', b.cohort).single();
       if (cohort.error) throw cohort.error;
-      for (let start = 0; start < images.length; start += 50) {
-        const batch = images.slice(start, start + 50);
-        const files = await db.from('edu_lesson_media').select('id').in('id', batch)
-          .eq('course_id', cohort.data.course_id).eq('kind', 'image').not('ready_at', 'is', null);
+      const ids = [...media.keys()];
+      for (let start = 0; start < ids.length; start += 50) {
+        const batch = ids.slice(start, start + 50);
+        const files = await db.from('edu_lesson_media').select('id,kind').in('id', batch)
+          .eq('course_id', cohort.data.course_id).not('ready_at', 'is', null);
         if (files.error) throw files.error;
-        if (files.data.length !== batch.length) return reply({ error: '이 과정에 업로드된 이미지를 선택해 주세요.' }, 400);
+        if (files.data.length !== batch.length || files.data.some(f => media.get(f.id) !== f.kind))
+          return reply({error:'이 과정에 업로드를 완료한 자료를 선택해 주세요.'},400);
       }
     }
     const values = {
@@ -72,7 +82,8 @@ export async function POST(request: Request) {
       kind: b.kind,
       placement: b.week_id ? 'before' : b.placement ?? 'after',
       title: b.title.trim(),
-      body: b.body.trim(),
+      body: prepared?.body ?? b.body.trim(),
+      author_document: prepared?.document.blocks.some(block => block.quiz) ? prepared.document : null,
       published: b.published,
     };
     const table = db.from('edu_curriculum_outline_notices');
