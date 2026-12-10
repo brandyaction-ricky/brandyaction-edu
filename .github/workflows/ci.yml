@@ -49,6 +49,19 @@ jobs:
             exit 0
           fi
 
+          if [ "$head_ref" = "codex/notice-blocks-1210" ]; then
+            expected_main=d1533f504051d3b262f9a0c79f5ea40260b00247
+            reviewed_payload=a73603406687409047ca539f879aab5e81f7f954
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows vercel.json
+            test "$(git diff --name-only "$expected_main" "$reviewed_payload" -- supabase)" = "supabase/migrations/20261210081000_outline_notice_block_document.sql"
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/outline-delete-1209" ]; then
             expected_main=8f32742e7c1110fe41aff012cf5030f58726821f
             reviewed_payload=9979b99b2d4524ff051bae05a99310296fb0fa95
