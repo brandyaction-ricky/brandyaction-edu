@@ -6,7 +6,7 @@ import {useEffect,useRef,useState} from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {CampusFrame} from '../ui/dashboard';
-import type {CampusSnapshot} from '../contracts';
+import {selectedOfficeOpen, type CampusSnapshot} from '../contracts';
 import {createEduBridge,type EduBridge,type BridgeState} from '@/public/campus/edu-bridge.mjs';
 import {requestedEnrollment,requestedRoom} from '../ui/navigation';
 import {tourAvatar,type TourAvatar} from './appearance';
@@ -53,6 +53,7 @@ function ConnectedCampus({lunarLobby,snapshot,operator,publicPresence,studyPrese
  const next={...before.profile,...tourAvatar(value)},saved=await fetch('/api/campus/space',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'profile',cohortId:cohort,sessionId:session.current,profile:next})}),data=await saved.json();if(!saved.ok){if([401,403].includes(saved.status))setDenied(true);throw Error(data.error||'저장하지 못했어요.');}const result=tourAvatar(data.profile);setAvatar(result);window.dispatchEvent(new CustomEvent('campus:avatar-saved',{detail:{cohortId:cohort,appearance:result}}));return result;
  }finally{writing.current=false;}}
  if(denied)return <CampusFrame><h1>수강권을 다시 확인해 주세요</h1><p>이 공간을 계속 이용할 수 없습니다. 내 클래스에서 현재 권한을 확인해 주세요.</p><Link href="/my/classes">내 클래스</Link></CampusFrame>;
+ const officeOpen=selectedOfficeOpen(snapshot);
  const Space=lunarLobby?LunarCampus:Campus;
- return <><Space snapshot={snapshot} live={{stageProgram,initialRoom:requestedRoom(location.search) ?? undefined,studyPresence,modules,publicPresence,libraryResources,welcomeSettings,content,role:operator?'admin':'student',avatar,level,saveAvatar,onRefresh,onSelect}}/>{(error||failure||libraryError)&&<div role="alert" style={{position:'fixed',top:90,left:24,zIndex:100,background:'#fff',color:'#9f1239',padding:12,borderRadius:12}}>{error||failure||libraryError} <button onClick={()=>{setRevision(v=>v+1);onRefresh();}}>다시 확인</button></div>}</>;
+ return <><Space key={String(officeOpen)} snapshot={snapshot} live={{officeOpen,stageProgram,initialRoom:requestedRoom(location.search) ?? undefined,studyPresence,modules,publicPresence,libraryResources,welcomeSettings,content,role:operator?'admin':'student',avatar,level,saveAvatar,onRefresh,onSelect}}/>{(error||failure||libraryError)&&<div role="alert" style={{position:'fixed',top:90,left:24,zIndex:100,background:'#fff',color:'#9f1239',padding:12,borderRadius:12}}>{error||failure||libraryError} <button onClick={()=>{setRevision(v=>v+1);onRefresh();}}>다시 확인</button></div>}</>;
 }

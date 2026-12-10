@@ -43,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
     }}/>;
   }
   const messages: Record<string,string> = {saved:'검수 목록에 저장했습니다.', removed:'목록에서 뺐습니다. 아래에서 다시 추가할 수 있습니다.',
-    'campus-saved':'기수의 캠퍼스 입장 설정을 저장했습니다.',name:'표시 이름을 1~50자로 입력해 주세요.'};
+    'office-saved':'이 기수의 내 AI 사무실 설정을 저장했습니다.', 'campus-saved':'기수의 캠퍼스 입장 설정을 저장했습니다.',name:'표시 이름을 1~50자로 입력해 주세요.'};
   return <main className={'edu-admin '+styles.shell}><div className={styles.page}>
     <Link className={styles.back} href={manageList ? path : '/admin/campus/webinars'}>← {manageList ? '수업 검수로 돌아가기' : '캠퍼스 관리'}</Link>
     <AdminPageHeader compactActions eyebrow="문샷 캠퍼스" title={manageList ? '검수 목록 관리' : '캠퍼스 수업 검수'}
@@ -80,6 +80,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
               <AdminControlRow><AdminButton type="submit" name="mode" value={selectedCohort.campusOpen ? 'closed' : 'open'} variant="outline">
                 {selectedCohort.campusOpen ? '이 기수 캠퍼스 닫기' : '이 기수 캠퍼스 열기'}
               </AdminButton></AdminControlRow>
+            </form>
+            <h3>내 AI 사무실 · {selectedCohort.officeOpen ? '허용' : '미허용'}</h3>
+            <p>캠퍼스에 입장할 수 있는 수강생에게 적용됩니다. 사무실을 닫아도 공부방은 계속 이용할 수 있어요.</p>
+            <form action={saveCampusAccess}>
+              <input type="hidden" name="cohort" value={selectedCohort.id}/>
+              <input type="hidden" name="setting" value="office"/>
+              <AdminButton type="submit" name="mode" value={selectedCohort.officeOpen ? 'closed' : 'open'} variant="outline">
+                {selectedCohort.officeOpen ? '이 기수 사무실 닫기' : '이 기수 사무실 열기'}
+              </AdminButton>
             </form></div>)}
       </section>
       {selectedCohort && <section className={styles.panel} aria-label="캠퍼스 수업">

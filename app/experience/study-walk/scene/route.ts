@@ -26,6 +26,10 @@ const html = `<!doctype html>
 <div class="track" hidden aria-hidden="true"><span></span></div>
 </section></main><script>
 {
+  if (new URLSearchParams(location.hash.slice(1)).get('office') === 'closed') {
+    document.querySelector('[data-room="office"]').remove();
+    document.querySelector('#destinations').style.gridTemplateColumns='1fr';
+  }
   const picks = document.querySelectorAll('[data-room]');
   const hint = document.querySelector('#hint');
   const next = document.querySelector('#next');

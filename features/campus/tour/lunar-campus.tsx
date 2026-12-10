@@ -31,13 +31,14 @@ export function LunarCampus(props: CampusTourProps & {program?:StageProgram; sam
   const [gateVisit,setGateVisit]=useState(0);
   const [panel,setPanel]=useState<Panel>(null);
   const initialVisitor=useRef(props.visitor);
+  const officeOpen=props.live?.officeOpen !== false;
   const role=props.visitor?'guest':props.live?.role||'student';
   const onApproach=canEnter(role,'study')||canEnter(role,'office')?warmRoomTools:undefined;
   useEffect(()=>{
     const visitor=initialVisitor.current;
     const url=new URL(location.href);
     let dest=requestedRoom(url.search);
-    if(dest==='library'&&!visitor){
+    if((dest==='office'&&!officeOpen)||(dest==='library'&&!visitor)){
       dest='study';
       url.searchParams.set('room',dest);
       history.replaceState(history.state,'',url);
@@ -47,7 +48,7 @@ export function LunarCampus(props: CampusTourProps & {program?:StageProgram; sam
     else if(dest==='library')setPanel('resources');
     else if(isDoor(dest)&&!canEnter(role,dest))setPanel(dest);
     visitor?.onEnter();
-  },[role]);
+  },[role,officeOpen]);
   function returnToCampus(room?:LobbyRoom, watch=false) {
     const url=new URL(location.href);
     if(watch)url.searchParams.set('room','live');else url.searchParams.delete('room');
@@ -56,6 +57,7 @@ export function LunarCampus(props: CampusTourProps & {program?:StageProgram; sam
     setPanel(watch?'stage':null);setEntry(null);
   }
   function enter(room:LobbyRoom,seated=false) {
+    if(room==='office'&&!officeOpen)return;
     if(room==='live'){setPanel('stage');return;}
     if(room==='library'){
       if(props.visitor){setPanel('resources');return;}
@@ -85,10 +87,10 @@ export function LunarCampus(props: CampusTourProps & {program?:StageProgram; sam
   const close=()=>{setPanel(null);if(['live','library'].includes(requestedRoom(location.search)||''))returnToCampus();};
   const titles={stage:program?.title||'라이브 무대',map:'공간 이동',offer:'문샷에서 배우는 것',experience:'고객 발견 체험',...labels};
   return <>
-    <LunarLobby key={(from||'entry')+gateVisit} from={from} studyAccess={canEnter(role,'study')} avatar={props.live?.avatar} exit={exit} onEnter={enter} onApproach={onApproach} onMap={()=>{setPanel('map');onApproach?.();}}/>
+    <LunarLobby key={(from||'entry')+gateVisit} from={from} officeOpen={officeOpen} studyAccess={canEnter(role,'study')} avatar={props.live?.avatar} exit={exit} onEnter={enter} onApproach={onApproach} onMap={()=>{setPanel('map');onApproach?.();}}/>
     {panel&&<CampusWindow backCloses open title={titles[panel]} context="문샷 캠퍼스" onClose={close}>
       {panel==='map'?<>
-        <div className={styles.destinations}>{(['study','office'] as const).map(id=><button key={id} onClick={()=>enter(id)}>{labels[id]} <span aria-hidden="true">→</span></button>)}</div>
+        <div className={styles.destinations}>{(['study','office'] as const).filter(id=>id!=='office'||officeOpen).map(id=><button key={id} onClick={()=>enter(id)}>{labels[id]} <span aria-hidden="true">→</span></button>)}</div>
         <div className={styles.utilities}><button onClick={()=>setPanel('stage')}>라이브 보기</button>{props.visitor&&<button onClick={()=>enter('library')}>자료·다시보기</button>}</div>
        </>:panel==='resources'?props.visitor?.renderTool('library:all'):
        panel==='stage'?<>

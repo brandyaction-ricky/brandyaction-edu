@@ -14,11 +14,14 @@ export async function saveCampusAccess(form: FormData) {
   const mode = form.get('mode');
   if (!isCampusId(cohort) || (mode !== 'open' && mode !== 'closed')) notFound();
   const db = createAdminClient();
-  const result = await db.from('cohorts').update({ campus_open: mode === 'open' })
+  const setting = form.get('setting');
+  if (setting !== null && setting !== 'office') notFound();
+  const changes = setting === 'office' ? {campus_office_open: mode === 'open'} : {campus_open: mode === 'open'};
+  const result = await db.from('cohorts').update(changes)
     .eq('id', cohort).is('archived_at', null).select('id').single();
   if (result.error) throw result.error;
   revalidatePath('/admin/campus/study');
-  redirect('/admin/campus/study?' + new URLSearchParams({cohort, notice:'campus-saved'}));
+  redirect('/admin/campus/study?' + new URLSearchParams({cohort, notice:setting === 'office' ? 'office-saved' : 'campus-saved'}));
 }
 
 export async function editReviewCohort(form: FormData) {
