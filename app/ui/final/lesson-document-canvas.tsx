@@ -357,7 +357,7 @@ export function LessonDocumentCanvas(props: Props) {
       if (newNode.isAtom && pos + newNode.nodeSize === tr.doc.content.size) tr.insert(pos + newNode.nodeSize, editor.schema.nodeFromJSON(lessonCanvasNodes([props.create('text')])[0]));
     }
     tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(focus + (newNode.isAtom ? newNode.nodeSize + 1 : 2), tr.doc.content.size))));
-    editor.view.dispatch(tr.scrollIntoView()); editor.commands.focus(); setMenu(false); insertRange.current = null;
+    editor.view.dispatch(tr.scrollIntoView()); editor.view.focus(); setMenu(false); insertRange.current = null;
     if (newNode.isAtom) props.onSettings(block.id);
   }
   function structural(action: 'up' | 'down' | 'duplicate' | 'delete') {
@@ -410,7 +410,7 @@ export function LessonDocumentCanvas(props: Props) {
       <div className="ldc-tools"><button type="button" className="btn small" disabled={props.disabled || !editor} onClick={() => editor && openMenu(editor)}>+ 현재 위치에 추가</button>
         {selected && <><span>{props.choices.find(choice => choice.type === selected.type)?.label}</span><button type="button" className="btn small" disabled={props.disabled} onClick={() => structural('up')} aria-label="선택 항목 위로">↑</button><button type="button" className="btn small" disabled={props.disabled} onClick={() => structural('down')} aria-label="선택 항목 아래로">↓</button><button type="button" className="btn small" disabled={props.disabled} onClick={() => structural('duplicate')}>항목 복제</button><button type="button" className="btn small" disabled={props.disabled} onClick={() => structural('delete')}>항목 삭제</button></>}
       </div>
-      {menu && <div className="ldc-insert-menu" role="group" aria-label="문서에 넣을 항목">{props.choices.map(choice => <button className="btn small" type="button" disabled={props.disabled} key={choice.type} onClick={() => insert(choice.type)}>{choice.label}</button>)}<button className="btn small" type="button" onClick={() => { setMenu(false); editor?.commands.focus(); }}>닫기</button></div>}
+      {menu && <div className="ldc-insert-menu" role="group" aria-label="문서에 넣을 항목">{props.choices.map(choice => <button className="btn small" type="button" disabled={props.disabled} key={choice.type} onClick={() => insert(choice.type)}>{choice.label}</button>)}<button className="btn small" type="button" onClick={() => { setMenu(false); editor?.view.focus(); }}>닫기</button></div>}
       </div>
       <EditorContent editor={editor} onKeyDownCapture={event => {
         // Node views intentionally stop handle key events before ProseMirror.

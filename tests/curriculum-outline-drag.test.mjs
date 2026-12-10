@@ -122,6 +122,37 @@ test('a mixed outline commits together, preserves progress and archived slots, a
     await assert.rejects(q("insert into edu_curriculum_outline_notices(id,cohort_id,week_id,kind,title,body,published,placement,independent) values($1,$2,$3,'appendix','이전 재시도','본문',true,'before',true)",[appendix,cohort,w]),/NOTICE_ALREADY_DELETED/);
     assert.deepEqual(await learningState(),withoutPages);
     assert.equal((await q("select has_function_privilege('authenticated','edu_delete_outline_notice(uuid,uuid,uuid,integer)','execute') allowed")).rows[0].allowed,false);
+    // Exercise draft and publication against the same student reader and progress records.
+    await db.exec('alter table profiles add primary key(id), add column full_name text');
+    await q('update profiles set full_name=$2 where id=$1',[actor,'검수 편집자']);
+    const migration = name => readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8');
+    await db.exec(migration('20261210081000_outline_notice_block_document.sql'));
+    const original = (await q('select version,title,body,published from edu_curriculum_outline_notices where id=$1',[n1])).rows[0];
+    await db.exec(migration('20261210101000_outline_notice_author_history.sql'));
+    assert.deepEqual((await q('select version,title,body,published from edu_curriculum_outline_notices where id=$1',[n1])).rows[0],original);
+    const authorDoc = {title:'편집 중인 제목',body:'작성자 원고',kind:'required',week_id:w,placement:'before',independent:true};
+    const write = async (id,version,action,request=randomUUID(),note='',user=actor) =>
+      (await q('select edu_save_outline_notice_version($1,$2,$3,$4,$5,$6,$7,$8,$9) saved',
+        [user,cohort,id,version,request,action,note,JSON.stringify(authorDoc),JSON.stringify({body:'학생용 본문'})])).rows[0].saved;
+    const request = randomUUID();
+    const firstSave = await write(n1,original.version,'autosave',request);
+    assert.deepEqual(await write(n1,original.version,'autosave',request),firstSave);
+    await assert.rejects(write(n1,original.version,'manual'),/NOTICE_CHANGED/);
+    const manual = await write(n1,firstSave.version,'manual',randomUUID(),'교정 완료');
+    const student = async ()=>(await q('select title,body from edu_read_curriculum_notices($1,$2) where id=$3',[actor,enroll,n1])).rows[0];
+    assert.deepEqual(await student(),{title:original.title,body:original.body});
+    assert.deepEqual((await q('select source from edu_outline_notice_versions where notice_id=$1 order by version_number',[n1])).rows.map(r=>r.source),['baseline','autosave','manual']);
+    assert.deepEqual((await q("select editor,note from edu_outline_notice_versions where notice_id=$1 and source='manual'",[n1])).rows,[{editor:'검수 편집자',note:'교정 완료'}]);
+    await write(n1,manual.version,'publish');
+    assert.deepEqual(await student(),{title:authorDoc.title,body:'학생용 본문'});
+    const newId=randomUUID();
+    await write(newId,0,'autosave');
+    assert.equal((await visibleFor(actor)).rows.some(r=>r.id===newId),false);
+    await assert.rejects(write(newId,1,'publish',randomUUID(),'',null),/insufficient_privilege|insufficient privilege/i);
+    assert.equal(await remove(newId),true);
+    assert.equal((await q("select original->'latest_edit'->>'body' body from edu_private.deleted_outline_notices where id=$1",[newId])).rows[0].body,authorDoc.body);
+    assert.deepEqual(await learningState(),withoutPages);
+    assert.equal((await q("select has_table_privilege('authenticated','edu_outline_notice_versions','select') allowed")).rows[0].allowed,false);
     await q("update enrollments set revoked_at=now() where id=$1",[enroll]);
     assert.equal((await readWeek()).rows.length,0);
   } finally {await db.close();}

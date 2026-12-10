@@ -403,6 +403,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
   }
 
   const arrangement = useOutlineArrangement({
+    actorId:studio?.actorId,
     course: studio && course ? course.id : '', weeks, lessons,
     cohorts: (curriculum.cohorts || []).filter(c => c.course_id === course?.id && !c.archived_at),
     disabled: !studio || saving || loading || Boolean(searchTerm), guard: requestNavigation,
