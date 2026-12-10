@@ -15,10 +15,10 @@ export function LunarLobby({from, officeOpen, studyAccess, avatar, exit, onEnter
     const look = avatar ?? readTourAvatar(TOUR_AVATAR_KEY);
     const appearance = new URLSearchParams({gender: look.gender, model: String(look.model),
       coat: look.coat, hairColor: look.hairColor, skinColor: look.skinColor, pantsColor: look.pantsColor});
-    if (!officeOpen) appearance.set('office','closed');
     if (studyAccess) appearance.set('study','open');
     if (from) appearance.set('from',from);
-    return '/experience/study-walk/scene#' + appearance;
+    const scene = officeOpen ? '/experience/study-walk/scene' : '/experience/study-walk/scene/study-only';
+    return scene + '#' + appearance;
   });
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {

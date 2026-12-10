@@ -10,7 +10,7 @@ const title = document.querySelector('#title'), hint = document.querySelector('#
 const walk = document.querySelector('#next'), picks = [...document.querySelectorAll('[data-room]')];
 const track = document.querySelector('.track');
 const params = new URLSearchParams(location.hash.slice(1));
-const officeOpen = params.get('office') !== 'closed';
+const officeOpen = document.body.dataset.office !== 'closed';
 const from = params.get('from');
 const studyAccess=params.get('study')==='open';
 let seating=false,seated=false;

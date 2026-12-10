@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test';
+import {GET as getStudyOnlyScene} from '../../app/experience/study-walk/scene/study-only/route';
 import {GET as getScene} from '../../app/experience/study-walk/scene/route';
 import {student} from '../campus-fixture/data';
 
@@ -104,4 +105,15 @@ test('room choices stay compact on first entry as the browser toolbar changes he
  } finally {
   resume();
  }
+});
+
+
+test('a study-only lobby never paints the office button, even before scripts run',async ({browser})=>{
+  const context=await browser.newContext({javaScriptEnabled:false});
+  try {
+    const page=await context.newPage();
+    await page.setContent(await getStudyOnlyScene().text());
+    await expect(page.getByRole('button',{name:/공부방/})).toBeVisible();
+    await expect(page.getByRole('button',{name:/내 AI 사무실/})).toHaveCount(0);
+  } finally {await context.close();}
 });
