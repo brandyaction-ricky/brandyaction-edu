@@ -96,7 +96,7 @@ test('the selected curriculum opens its own campus and a cohort change discards 
  await page.goto('/staff-curriculum-review-test?campusReturn='+encodeURIComponent(previous));
  await expect(nav.getByRole('link',{name:'← 캠퍼스로 돌아가기'})).toHaveAttribute('href',previous);
  await page.getByLabel('검수할 과정·기수').selectOption(id(4));
- await expect(nav.getByRole('link',{name:'캠퍼스 미리보기 →'})).toHaveAttribute('href','/campus/operator?room=study&cohort='+id(4));
+ await expect(nav.getByRole('link',{name:'캠퍼스 미리보기 →'})).toHaveAttribute('href','/campus/operator?cohort='+id(4));
  await expect(nav.getByRole('link',{name:'← 캠퍼스로 돌아가기'})).toHaveCount(0);
  await page.getByLabel('검수할 과정·기수').selectOption(id(3));
  await expect(nav.getByRole('link',{name:'← 캠퍼스로 돌아가기'})).toHaveAttribute('href',previous);

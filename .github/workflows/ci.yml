@@ -37,6 +37,18 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "release/moonshot-cohort-focus-1211" ]; then
+            expected_main=47975816e7230dba41acbeffd93df44f0a3fad82
+            reviewed_payload=8bd9bb177fc08549bc2edb132598a0075cfd9c4d
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github supabase tools/release-guard vercel.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/notice-autosave-1210" ]; then
             expected_main=5b8a3a1a2435aad4235c397602dcf9c662920f4d
             reviewed_payload=36944db7dce0711880ad37cb50a5754794bdf0e7

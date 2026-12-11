@@ -3,7 +3,6 @@ export function canReviewCampus(user: {role?: string; status?: string} | null | 
  return user?.status === 'active' && (user.role === 'admin' || user.role === 'staff');
 }
 export function campusReviewPath(cohort?: string) {
- const q=new URLSearchParams({room:'study'});
- if(cohort)q.set('cohort',cohort);
+ const q = cohort ? new URLSearchParams({cohort}) : new URLSearchParams({room:'study'});
  return '/campus/operator?'+q.toString();
 }

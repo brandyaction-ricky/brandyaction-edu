@@ -31,7 +31,7 @@ export function LunarCampus(props: CampusTourProps & {program?:StageProgram; sam
   const [gateVisit,setGateVisit]=useState(0);
   const [panel,setPanel]=useState<Panel>(null);
   const initialVisitor=useRef(props.visitor);
-  const officeOpen=props.live?.officeOpen !== false;
+  const officeOpen=(props.live?.officeOpen ?? props.review?.officeOpen) !== false;
   const role=props.visitor?'guest':props.live?.role||'student';
   const onApproach=canEnter(role,'study')||canEnter(role,'office')?warmRoomTools:undefined;
   useEffect(()=>{
@@ -82,12 +82,12 @@ export function LunarCampus(props: CampusTourProps & {program?:StageProgram; sam
   </>;
   if(entry)return <CampusRooms {...props} lobbyEntry={entry} seatedEntry={seatedEntry} returnToLobby={returnToCampus}/>;
   const lesson=props.live?campusSourceLesson(new URLSearchParams(location.search).get('fromLesson'),props.snapshot.selectedEnrollmentId):null;
-  const exit=lesson?{href:lesson,label:'수업으로 돌아가기'}:props.live?{href:'/my/classes',label:'내 클래스로'}:{href:'/',label:'에듀 홈으로'};
+  const exit=lesson?{href:lesson,label:'수업으로 돌아가기'}:props.live?{href:'/my/classes',label:'내 클래스로'}:props.review?.returnHref?{href:props.review.returnHref,label:'수업 검수로'}:{href:'/',label:'에듀 홈으로'};
   const program=props.program||props.live?.stageProgram;
   const close=()=>{setPanel(null);if(['live','library'].includes(requestedRoom(location.search)||''))returnToCampus();};
   const titles={stage:program?.title||'라이브 무대',map:'공간 이동',offer:'문샷에서 배우는 것',experience:'고객 발견 체험',...labels};
   return <>
-    <LunarLobby key={(from||'entry')+gateVisit} from={from} officeOpen={officeOpen} studyAccess={canEnter(role,'study')} avatar={props.live?.avatar} exit={exit} onEnter={enter} onApproach={onApproach} onMap={()=>{setPanel('map');onApproach?.();}}/>
+    <LunarLobby key={String(officeOpen)+(from||'entry')+gateVisit} from={from} officeOpen={officeOpen} studyAccess={canEnter(role,'study')} avatar={props.live?.avatar} exit={exit} onEnter={enter} onApproach={onApproach} onMap={()=>{setPanel('map');onApproach?.();}}/>
     {panel&&<CampusWindow backCloses open title={titles[panel]} context="문샷 캠퍼스" onClose={close}>
       {panel==='map'?<>
         <div className={styles.destinations}>{(['study','office'] as const).filter(id=>id!=='office'||officeOpen).map(id=><button key={id} onClick={()=>enter(id)}>{labels[id]} <span aria-hidden="true">→</span></button>)}</div>

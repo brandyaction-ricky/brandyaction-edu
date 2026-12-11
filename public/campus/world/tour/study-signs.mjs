@@ -78,7 +78,10 @@ export function makeStudySignLayout(controls) {
   let lastPlacements = [];
   let lastViewport;
   return (markers, office, nameplate, hostBoxes) => {
-    const points = markers.map(({ item }) => office.projectInteriorPoint(item));
+    // In first- or third-person view the chair can be behind the camera.
+    // Keep its stand-up control reachable until the avatar leaves the seat.
+    const points = markers.map(({ item, b }) => office.projectInteriorPoint(item)
+      ?? (b.getAttribute('aria-pressed') === 'true' ? {x:office.cw/2, y:office.ch/2} : null));
     const round = value => Math.round(value);
     const geometry = [office.cw, office.ch, nameplate && [nameplate.x0, nameplate.y0, nameplate.x1, nameplate.y1].map(round),
       ...points.map(p => p && [round(p.x), round(p.y)])].join('|');
