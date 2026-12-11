@@ -14,8 +14,9 @@ export async function loadOfficeState(db: Db, viewer: { id: string }, enrollment
     db.rpc('edu_campus_office_page',{p_enrollment:enrollmentId,p_employee:employee||null,p_archived:params.get('archived')==='1',p_before:before,p_id:id}),
     db.rpc('edu_campus_office_connection',{p_enrollment:enrollmentId})
   ]);
-  if(access.error||page.error||connection.error||!Array.isArray(page.data)) campusError(503,'작업함을 읽지 못했습니다.');
-  if(!access.data)campusError(403,'이용 가능한 수강권을 선택해 주세요.');
+  if(access.error) campusError(503,'권한을 확인하지 못했습니다.');
+  if(!access.data)campusError(403,'이 기수에서는 사무실을 이용할 수 없습니다.');
+  if(page.error||connection.error||!Array.isArray(page.data)) campusError(503,'작업함을 읽지 못했습니다.');
   const jobs=page.data.slice(0,20), tail=jobs.at(-1);
   let detail=null, history:OfficeState['history']=[];
   if(selected){

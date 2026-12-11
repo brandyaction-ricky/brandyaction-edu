@@ -9,7 +9,7 @@ export function isLobbyRoom(value: unknown): value is LobbyRoom {
   return value === 'study' || value === 'office' || value === 'live' || value === 'library';
 }
 
-export function LunarLobby({from, studyAccess, avatar, exit, onEnter, onApproach, onMap}: {from: Exclude<LobbyRoom, 'live'> | null; studyAccess: boolean; exit: {href: string; label: string}; avatar?: TourAvatar | null; onEnter: (id: LobbyRoom, seated?: boolean) => void; onApproach?: () => void; onMap: () => void}) {
+export function LunarLobby({from, officeOpen, studyAccess, avatar, exit, onEnter, onApproach, onMap}: {from: Exclude<LobbyRoom, 'live'> | null; officeOpen: boolean; studyAccess: boolean; exit: {href: string; label: string}; avatar?: TourAvatar | null; onEnter: (id: LobbyRoom, seated?: boolean) => void; onApproach?: () => void; onMap: () => void}) {
   // Snapshot cosmetic choices on entry; a profile refresh must not reset a walk in progress.
   const [sceneUrl] = useState(() => {
     const look = avatar ?? readTourAvatar(TOUR_AVATAR_KEY);
@@ -17,7 +17,8 @@ export function LunarLobby({from, studyAccess, avatar, exit, onEnter, onApproach
       coat: look.coat, hairColor: look.hairColor, skinColor: look.skinColor, pantsColor: look.pantsColor});
     if (studyAccess) appearance.set('study','open');
     if (from) appearance.set('from',from);
-    return '/experience/study-walk/scene#' + appearance;
+    const scene = officeOpen ? '/experience/study-walk/scene' : '/experience/study-walk/scene/study-only';
+    return scene + '#' + appearance;
   });
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {

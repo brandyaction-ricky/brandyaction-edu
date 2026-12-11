@@ -60,7 +60,15 @@ test('external partners can privately participate in the assigned campus without
   await execute('supabase/migrations/20261126045547_edu_external_partner_access.sql');
   await execute('supabase/migrations/20261126050010_edu_external_partner_campus.sql');
   await execute('supabase/migrations/20261207100001_cohort_campus_access.sql');
+  await execute('supabase/migrations/20261210095908_cohort_campus_office_permission.sql');
   const scalar = async (sql, params) => Object.values((await db.query(sql, params)).rows[0] || {})[0];
+  const moonshot = 'c73c9629-7e5e-478c-b337-8f044cfdf55f';
+  await db.query("insert into courses(id,course_code,slug,title,status) values ($1,'qa-office','qa-office','권한 검수','published')", [moonshot]);
+  for (const [courseId,name,study,office] of [[moonshot,'4기',false,true],[moonshot,'5기',false,true],
+    [moonshot,'6기',true,false],[moonshot,'10기',true,false],[course,'6기',false,true]]) {
+    const row=await db.query("insert into cohorts(course_id,cohort_code,name,price,status) values ($1,$2,$2,0,'closed') returning campus_open,campus_office_open",[courseId,name]);
+    assert.deepEqual(row.rows[0],{campus_open:study,campus_office_open:office});
+  }
   const signIn = async user => {
     await db.exec('reset role; set role authenticated');
     await db.query("select set_config('request.jwt.claim.sub', $1, false)", [user]);
@@ -128,6 +136,17 @@ test('external partners can privately participate in the assigned campus without
 
   await signIn(student);
   assert.equal(await scalar('select edu_campus_office_access($1)', [enrollment]), true);
+  await db.exec('reset role');
+  await db.query('update cohorts set campus_office_open=false where id=$1', [cohort]);
+  await signIn(student);
+  assert.equal(await scalar('select edu_campus_space_member($1)', [cohort]), true);
+  assert.equal(await scalar('select edu_campus_office_access($1)', [enrollment]), false);
+  await signIn(partner);
+  assert.equal(await scalar('select edu_campus_office_access($1)', [access]), false);
+  await db.exec('reset role');
+  await db.query('update cohorts set campus_office_open=true where id=$1', [cohort]);
+  await signIn(student);
+
   assert.equal(await scalar('select count(*)::int from edu_campus_office_jobs'), 0);
   assert.equal(await scalar('select count(*)::int from edu_campus_posts'), 1);
   assert.equal((await scalar('select edu_campus_space_state($1)', [cohort])).messages.length, 1);

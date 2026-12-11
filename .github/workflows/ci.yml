@@ -37,6 +37,19 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "release/moonshot-office-rights-1210" ]; then
+            expected_main=bc3b50e63d6109935e02bcf7e1a407fdbb569629
+            reviewed_payload=9e98117a8003877e3c3f1dc0fb463a83978ee3c2
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            git merge-base --is-ancestor "$expected_main" "$reviewed_payload"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows tools/release-guard vercel.json
+            test "$(git diff --name-only "$expected_main" "$reviewed_payload" -- supabase)" = "supabase/migrations/20261210095908_cohort_campus_office_permission.sql"
+            exit 0
+          fi
+
           if [ "$head_ref" = "release/moonshot-free-library-1210" ]; then
             expected_main=27ae6bf13b9f27b7ae4af71515fa9763e97ee7f1
             reviewed_payload=09988e01a4f62de78b68ffa6a23540946cf01949

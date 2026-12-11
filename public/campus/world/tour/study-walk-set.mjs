@@ -1,7 +1,7 @@
 import {doors,studySeat} from './lobby-paths.mjs';
 import {joinery,finish,roomTrim,interiorView} from './campus-interior-finish.mjs';
 
-export function buildStudyWalkSet(T,scene,redraw) {
+export function buildStudyWalkSet(T,scene,redraw,officeOpen=true) {
   const {box,round,beam,portal,shelves,desk,plant,build}=joinery(T,scene);
   const {wall,trim,timber,oak,paper,brass,lamp,shadow}=finish;
   function sign(str,x,y,z,w,h,fg,bg,weight=700){
@@ -243,35 +243,37 @@ export function buildStudyWalkSet(T,scene,redraw) {
   }
   box(oak,-11.44,4.45,-2.67,4.05,.19,1.35);
 
-  // A deep work bay faces the reading pavilion across the open sightline to the stage.
-  const ox=office.x, officeWidth=6.4, back=of-4.68;
-  alcove(ox,of,officeWidth,4.83,3.82);
-  interiorView(T,scene,'office',ox,2.08,back,officeWidth-.24,3.18,redraw);
-  box(wall,ox,4.02,of-2.12,officeWidth+.46,.52,5.06);
-  box(oak,ox,3.77,of-.10,officeWidth+.40,.08,1.10);
-  box(lamp,ox,3.71,of+.31,officeWidth-.18,.035,.06);
-  portal(ox,of-.38,3.54,3.38,0x30484e,.57);
-  portal(ox,of+.12,3.68,3.48,0x51746f,.27);
-  sign('내 AI 사무실',ox,4.02,of+.42,3.12,.40,'#fff1d7');
-  // Sidelights share one material, with a clear opening through the middle.
-  const glazing=new T.MeshBasicMaterial({color:0xaacbcc,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
-  const paneGeometry=new T.PlaneGeometry(1.14,3.03);
-  for(const side of [-1,1]){
-    const x=ox+side*2.55;
-    const pane=new T.Mesh(paneGeometry,glazing);pane.position.set(x,1.88,of+.02);scene.add(pane);
-    box(trim,x,.34,of,1.21,.58,.16);
-    box(trim,x,1.47,of,1.21,.046,.08);
-    box(trim,x+side*.57,1.86,of,.065,3.2,.12);
+  if(officeOpen){
+    // A deep work bay faces the reading pavilion across the open sightline to the stage.
+    const ox=office.x, officeWidth=6.4, back=of-4.68;
+    alcove(ox,of,officeWidth,4.83,3.82);
+    interiorView(T,scene,'office',ox,2.08,back,officeWidth-.24,3.18,redraw);
+    box(wall,ox,4.02,of-2.12,officeWidth+.46,.52,5.06);
+    box(oak,ox,3.77,of-.10,officeWidth+.40,.08,1.10);
+    box(lamp,ox,3.71,of+.31,officeWidth-.18,.035,.06);
+    portal(ox,of-.38,3.54,3.38,0x30484e,.57);
+    portal(ox,of+.12,3.68,3.48,0x51746f,.27);
+    sign('내 AI 사무실',ox,4.02,of+.42,3.12,.40,'#fff1d7');
+    // Sidelights share one material, with a clear opening through the middle.
+    const glazing=new T.MeshBasicMaterial({color:0xaacbcc,transparent:true,opacity:.19,side:T.DoubleSide,depthWrite:false});
+    const paneGeometry=new T.PlaneGeometry(1.14,3.03);
+    for(const side of [-1,1]){
+      const x=ox+side*2.55;
+      const pane=new T.Mesh(paneGeometry,glazing);pane.position.set(x,1.88,of+.02);scene.add(pane);
+      box(trim,x,.34,of,1.21,.58,.16);
+      box(trim,x,1.47,of,1.21,.046,.08);
+      box(trim,x+side*.57,1.86,of,.065,3.2,.12);
+    }
+    desk(ox+.11,of-2.38,3.18);
+    for(const dx of [-.65,.69]){
+      box(trim,ox+dx,1.03,of-2.37,.065,.35,.08);
+      box(wall,ox+dx,1.39,of-2.40,1.27,.72,.096);
+      box(0xa2c7c0,ox+dx,1.39,of-2.341,1.15,.59,.025);
+      for(let row=0;row<3;row++)box(row===0?0x385763:0x6c9396,ox+dx-.17,1.54-row*.12,of-2.322,.62-row*.11,.029,.012);
+    }
+    for(let i=0;i<9;i++)box(timber,ox+2.88,1.96,back+.24+i*.35,.17,3.56,.085);
+    plant(ox-2.35,of-1.15,.93);
   }
-  desk(ox+.11,of-2.38,3.18);
-  for(const dx of [-.65,.69]){
-    box(trim,ox+dx,1.03,of-2.37,.065,.35,.08);
-    box(wall,ox+dx,1.39,of-2.40,1.27,.72,.096);
-    box(0xa2c7c0,ox+dx,1.39,of-2.341,1.15,.59,.025);
-    for(let row=0;row<3;row++)box(row===0?0x385763:0x6c9396,ox+dx-.17,1.54-row*.12,of-2.322,.62-row*.11,.029,.012);
-  }
-  for(let i=0;i<9;i++)box(timber,ox+2.88,1.96,back+.24+i*.35,.17,3.56,.085);
-  plant(ox-2.35,of-1.15,.93);
   // Narrow seats and downlights sit outside the travelling line.
   for(const x of [-.90,1.31]){box(oak,x,.46,-2.90,1.92,.12,.59);for(const dx of [-.7,.7])box(trim,x+dx,.23,-2.90,.09,.43,.40);}
   build();

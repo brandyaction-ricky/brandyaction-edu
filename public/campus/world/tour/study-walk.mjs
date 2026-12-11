@@ -10,6 +10,7 @@ const title = document.querySelector('#title'), hint = document.querySelector('#
 const walk = document.querySelector('#next'), picks = [...document.querySelectorAll('[data-room]')];
 const track = document.querySelector('.track');
 const params = new URLSearchParams(location.hash.slice(1));
+const officeOpen = document.body.dataset.office !== 'closed';
 const from = params.get('from');
 const studyAccess=params.get('study')==='open';
 let seating=false,seated=false;
@@ -86,7 +87,7 @@ async function start() {
   const avatarModel=resolveAvatarModel(appearance);
   const asset=avatarModel.gender+'-'+'abcdef'[avatarModel.model];
   const avatarReady=createCampusAssetLoader().loadAsync('/campus/world/office/vendor/assets/kenney/characters/character-'+asset+'.glb');
-  buildStudyWalkSet(T,scene,()=>wake());
+  buildStudyWalkSet(T,scene,()=>wake(),officeOpen);
   const avatar=await avatarReady;
   const actor=avatar.scene,bounds=new T.Box3().setFromObject(actor),scale=1.54/(bounds.max.y-bounds.min.y);
   actor.scale.setScalar(scale); scene.add(actor);
@@ -205,6 +206,7 @@ async function start() {
     const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);
     ray.setFromCamera(ndc,camera);
     for(const [id,door] of Object.entries(doors)){
+      if(id==='office'&&!officeOpen)continue;
       if(ray.ray.distanceToPoint(new T.Vector3(door.x,2.15,door.z-.6))<1.42){choose(id);goal=length;guide();wake();return;}
     }
     if(screen && ray.intersectObject(screen).length){openStage();return;}

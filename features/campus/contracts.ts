@@ -11,6 +11,7 @@ export type CampusScope = {
   courseId: string;
   cohortId: string;
   graduate?: boolean;
+  officeOpen?: boolean;
   externalPartner?: true;
   courseTitle: string;
   cohortName: string;
@@ -41,3 +42,8 @@ export type CampusSnapshot = {
   // Peer feedback / launch eligibility needs a separate server rule, not fake XP.
   launchEligibility: null;
 };
+
+export function selectedOfficeOpen(snapshot: CampusSnapshot) {
+  const scope = snapshot.scopes.find(row => row.enrollmentId === snapshot.selectedEnrollmentId);
+  return !!scope && scope.officeOpen !== false;
+}
