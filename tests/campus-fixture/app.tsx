@@ -12,6 +12,7 @@ import '../../app/ui/final/learning-editor.css';
 import '../../features/admin-ui/styles/admin-system.css';
 import React, { useState } from 'react';
 import {FourSpacesLive} from '../../features/campus/tour/live';
+import {LunarCampus} from '../../features/campus/tour/lunar-campus';
 import {FourSpacesPreview} from '../../features/campus/tour/preview';
 import {WebinarRoom} from '../../features/campus/webinar/room';
 import {WebinarAdmin} from '../../features/campus/webinar/admin';
@@ -49,6 +50,11 @@ if(location.pathname==='/personal-office')return <div style={{padding:24,maxWidt
 if(location.pathname==='/welcome-account-preview')return <FourSpacesPreview snapshot={student} review={{room:'welcome',role:'waiting'}} welcome={{settings:cohortFiveWelcome(),resources:[]}}/>;
 if(location.pathname==='/welcome-five-preview')return <FourSpacesPreview snapshot={student} review={{room:'welcome'}} welcome={{settings:cohortFiveWelcome(),resources:[]}}/>;
 if(location.pathname==='/welcome-preview'){const saved=JSON.parse(localStorage.getItem('moonshot-tour-webinars')||'[]')[0];return <FourSpacesPreview snapshot={student} review={{room:'welcome'}} welcome={{content:saved?.content,settings:saved?.welcome||{...DEFAULT_WELCOME,notices:[{id:'notice-test',title:'첫 수업 준비 안내',body:'수업 전 노트북과 질문 한 가지를 준비해 주세요.\n공지의 두 번째 문단입니다.',url:'https://example.com/guide',linkLabel:'준비 안내 보기',published:true,pinned:true},{id:'hidden',title:'숨긴 공지',body:'비공개',url:'',linkLabel:'',published:false,pinned:false}]},resources:saved?.resources||[{id:'welcome-video',kind:'youtube',title:'지난 라이브 함께 보기',description:'웰컴 화면 재생 확인용 예시입니다.',url:'https://www.youtube.com/watch?v=abcdefghijk',published:true}]}}/>;}
+if(location.pathname==='/campus/operator'){
+ const cohort=new URLSearchParams(location.search).get('cohort')||'';
+ return <LunarCampus key={cohort} snapshot={{...student,scopes:[],selectedEnrollmentId:null,lessons:[]}}
+   review={{room:'study',role:'student',cohortId:cohort,officeOpen:cohort==='4'||cohort==='5',returnHref:'/my/curriculum-review?cohort='+cohort}}/>;
+}
 if(location.pathname==='/operator-tour')return <FourSpacesPreview snapshot={{...student,scopes:[],selectedEnrollmentId:null,lessons:[]}} review={{room:new URLSearchParams(location.search).has('cohort')?'study':'welcome',cohortId:new URLSearchParams(location.search).get('cohort') || undefined}}/>;
 if(location.pathname==='/campus-tour')return <FourSpacesPreview snapshot={student} adminSnapshot={admin} welcome={new URLSearchParams(location.search).has('welcome')?{settings:DEFAULT_WELCOME,resources:[{id:'welcome-video',kind:'youtube',title:'지난 라이브 함께 보기',description:'검수용 영상',url:'https://www.youtube.com/watch?v=abcdefghijk',published:true}]}:undefined}/>;
 if(location.pathname==='/my/classes')return <><CampusEntryBar/><main><h1>내 클래스</h1></main></>;

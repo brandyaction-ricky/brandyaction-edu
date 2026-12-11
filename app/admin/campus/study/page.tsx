@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
     return <FourSpacesPreview snapshot={{
       schemaVersion:1, fetchedAt:new Date().toISOString(), viewer:{id:user.id, displayName:'수업 검수'},
       scopes:[], selectedEnrollmentId:null, lessons:[], links:{classes:returnHref, questions:returnHref}, launchEligibility:null,
-    }} review={{room:'study', role:'student', returnHref, lessonContent:
+    }} review={{room:'study', role:'student', cohortId:selectedCohort.id, officeOpen:selectedCohort.officeOpen, returnHref, lessonContent:
       <section className={readerStyles.reader} aria-label="캠퍼스 수업">
         <div className={readerStyles.readerTools}><Link className="btn small" href={returnHref}>수업 목록으로</Link>
           <PreviewQuestion key={selectedCohort.id+selected.id} cohort={selectedCohort.id} lesson={selected.id} title={selected.title}/>

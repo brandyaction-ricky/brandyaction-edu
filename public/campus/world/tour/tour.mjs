@@ -36,6 +36,7 @@ const names={library:'문샷 자료실',live:'문샷 라이브홀',welcome:'문�
 let started=false,publicVisitor=false,devPresence=false,qaCrowd=false,ambientCount=0,operatorReview=false,guidedPreview=false;
 let meetup,sceneBatch,meetupWanted=false,environment,mixer,interiors;
 let officeIntro=false;
+let officeOpen=true;
 let guidedDemoPhase='result',guidedDemoTitle='내 AI에게 맡길 첫 업무',guidedTransition;
 let office,view,editor,editing=false,room='live',ready=false,blocked=false,previous=0,target=null,markers=[],currentRole='guest';
 const detachTouchGuard=attachSceneTouchGuard(document);
@@ -48,7 +49,7 @@ const send=(type,payload={})=>{if(token.length>=32)parent.postMessage({source:'m
 let lastActivityPulse=-5000;
 const activityPulse=()=>{const now=performance.now();if(now-lastActivityPulse>=5000){lastActivityPulse=now;send('activity');}};
 for(const event of ['pointerdown','pointermove','keydown','touchstart'])window.addEventListener(event,activityPulse,{passive:true});
-const allowed=id=>guidedPreview?['welcome','office','live'].includes(id):id==='live'||id==='library'||(['study','office'].includes(id)&&['student','admin'].includes(currentRole));
+const allowed=id=>(id!=='office'||officeOpen)&&(guidedPreview?['welcome','office','live'].includes(id):id==='live'||id==='library'||(['study','office'].includes(id)&&['student','admin'].includes(currentRole)));
 const info={library:{cx:0,cy:10,w:24,d:26,spawn:{x:0,y:19}},live:{cx:0,cy:12,w:44,d:44,spawn:{x:0,y:28}},welcome:{cx:1,cy:12,w:24,d:26,spawn:{x:1,y:21}},study:{cx:4,cy:13,w:27,d:28,spawn:{x:4,y:15}},office:{cx:27,cy:17,w:20,d:20,spawn:{x:27,y:22}}};
 function fit(){if(!office?.camera?.isOrthographicCamera)return;const f=info[room],c=office.camera,aim={x:f.cx,y:1,z:f.cy};c.position.set(f.cx+24,30,f.cy+32);office.controls.target.set(aim.x,aim.y,aim.z);c.lookAt(office.controls.target);const bounds=room==='study'||room==='office'?Plan.getCampusRoom(room).bounds:{minX:f.cx-f.w/2,maxX:f.cx+f.w/2,minY:f.cy-f.d/2,maxY:f.cy+f.d/2};const h=40,l=Math.hypot(40,29),points=[];for(const x of[bounds.minX,bounds.maxX])for(const z of[bounds.minY,bounds.maxY])for(const y of[0,5]){const dx=x-aim.x,dy=y-aim.y,dz=z-aim.z;points.push({x:dx*.8-dz*.6,y:dx*(-29*24/(h*l))+dy*h/l+dz*(-29*32/(h*l))});}const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x)),minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y)),aspect=Math.max(.3,office.cw/office.ch),dock=guidedPreview&&office.cw>700?Math.min(office.cw<=1000?500:560,office.cw*.65):0,available=1-dock/office.cw;
  const studyFit = room === 'study' && document.body.dataset.studyControls === 'true';
@@ -89,7 +90,7 @@ function actions(){if(guidedPreview)return [];if(room==='library')return [['libr
  welcome:[['video','라이브 다시보기','놓친 내용 다시 보기',{x:-2,y:3,w:5,d:1,height:3}],['quiz','OX 퀴즈','02 · 안전한 AI 활용',{x:-6,y:11,w:3,d:2,height:2}],['level','AI 수준 확인','03 · 나에게 맞는 시작',{x:4,y:11,w:3,d:2,height:2}],['notices','공지사항','일정 · 수업 준비',{x:-2,y:18,w:6,d:1,height:1}],['basics','AI 기초 지식','쉬운 예시로 시작하기',{x:8,y:16,w:2,d:2,height:2}]],
  study:[['learning','수업','오늘의 실행',{x:books.x,y:books.y,w:books.width,d:.6,height:2}],['destination:office','내 AI 사무실','문으로 나가기',doorSpot('study')],['focus','앉아서 집중','타이머 열기',{...desk,w:2.8,d:1,height:1}],['feedback','동료 피드백','함께 더 나은 결과',furniture('study-low-shelf')]],
  office:[['office','업무 관리','요청 · 초안 · 검토',{x:25,y:16,w:4,d:2,height:1.2}],['destination:study','문샷 공부방','문으로 나가기',doorSpot('office')],['bots','내 AI 직원','연결 상태 확인',{x:21.8,y:12.3,w:1.6,d:1.4,height:1.5}]],
- }[room].filter(([id])=>!publicVisitor||id!=='live-video');}
+ }[room].filter(([id])=>(officeOpen||id!=='destination:office')&&(!publicVisitor||id!=='live-video'));}
 let contentTasks=null;
 let studyNameplate = null;
 let studyHostBoxes = [];
@@ -277,10 +278,12 @@ function setMarkers() {
   markers = visible.map(([id, label, hint, item]) => {
     const custom = contentTasks?.find(task => task.id === id && task.custom);
     const b = document.createElement('button');
+    const seated = id === 'focus' && office.campusAvatar?.studyPose === 'sit';
     const title = document.createElement('strong');
     const sub = document.createElement('small');
-    title.textContent = custom?.title ?? label;
-    sub.textContent = custom?.description ?? hint;
+    title.textContent = seated ? '앉아서 집중 그만하기' : custom?.title ?? label;
+    sub.textContent = seated ? '자리에서 일어나 이동하기' : custom?.description ?? hint;
+    if (id === 'focus') b.setAttribute('aria-pressed', String(seated));
     b.className = 'tour-hotspot';
     b.append(title, sub);
     b.setAttribute('aria-label', title.textContent);
@@ -293,6 +296,11 @@ function setMarkers() {
       keys.clear();
       target = null;
       office.campusAvatar.moving = false;
+      if (id === 'focus' && office.campusAvatar.studyPose === 'sit') {
+        leaveStudySeat();
+        root.focus({preventScroll:true});
+        return;
+      }
       if (id.startsWith('destination:')) send('destination', { id: id.split(':')[1] });
       else send('action', { id });
     };
@@ -305,7 +313,25 @@ function showRoom(id){if(!names[id]||!allowed(id))return;const previousRoom=room
 // The control hint shows when a room opens, then fades so it never covers the room's bottom buttons (staff QA 11-17).
 let hintTimer=0;function showStatusHint(){status.classList.remove('faded');clearTimeout(hintTimer);hintTimer=setTimeout(()=>status.classList.add('faded'),6000);}
 function free(p){if(room==='study'||room==='office'){const a=office.campusAvatar;return Plan.resolveCampusMovement(a,{x:p.x-a.x,y:p.y-a.y},room).position;}if(room==='live'&&!canWalkAtrium(office.campusAvatar,p))return null;const f=info[room],r=.25;return p.x>f.cx-f.w/2+r&&p.x<f.cx+f.w/2-r&&p.y>f.cy-f.d/2+r&&p.y<f.cy+f.d/2-r&&!obstacles[room].some(o=>p.x>o.x-r&&p.x<o.x+o.w+r&&p.y>o.y-r&&p.y<o.y+o.d+r)?p:null;}
-function move(dt){if(blocked||editing||document.hidden)return;const a=office.campusAvatar;let x=Number(keys.has('right'))-Number(keys.has('left')),y=Number(keys.has('down'))-Number(keys.has('up'));if(x||y){target=null;const length=Math.hypot(x,y);x/=length;y/=length;const v=view.moveVector(x,y);x=v.x;y=v.y;}else if(target){const dx=target.x-a.x,dy=target.y-a.y,d=Math.hypot(dx,dy);if(d<.15)target=null;else{x=dx/d;y=dy/d;}}a.moving=!!(x||y);if(!a.moving)return;a.studyPose=null;const before={x:a.x,y:a.y},step=dt*4;const px=free({x:a.x+x*step,y:a.y});if(px)Object.assign(a,px);const py=free({x:a.x,y:a.y+y*step});if(py)Object.assign(a,py);if(Math.hypot(a.x-before.x,a.y-before.y)<.001)target=null;a.jumpHeight=room==='live'?atriumHeightAt(a.x,a.y):0;a.yaw=Math.atan2(x,y);checkZone(a);}
+// Chairs are solid. Stand in the aisle behind the chair before walking.
+function leaveStudySeat() {
+  const actor = office.campusAvatar;
+  if (room !== 'study' || actor.studyPose !== 'sit') return;
+  Object.assign(actor, {y: actor.y + 1, studyPose: null, moving: false});
+  setMarkers();
+  budget.wake(performance.now());
+  office.draw();
+}
+function sitForStudy(seat) {
+  if (!seat) return;
+  Object.assign(office.campusAvatar, seat, {yaw: Math.PI, studyPose: 'sit', moving: false});
+  target = null;
+  keys.clear();
+  setMarkers();
+  budget.wake(performance.now());
+  office.draw();
+}
+function move(dt){if(blocked||editing||document.hidden)return;const a=office.campusAvatar;let x=Number(keys.has('right'))-Number(keys.has('left')),y=Number(keys.has('down'))-Number(keys.has('up'));if(x||y){target=null;const length=Math.hypot(x,y);x/=length;y/=length;const v=view.moveVector(x,y);x=v.x;y=v.y;}else if(target){const dx=target.x-a.x,dy=target.y-a.y,d=Math.hypot(dx,dy);if(d<.15)target=null;else{x=dx/d;y=dy/d;}}a.moving=!!(x||y);if(!a.moving)return;if(room==='study'&&a.studyPose==='sit')leaveStudySeat();a.studyPose=null;const before={x:a.x,y:a.y},step=dt*4;const px=free({x:a.x+x*step,y:a.y});if(px)Object.assign(a,px);const py=free({x:a.x,y:a.y+y*step});if(py)Object.assign(a,py);if(Math.hypot(a.x-before.x,a.y-before.y)<.001)target=null;a.jumpHeight=room==='live'?atriumHeightAt(a.x,a.y):0;a.yaw=Math.atan2(x,y);checkZone(a);}
 async function start(){if(started)return;started=true;try{/* campus-plan.js installs the renderer API, including its non-exported picking helpers. */window.CampusInterior=Interior;await import('../office/vendor/office.js');const {Office3D,CampusInstancedMesh,CampusSphereGeometry,CampusBasicMaterial,CampusWalkThree}=await import('../office/vendor/office3d.js');if(lunarCampus){
    const {finishCampusRoom}=await import('./campus-interior-finish.mjs');
    finishRoom=(group,id)=>finishCampusRoom(CampusWalkThree,group,id,()=>office.draw());
@@ -379,7 +405,7 @@ async function start(){if(started)return;started=true;try{/* campus-plan.js inst
  if(seatedEntry&&room==='study'&&allowed('study')){
    const seats=Plan.getStudySeats();
    const seat=seats.find(p=>!(office.studyCompanions||[]).some(other=>Math.hypot(p.x-other.x,p.y-other.y)<.55));
-   if(seat){Object.assign(office.campusAvatar,seat,{yaw:Math.PI,studyPose:'sit',moving:false});}
+   sitForStudy(seat);
  }
  if(entryFollow||officeIntro&&room==='office')view.set('third');configuringRoom=false;ready=true;paintScene();initialRoomSync=true;send('ready');}catch{firstDeskFrame?.finish();firstDeskFrame=null;
   // The renderer paints its own English failure text on the canvas; the host shows the Korean guidance instead.
@@ -390,7 +416,7 @@ window.addEventListener('message',e=>{const m=e.data;if(e.origin!==location.orig
   if (ready && room === 'study') office.draw();
   return;
  }
- if(m.type==='init'){if(!started){lunarCampus=p.lunarCampus===true;entryFollow=lunarCampus&&p.entryView==='third';seatedEntry=lunarCampus&&p.seatedEntry===true&&p.initialRoom==='study';document.body.dataset.lunarCampus=String(lunarCampus);document.body.dataset.studyControls=String(p.studyControls===true);guidedPreview=p.guidedPreview===true;document.body.dataset.guidedPreview=String(guidedPreview);if(guidedPreview){setOfficeIntro(p.officeIntro===true);currentRole='student';room=['welcome','office','live'].includes(p.initialRoom)?p.initialRoom:'welcome';guidedDemoPhase=p.demoPhase==='brief'?'brief':'result';if(typeof p.demoTitle==='string'&&p.demoTitle.trim())guidedDemoTitle=p.demoTitle.trim().slice(0,160);}publicVisitor=!guidedPreview&&p.visitor===true;operatorReview=p.operatorReview===true;devPresence=!guidedPreview&&p.devPresence===true;qaCrowd=devPresence&&p.qaCrowd===true;ambientCount=!guidedPreview&&[0,20,40,60].includes(p.ambientCount)?p.ambientCount:0;document.body.dataset.visitor=String(publicVisitor);if(publicVisitor&&devPresence){const seed=crypto.getRandomValues(new Uint32Array(1))[0];info.live={cx:0,cy:12,w:44,d:44,spawn:{x:(seed%9-4)*.9,y:27+((seed>>>8)%4)*.8}}};officeFirst=!guidedPreview&&p.studentOffice===true&&!publicVisitor&&!operatorReview;
+ if(m.type==='init'){if(!started){officeOpen=p.officeOpen!==false;lunarCampus=p.lunarCampus===true;entryFollow=lunarCampus&&p.entryView==='third';seatedEntry=lunarCampus&&p.seatedEntry===true&&p.initialRoom==='study';document.body.dataset.lunarCampus=String(lunarCampus);document.body.dataset.studyControls=String(p.studyControls===true);guidedPreview=p.guidedPreview===true;document.body.dataset.guidedPreview=String(guidedPreview);if(guidedPreview){setOfficeIntro(p.officeIntro===true);currentRole='student';room=['welcome','office','live'].includes(p.initialRoom)?p.initialRoom:'welcome';guidedDemoPhase=p.demoPhase==='brief'?'brief':'result';if(typeof p.demoTitle==='string'&&p.demoTitle.trim())guidedDemoTitle=p.demoTitle.trim().slice(0,160);}publicVisitor=!guidedPreview&&p.visitor===true;operatorReview=p.operatorReview===true;devPresence=!guidedPreview&&p.devPresence===true;qaCrowd=devPresence&&p.qaCrowd===true;ambientCount=!guidedPreview&&[0,20,40,60].includes(p.ambientCount)?p.ambientCount:0;document.body.dataset.visitor=String(publicVisitor);if(publicVisitor&&devPresence){const seed=crypto.getRandomValues(new Uint32Array(1))[0];info.live={cx:0,cy:12,w:44,d:44,spawn:{x:(seed%9-4)*.9,y:27+((seed>>>8)%4)*.8}}};officeFirst=!guidedPreview&&p.studentOffice===true&&!publicVisitor&&!operatorReview;
  if(!guidedPreview&&!publicVisitor&&['student','admin','waiting','expired','guest'].includes(p.role)){
   currentRole=p.role;
   if(allowed(p.initialRoom)){room=p.initialRoom;directEntry=true;}
@@ -406,7 +432,10 @@ window.addEventListener('message',e=>{const m=e.data;if(e.origin!==location.orig
  return;
 }if(m.type==='dev-visitor-state')meetup?.receive?.(p);if(m.type==='personal-office'){
  const seatsChanged=applyPersonalOffice(p);refreshDeskLabels();if(seatsChanged)office.draw();
-}if(m.type==='office-desks-clear'){deskJobs=[];deskLive=false;refreshDeskLabels();}if(m.type==='content-config'&&Array.isArray(p.tasks)){contentTasks=p.tasks.filter(t=>typeof t.id==='string'&&typeof t.title==='string'&&typeof t.description==='string');setMarkers();}if(m.type==='room'){if(!initialRoomSync||p.id!==room)showRoom(p.id);initialRoomSync=false;}if(m.type==='role'){currentRole=['guest','waiting','student','admin','expired'].includes(p.role)?p.role:'guest';if(!allowed(room))showRoom('live');meetup?.roleChanged();}if(m.type==='environment-open'&&['study','office'].includes(room))environment?.open();if(m.type==='blocked'){blocked=!!p.value;root.inert=blocked||environment?.isOpen()===true;layer.hidden=blocked;view.refresh();keys.clear();target=null;if(!blocked){budget.wake(performance.now());office.draw();if(!editing)root.focus({preventScroll:true});}}if(m.type==='sit'&&room==='study'){const p=Plan.getStudySeats()[0];Object.assign(office.campusAvatar,p,{studyPose:'sit',moving:false});target=null;keys.clear();office.draw();}if(m.type==='appearance'){office.campusIdentity={...office.campusIdentity,...appearance(p),displayId:String(p.nickname||'나 · 미리보기').slice(0,24)};office.draw();if(meetupWanted)void meetup?.join();}if(m.type==='progress'){office.campusIdentity={...office.campusIdentity,level:Number.isSafeInteger(p.level)?Math.max(0,Math.min(30,p.level)):0};root.dataset.level=String(office.campusIdentity.level);office.draw();}if(m.type==='camera'){view.set(p.mode);if(!guidedPreview)root.focus({preventScroll:true});}if(m.type==='appearance-open'&&!blocked){editor.open();send('editor',{open:true});}if(m.type==='appearance-result'){editor.result(p);if(p.ok){send('editor',{open:false});view.refresh();budget.wake(performance.now());office.draw();}}});
+}if(m.type==='office-desks-clear'){deskJobs=[];deskLive=false;refreshDeskLabels();}if(m.type==='content-config'&&Array.isArray(p.tasks)){contentTasks=p.tasks.filter(t=>typeof t.id==='string'&&typeof t.title==='string'&&typeof t.description==='string');setMarkers();}if(m.type==='room'){if(!initialRoomSync||p.id!==room)showRoom(p.id);initialRoomSync=false;}if(m.type==='role'){currentRole=['guest','waiting','student','admin','expired'].includes(p.role)?p.role:'guest';if(!allowed(room))showRoom('live');meetup?.roleChanged();}if(m.type==='environment-open'&&['study','office'].includes(room))environment?.open();if(m.type==='blocked'){blocked=!!p.value;root.inert=blocked||environment?.isOpen()===true;layer.hidden=blocked;view.refresh();keys.clear();target=null;if(!blocked){budget.wake(performance.now());office.draw();if(!editing)root.focus({preventScroll:true});}}if(m.type==='sit'&&room==='study'&&office.campusAvatar.studyPose!=='sit'){
+  const seat=Plan.getStudySeats().find(s=>!(office.studyCompanions||[]).some(other=>Math.hypot(other.x-s.x,other.y-s.y)<.55));
+  sitForStudy(seat);
+}if(m.type==='stand'){leaveStudySeat();}if(m.type==='appearance'){office.campusIdentity={...office.campusIdentity,...appearance(p),displayId:String(p.nickname||'나 · 미리보기').slice(0,24)};office.draw();if(meetupWanted)void meetup?.join();}if(m.type==='progress'){office.campusIdentity={...office.campusIdentity,level:Number.isSafeInteger(p.level)?Math.max(0,Math.min(30,p.level)):0};root.dataset.level=String(office.campusIdentity.level);office.draw();}if(m.type==='camera'){view.set(p.mode);if(!guidedPreview)root.focus({preventScroll:true});}if(m.type==='appearance-open'&&!blocked){editor.open();send('editor',{open:true});}if(m.type==='appearance-result'){editor.result(p);if(p.ok){send('editor',{open:false});view.refresh();budget.wake(performance.now());office.draw();}}});
 const direction=e=>({KeyW:'up',KeyA:'left',KeyS:'down',KeyD:'right',ArrowUp:'up',ArrowLeft:'left',ArrowDown:'down',ArrowRight:'right'}[e.code]);
 document.addEventListener('keydown',e=>{const d=direction(e);if(!d||blocked||editing||!ready||e.target.closest('button,input,textarea,select'))return;e.preventDefault();keys.add(d);budget.wake(performance.now());});document.addEventListener('keyup',e=>{keys.delete(direction(e));});window.addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{keys.clear();target=null;});
 root.addEventListener('pointerup',e=>{if(!ready||blocked||editing||!view.isClick()||e.button!==0)return;const rect=root.getBoundingClientRect();const mx=e.clientX-rect.left,my=e.clientY-rect.top,near=office.camera.position.clone().set(mx/office.cw*2-1,1-my/office.ch*2,-1).unproject(office.camera),far=office.camera.position.clone().set(mx/office.cw*2-1,1-my/office.ch*2,1).unproject(office.camera);if(officeIntro&&room==='office'&&guidedDemoPhase==='result'&&hitsIntroDesk(near,far,officeSeats)){
