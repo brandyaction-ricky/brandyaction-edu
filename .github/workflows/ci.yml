@@ -226,6 +226,18 @@ jobs:
             exit 0
           fi
 
+          if [ "$head_ref" = "release/moonshot-free-library-b910" ]; then
+            expected_main=b91086dd57f7c9cbeee4cd9c047073dadf3591ed
+            reviewed_payload=e7e10b4828ae6362817a44339bf765a6056444b4
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github/workflows supabase vercel.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "release/moonshot-live-perks-c062d958" ]; then
             expected_main=330b5878e61c2166b57d76bdc7f8888d6bf63602
             reviewed_payload=c6a38b48a61da9b6700bc472b2e587d632d0728c
