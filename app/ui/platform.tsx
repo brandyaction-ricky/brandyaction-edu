@@ -1115,6 +1115,7 @@ export function Platform({
               {section.key === "articles" && <AdminQuickFilter label="아티클 관리 구분" items={[{ value: 'content', label: '아티클 콘텐츠' }, { value: 'banner', label: '노출·무료강의 설정' }]} value={articleAdminTab} onChange={value => setArticleAdminTab(value as 'content' | 'banner')}/>}
               {section.key === "articles" && articleAdminTab === "banner" ? <ArticleBannerEditor key={JSON.stringify(object(rows("site_settings").find(row => row.key === "edu_article_banner"), "value"))} settings={rows("site_settings")} send={send} pending={pending} /> : <>{section.key === "articles" && <ArticleCategoryManager categories={rows("article_categories")} articles={rows("articles")} send={send} pending={pending} />}<AdminCatalog
                 key={section.key + scopeQuery}
+                canManageAiCohorts={user?.role === "admin"}
                 section={section}
                 data={data}
                 selection={selection}
