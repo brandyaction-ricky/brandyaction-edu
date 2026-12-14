@@ -3,6 +3,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getSupabasePublicConfig } from '@/lib/supabase/config';
 import { imagePreviewUrl } from '@/lib/qa-rules';
+import { columnTree } from '@/lib/os-articles';
 import { productDigitalSections, productMetadataFields, productResources } from '@/lib/product-metadata';
 import { PUBLIC_CACHE_SECONDS, PUBLIC_CACHE_TAG, PUBLIC_PAGE_SIZE, type PublicView } from '@/lib/public-platform-plan';
 import type { Row } from '@/lib/platform';
@@ -212,7 +213,9 @@ export async function readPublicPlatformDataUncached(view: PublicView, slug: str
     } }];
   } else if (view === 'article') {
     const result = await db.from('articles').select('id,slug,title,summary,content_type,content_blocks,video_url,published_at,cover_image_path,cover_image_alt,category_id').eq('status', 'published').eq('slug', slug).limit(1);
-    data.articles = rows(result).map(article);
+    // An OS column's html block goes out as allow-listed nodes (never as markup): whatever the row holds, readers get only that.
+    data.articles = rows(result).map(article).map(a => Array.isArray(a.content_blocks) ? { ...a, content_blocks: a.content_blocks.map((b: Row) =>
+      b?.type === 'html' ? { type: 'html', nodes: columnTree(String(b.html || '')) } : b) } : a);
     if (data.articles.length) {
       const related = await db.from('articles').select(articleCardColumns).eq('status', 'published').neq('id', data.articles[0].id).order('published_at', { ascending: false }).limit(2);
       data.articles.push(...rows(related).map(article));

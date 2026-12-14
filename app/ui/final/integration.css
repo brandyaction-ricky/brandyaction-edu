@@ -1536,3 +1536,13 @@ a.participant-day-card:hover {
 @media (max-width: 480px) {
   .edu-front .story-video-grid { grid-template-columns: 1fr; }
 }
+/* OS 칼럼 (html block in an article): diagrams keep their own colours instead of the icon stroke style; photos, the
+   YouTube embed and tables fit the reading column. */
+.edu-front .os-column svg { width: 100%; height: auto; max-width: 640px; fill: black; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; vertical-align: top; }
+.edu-front .os-column img { max-width: 100%; height: auto; border-radius: 8px; }
+.edu-front .os-column iframe { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }
+.edu-front .os-column figure { margin: 28px 0; }
+.edu-front .os-column figcaption { margin-top: 8px; color: var(--muted); font-size: var(--type-small); }
+.edu-front .os-column table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; }
+.edu-front .os-column th, .edu-front .os-column td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+.edu-front .os-column h1 { display: none; }
