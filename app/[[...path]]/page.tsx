@@ -54,7 +54,8 @@ export default async function Page({params,searchParams}:{params:Promise<{path?:
  // Crawlers read the server HTML: give public pages their name and summary before the client loads the rest.
  const item=['classes','articles'].includes(root)&&section?await publicItem(root,section):null;
  const ld=path.length===0?jsonLd([{'@context':'https://schema.org','@type':'WebSite',name:EDU_SITE_NAME,alternateName:brand.alternateName,url:SITE_URL+'/'},{'@context':'https://schema.org',...brand}])
-  :item&&!item.unlisted&&root==='classes'?jsonLd({'@context':'https://schema.org','@type':'Course',name:item.title,description:item.description||item.title,url:`${SITE_URL}/classes/${section}`,provider:brand}):null;
+  :item&&!item.unlisted&&root==='classes'?jsonLd({'@context':'https://schema.org','@type':'Course',name:item.title,description:item.description||item.title,url:`${SITE_URL}/classes/${section}`,provider:brand})
+  :item&&root==='articles'?articleLd(item.row.content_blocks):null;
  const platform=classroomCampus?<Platform path={path} user={null} classroomCampus={classroomCampus}/>:item||ld?<>{ld}<Platform path={path} user={null} preview={item?{title:item.title,summary:item.description}:undefined}/></>:<Platform path={path} user={null}/>;
  if (!path.length && (await import('@/lib/home-consultation-enabled')).homeConsultationEnabled()) {
   const { PublicHomeConsultation } = await import('@/app/ui/final/home-consultation');
@@ -73,7 +74,7 @@ const SITE_URL = 'https://brandyaction-edu.com';
 // One read per request for both the metadata and the page body (React cache).
 const publicItem = cache(async (kind: string, slug: string) => {
  const isCourse = kind === 'classes';
- const {data} = await (await createClient()).from(isCourse?'courses':'articles').select(isCourse?'title,summary,seo_title:metadata->>seo_title,seo_description:metadata->>seo_description,is_listed:metadata->is_listed,thumbnail_url:metadata->>thumbnail_url,thumbnailUrl:metadata->>thumbnailUrl':'title,summary').eq('slug',slug).eq('status','published').maybeSingle();
+ const {data} = await (await createClient()).from(isCourse?'courses':'articles').select(isCourse?'title,summary,seo_title:metadata->>seo_title,seo_description:metadata->>seo_description,is_listed:metadata->is_listed,thumbnail_url:metadata->>thumbnail_url,thumbnailUrl:metadata->>thumbnailUrl':'title,summary,content_blocks').eq('slug',slug).eq('status','published').maybeSingle();
  if (!data) return null;
  const row = data as unknown as {title:string;summary?:string;seo_title?:string;seo_description?:string;is_listed?:boolean|string};
  return {
@@ -83,6 +84,8 @@ const publicItem = cache(async (kind: string, slug: string) => {
   unlisted: isCourse && row.is_listed === false,
  };
 });
+// OS 칼럼 carry their own schema.org objects (Article, FAQPage …) in the html block.
+const articleLd = (blocks: unknown) => { const ld = Array.isArray(blocks) ? blocks.flatMap(b => b?.type === 'html' && Array.isArray(b.jsonLd) ? b.jsonLd : []) : []; return ld.length ? jsonLd(ld.length === 1 ? ld[0] : ld) : null; };
 const jsonLd = (value: unknown) => <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(value).replace(/</g, '\\u003c')}}/>;
 const brand = {'@type': 'EducationalOrganization', name: EDU_SITE_NAME, alternateName: ['BrandyAction EDU', '브랜디액션 에듀'], url: SITE_URL + '/'};
 

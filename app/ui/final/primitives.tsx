@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
+import type { ColumnNode } from "@/lib/os-articles";
 import type { DigitalContentSection, ProductResource } from "@/lib/product-metadata";
 import { catalogTitle, courseAvailability, courseSchedule } from '@/lib/course-catalog';
 import catalogStyles from './course-catalog.module.css';
@@ -245,12 +246,27 @@ export function Video({ url }: { url: string }) {
     </a>
   ) : null;
 }
+const REACT_ATTRS: Record<string, string> = { class: "className", colspan: "colSpan", rowspan: "rowSpan", allowfullscreen: "allowFullScreen", referrerpolicy: "referrerPolicy" };
+function columnNodes(nodes: ColumnNode[]): ReactNode[] {
+  return nodes.map((node, i) => {
+    if (typeof node === "string") return node;
+    const [tag, attrs, children] = node, props: Record<string, unknown> = { key: i };
+    for (const [name, value] of Object.entries(attrs)) {
+      const key = REACT_ATTRS[name.toLowerCase()] ?? (/^(aria|data)-/.test(name) ? name : name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()));
+      props[key] = key === "allowFullScreen" ? true : value;
+    }
+    return createElement(tag, props, ...columnNodes(children));
+  });
+}
 export function Blocks({ value }: { value: unknown }) {
   return (
     <div className="article-body">
       {(Array.isArray(value) ? value : []).map((b, i) => {
         const content = String(b.text || b.content || b.body || "");
-        return b.type === "heading" ? (
+        return b.type === "html" ? (
+          // OS 칼럼: allow-listed nodes from the server (lib/public-platform-data.ts), drawn as React elements.
+          <div key={i} className="os-column">{columnNodes(Array.isArray(b.nodes) ? b.nodes : [])}</div>
+        ) : b.type === "heading" ? (
           <h2 key={i}>{content}</h2>
         ) : b.type === "image" && safeUrl(b.url || b.src) ? (
           <img
