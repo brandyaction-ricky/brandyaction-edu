@@ -1,0 +1,23 @@
+.ai-usage .ai-cohorts { padding-top: 18px; gap: 0; color: #212b39; overflow-wrap: anywhere; }
+.ai-cohorts p { margin: 0; font-size: 14px; line-height: 1.65; color: #45556a; }
+.edu-admin .ai-cohorts .admin-button { min-height: 44px; min-width: 76px; justify-content: center; gap: 6px; white-space: nowrap; }
+.ai-cohort-confirm > div { display: flex; align-items: center; gap: 10px; }
+.ai-cohort-tools { margin: 14px 0; }
+.edu-admin .admin-control-row.ai-cohort-tools > .admin-field { flex: 1 1 168px; max-width: 420px; }
+.edu-admin .admin-control-row.ai-cohort-tools > .admin-field > input.admin-input,
+.edu-admin .admin-control-row.ai-cohort-tools > button.admin-button { height: 48px; min-height: 48px; }
+.ai-cohort-item { padding: 12px 0; border-top: 1px solid #e2e5e9; }
+.ai-cohort-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 14px; font-size: 15px; }
+.ai-cohort-row > span { padding: 4px 10px; border-radius: 20px; font-size: 13px; font-weight: 600; color: #495466; background: #eef1f5; }
+.ai-cohort-row .is-on { color: #116046; background: #e1f5ed; }
+.ai-cohort-confirm { display: grid; gap: 8px; background: #f5f7fa; border-radius: 10px; margin-top: 10px; padding: 16px; }
+.ai-cohort-confirm > div { justify-content: flex-end; flex-wrap: wrap; }
+.ai-cohort-item [role=status] { color: #116046; }
+.ai-cohorts [role=alert] { margin-top: 12px; color: #ab1b2b; }
+@media (max-width: 560px) {
+  .ai-cohort-row { grid-template-columns: 1fr auto; gap: 8px; }
+  .ai-cohort-row strong { grid-column: 1/-1; }
+  .ai-cohort-row > span { justify-self: start; }
+  .ai-cohort-confirm { padding: 12px; }
+  .edu-admin .ai-cohort-tools input.admin-input { padding-inline: 8px; font-size: 16px; }
+}
