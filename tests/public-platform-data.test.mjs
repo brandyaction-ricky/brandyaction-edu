@@ -38,6 +38,7 @@ function harness(fixtures = {}) {
     if (name === '@/lib/supabase/admin') return { createAdminClient: () => db };
     if (name === '@/lib/supabase/config') return { getSupabasePublicConfig: () => ({ publicUrl: 'https://db.example', publishableKey: 'public-test' }) };
     if (name === '@/lib/qa-rules') return { imagePreviewUrl: value => value };
+    if (name === '@/lib/os-articles') return { columnTree: value => [`clean:${value}`] };
     if (name === '@/lib/product-metadata') return { productMetadataFields: ['detail_html', 'cta_url'], productResources: () => [], productDigitalSections: () => [] };
     if (name === '@/lib/public-platform-plan') return { PUBLIC_CACHE_SECONDS: 30, PUBLIC_CACHE_TAG: 'edu-public-content', PUBLIC_PAGE_SIZE: 12 };
     if (name === '@/lib/course-catalog') return catalogModule.exports;
@@ -148,4 +149,10 @@ test('home omits broken product banners but retains valid product and external l
  const read=fixture.calls.find(x=>x.table==='courses'&&x.filters.some(([key])=>key==='slug'));
  assert.ok(read.filters.some(([key,value])=>key==='status'&&value==='published'));
  assert.ok(read.filters.some(([key,value])=>key==='archived_at'&&value===null));
+});
+
+test('an article page sends OS column html blocks as sanitized nodes and leaves other blocks alone', async () => {
+  const page = harness({ articles: [{ id: 'a1', slug: 'col', content_blocks: [{ type: 'html', html: '<p>x</p><script>1</script>', jsonLd: [{ '@type': 'Article' }] }, { type: 'paragraph', text: '본문' }] }] });
+  const result = await page.read('article', 'col', '', 1, '', '');
+  assert.deepEqual(result.data.articles[0].content_blocks, [{ type: 'html', nodes: ['clean:<p>x</p><script>1</script>'] }, { type: 'paragraph', text: '본문' }]);
 });
