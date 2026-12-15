@@ -41,6 +41,7 @@ const server = createServer((request,response)=>{
   if(url.pathname==='/ad-controls-test'){
     response.setHeader('Content-Type','text/html');response.end('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ad controls fixture</title><link rel="stylesheet" href="/ad-controls-app.css"></head><body><div id="root"></div><script type="module" src="/ad-controls-app.js"></script></body></html>');return;
   }
+  if(/^\/live-feedback\/drive-[1-6]\.jpeg$/.test(url.pathname)){response.setHeader('Content-Type','image/jpeg');response.end(readFileSync(resolve('public'+url.pathname)));return;}
   if(url.pathname==='/edu-push-sw.js'){response.setHeader('Content-Type','application/javascript');response.setHeader('Cache-Control','no-store');response.end(readFileSync(resolve('public/edu-push-sw.js')));return;}
   if(/^\/icons\/edu-(192|512|maskable-512|badge-96|apple-180)\.png$/.test(url.pathname)){response.setHeader('Content-Type','image/png');response.end(readFileSync(resolve('public'+url.pathname)));return;}
   if(/^\/installation-guide\/(ios-share|ios-add|android-menu|android-confirm)\.svg$/.test(url.pathname)){response.setHeader('Content-Type','image/svg+xml');response.end(readFileSync(resolve('public'+url.pathname)));return;}

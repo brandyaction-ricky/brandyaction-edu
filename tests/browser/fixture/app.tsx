@@ -54,6 +54,7 @@ import { MissionIntegrityFixture } from './mission-integrity';
 import { MemberOperationsFixture, RetainedMemberDialogFixture } from './member-operations';
 import { SubmissionReviewFixture } from './submission-review';
 import { ProductSaleFixture } from './product-sale';
+import { LiveFixture } from './live-feedback';
 import { ProductCountdownFixture } from './product-countdown';
 import { HomeHero } from '../../../app/ui/final/home-hero';
 import { AdminComponentsFixture } from './admin-components';
@@ -196,7 +197,7 @@ const fixture = path === '/analytics-test' ? <div className="edu-admin" style={{
     ? <ProductHtmlCtaFixture/>
     : <div className="edu-admin" style={{padding:24,minHeight:'180vh'}}>{path.startsWith('/marketing-qa-test') ? <MarketingQaFixture/> : path.startsWith('/copy-links-test') ? <><RecruitmentLinks period="sample" version={2}/><WebinarManagement period="sample" courses={[{id:'22222222-2222-4222-8222-222222222222',title:'합성 무료 교육',category:'free',list_price:0,status:'published'}]} cohorts={[]}/></> : path.startsWith('/delivery-test') ? <RecruitmentDelivery code="33333333-3333-4333-8333-333333333333"/> : path.startsWith('/templates-admin-test') ? <AdminWorkflows section="templates" data={{crm_templates:[],crm_delivery_state:[{id:'delivery',enabled:false,configured:false}]}} pending={false} send={async body=>{const r=await fetch('/api/platform/workflows',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('저장 실패');return r.json();}}/> : path.startsWith('/webinar-test') ? <WebinarRegistration code="11111111-1111-4111-8111-111111111111" channel="organic"/> : path.startsWith('/webinar-admin-test') ? <WebinarManagement workspace={new URLSearchParams(location.search).has("workspace")} period="sample" courses={[{id:'22222222-2222-4222-8222-222222222222',title:'합성 무료 교육',category:'free',list_price:0,status:'published'}]} cohorts={[]}/> : path.startsWith('/admin/conversion') ? <ConversionFixture/> : <><BoundaryFixture/><LandingAdmin/></>}</div>;
 const publicScreen = new URLSearchParams(location.search).get('publicScreen');
-createRoot(document.getElementById('root')!).render(<StrictMode>{path === '/edition-publish-test' ? <CurriculumEditionPublisher course="course" data={{
+createRoot(document.getElementById('root')!).render(<StrictMode>{path === '/live-feedback-test' ? <LiveFixture/> : path === '/edition-publish-test' ? <CurriculumEditionPublisher course="course" data={{
   cohorts:[{id:'four',course_id:'course',name:'가상 4기'},{id:'five',course_id:'course',name:'가상 5기'}],
   curriculum_weeks:[{id:'week',course_id:'course',week_number:6,is_published:true}],
   curriculum_lessons:[{id:'lesson',week_id:'week',day_number:2,title:'질문 수집',is_published:true}],

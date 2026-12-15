@@ -1064,6 +1064,7 @@ export function Platform({
               description={section.key === "members" ? "회원별 미션 제출 및 승인 현황을 관리합니다." : sectionDescription[section.key]}
               eyebrow={adminSectionEyebrow(section.group, section.key)}
             >
+              {section.key === "customers" && <AdminLinkButton href="/admin/live-feedback">피드백 라이브 신청 내역</AdminLinkButton>}
               {section.key === "customers" && (
                 <AdminButton
                   variant="outline"

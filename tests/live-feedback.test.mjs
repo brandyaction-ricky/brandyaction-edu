@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import { transformSync } from 'esbuild';
+
+function load(file, imports = {}) {
+  const mod = { exports: {} };
+  const code = transformSync(readFileSync(file, 'utf8'), { loader: 'tsx', format: 'cjs', jsx: 'automatic' }).code;
+  new Function('module', 'exports', 'require', code)(mod, mod.exports, id => {
+    assert.ok(id in imports, id);
+    return imports[id];
+  });
+  return mod.exports;
+}
+const rules = load('lib/live-feedback.ts');
+const member = { id: randomUUID(), role: 'student' };
+const platform = load('lib/platform-rules.ts');
+const access = load('lib/live-feedback-access.ts', {
+  './platform-rules': platform,
+  './alumni-access': load('lib/alumni-access.ts', { './platform-rules': platform }),
+});
+const enrollment = {
+  id: 'valid', user_id: member.id, status: 'active', course_id: 'paid', cohort_id: 'current',
+  courses: { id: 'paid', category: 'paid_class' },
+  cohorts: { id: 'current', course_id: 'paid', status: 'active' },
+};
+function enrollmentReader(rows) {
+  return load('lib/live-feedback-server.ts', {
+    'server-only': {}, './live-feedback-access': access,
+    './supabase/admin': { createAdminClient: () => ({ from: table => {
+      assert.equal(table, 'enrollments');
+      return {
+        select(columns) { assert.match(columns, /courses!inner/); return this; },
+        eq(key, value) { if (key === 'user_id') assert.equal(value, member.id); return this; },
+        is() { return { data: rows, error: null }; },
+      };
+    } }) },
+  });
+}
+const form = {
+  request_id: randomUUID(), funnel_status: '광고 → 상담', funnel_metrics: '광고 500 → 상담 모름',
+  creative_urls: ['https://drive.google.com/file/d/demo/view?usp=sharing', 'https://drive.google.com/drive/folders/test'],
+  product_package: '기본 3만원', question: '첫 문의를 늘리려면?', landing_url: 'https://example.test',
+  show_channel: false, show_brand: true, show_face: false, show_metrics: false, allow_clips: false,
+  edit_consent: true, privacy_consent: true, consent_version: rules.feedbackConsentVersion,
+};
+function send(user, client, body = form, origin = 'https://edu.test', rows = [enrollment]) {
+  const { POST } = load('app/api/live-feedback/route.ts', {
+    '@/lib/server-auth': { getAuthenticatedUser: async () => user },
+    '@/lib/supabase/admin': { createAdminClient: () => client },
+    '@/lib/live-feedback': rules,
+    '@/lib/live-feedback-server': enrollmentReader(rows),
+  });
+  return POST(new Request('https://edu.test/api/live-feedback', {
+    method: 'POST', headers: { origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }));
+}
+
+test('feedback rejects untrusted submissions before writing', async () => {
+  assert.equal((await send(null)).status, 401);
+  assert.equal((await send(member, null, form, 'https://elsewhere.test')).status, 403);
+  for (const change of [
+    { funnel_status: '  ' }, { funnel_metrics: '\n' }, { funnel_metrics: 'x'.repeat(1501) },
+    { creative_urls: 'bad' }, { creative_urls: Array(11).fill(form.creative_urls[0]) },
+    ...['https://drive.google.com.evil.test/file/d/abc', 'https://drive.google.com/', 'https://drive.google.com@evil.test/file/d/abc',
+      'https://drive.google.com/drive/home','http://drive.google.com/file/d/demo/view', null].map(url => ({ creative_urls: [...form.creative_urls, url] })),
+    { product_package: {} }, { product_package: 'x'.repeat(1501) }, { question: 'a'.repeat(1501) }, { landing_url: 'javascript:void(0)' },
+    { landing_url: 'https://admin:secret@example.test' }, { landing_url: 'https:example.test' },
+    { privacy_consent: false }, { edit_consent: false }, { allow_clips: 'true' }, { show_face: 1 },
+    { consent_version: 'old' }, { request_id: 'fake' },
+  ]) assert.equal((await send(member, null, { ...form, ...change })).status, 400);
+  assert.equal(Object.hasOwn(rules.feedbackInput({ ...form, audience: 'graduate' }), 'audience'), false);
+});
+
+test('the server rechecks enrollment even when a client claims to be a student', async () => {
+  const graduate = { ...enrollment, id: 'prior', cohort_id: 'prior', cohorts: { ...enrollment.cohorts, id: 'prior', status: 'completed' } };
+  for (const rows of [[], ...[
+    { courses: { id: 'paid', category: 'free' } }, { courses: { id: 'paid', category: 'digital' } },
+    { status: 'refunded' }, { revoked_at: '2026-01-01' }, { status: 'expired' }, { user_id: randomUUID() },
+    { access_starts_at: '2099-01-01' }, { access_ends_at: '2001-01-01' },
+    { cohorts: { ...enrollment.cohorts, status: 'cancelled' } },
+    { cohorts: { ...enrollment.cohorts, course_id: 'other' } },
+  ].map(change => [{ ...enrollment, ...change }])]) {
+    const result = await send(member, null, { ...form, audience: 'student' }, undefined, rows);
+    assert.equal(result.status, 403);
+  }
+  assert.equal((await send({ ...member, role: 'staff' }, null)).status, 403);
+  assert.equal(await enrollmentReader([graduate]).readFeedbackAudience(member), 'graduate');
+  assert.equal(await enrollmentReader([graduate, enrollment]).readFeedbackAudience(member), 'student');
+});
+
+test('only members operators can query the inbox', async () => {
+  for (const allowed of [false, true]) {
+    let reads = 0;
+    const query = { select() { return this; }, eq() { return this; }, order() { return this; },
+      range(start, end) { reads++; assert.deepEqual([start,end], [20,40]); return { data: [] }; } };
+    const page = load('app/admin/live-feedback/page.tsx', {
+      'react/jsx-runtime': { jsx: (_, props) => props },
+      'next/navigation': { notFound() { throw Error('not found'); } },
+      './feedback-inbox': {},
+      '@/lib/operator-permissions': { getOperatorUser: async (scope, account) => {
+        assert.equal(scope, 'members'); assert.equal(account, member); return allowed;
+      } },
+      '@/lib/server-auth': { getAuthenticatedUser: async () => member },
+      '@/lib/supabase/admin': { createAdminClient: () => ({ from: () => query }) },
+    }).default;
+    const result = page({ searchParams: Promise.resolve({ page: '2' }) });
+    if (allowed) assert.deepEqual((await result).entries, []);
+    else await assert.rejects(result, /not found/);
+    assert.equal(reads, Number(allowed));
+  }
+});
+
+test('route saves choices once, rejects direct client reads and deletes on auth erasure', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth; create table auth.users (id uuid primary key);
+      create table public.profiles (id uuid primary key);
+      insert into auth.users values ('${member.id}'); insert into public.profiles values ('${member.id}');`);
+    await db.exec(readFileSync('supabase/migrations/20261215112557_live_feedback_applications.sql', 'utf8'));
+    await db.exec('set role service_role');
+    const client = { from(table) {
+      assert.equal(table, 'edu_live_feedback_applications');
+      return { async upsert(row, options) {
+        assert.deepEqual(options, { onConflict: 'user_id,request_id', ignoreDuplicates: true });
+        const keys = Object.keys(row);
+        await db.query('insert into edu_live_feedback_applications (' + keys.join() + ') values (' +
+          keys.map((_, i) => '$' + (i + 1)).join() + ') on conflict (user_id,request_id) do nothing', Object.values(row));
+        return { error: null };
+      } };
+    } };
+    assert.equal((await send(member, client, { ...form, audience: 'graduate', user_id: randomUUID() })).status, 200);
+    assert.equal((await send(member, client, { ...form, show_face: true })).status, 200);
+    const sql = 'select * from edu_live_feedback_applications';
+    const { rows } = await db.query(sql);
+    assert.equal(rows.length, 1);
+    assert.deepEqual(rows[0], { ...form, audience: 'student', user_id: member.id, created_at: rows[0].created_at });
+    const minimal = { ...form, request_id: randomUUID(), question: undefined, product_package: undefined,
+      creative_urls: undefined, landing_url: undefined };
+    assert.equal((await send(member, client, minimal)).status, 200);
+    const minimalRow = (await db.query(sql + ' where request_id = $1', [minimal.request_id])).rows[0];
+    assert.deepEqual(minimalRow.creative_urls, []);
+    for (const field of ['question', 'landing_url', 'product_package']) assert.equal(minimalRow[field], '');
+    for (const role of ['anon','authenticated']) {
+      await db.exec('set role ' + role);
+      await assert.rejects(db.query(sql), /permission denied/);
+      await assert.rejects(db.query('insert into edu_live_feedback_applications default values'), /permission denied/);
+    }
+    await db.exec('reset role; delete from auth.users');
+    assert.equal((await db.query(sql)).rows.length, 0);
+  } finally { await db.close(); }
+});

@@ -37,6 +37,8 @@ import {
   type User,
 } from "@/lib/platform";
 import { hasLearningAccess } from "@/lib/platform-rules";
+import { feedbackAudienceFor } from '@/lib/live-feedback-access';
+import liveBannerStyles from './next-class-banner.module.css';
 import { isGraduate } from '@/lib/alumni-access';
 import { cohortLessonVisible, cohortWeekVisible } from '@/lib/cohort-curriculum-visibility';
 import {
@@ -266,6 +268,10 @@ function ArticleShortcut({ data }: { data: Data }) {
   </>;
 }
 
+function hasFeedbackAccess(user: User, data: Data) {
+  return Boolean(feedbackAudienceFor(user, rows(data, 'enrollments'), rows(data, 'courses'), rows(data, 'cohorts')));
+}
+
 function Dashboard({
   data,
   user,
@@ -405,6 +411,13 @@ function Dashboard({
       </div>
       {blockLearningEnabled && e && <CurriculumEditionLink enrollment={e.id} label={t(rows(data, "cohorts").find(c => c.id === e.cohort_id), "name")}/>}
       {blockLearningEnabled && (!active.length || participating.length > 0) && <MemberLearningCare feedbackOnly key={user.id} excludeEnrollments={active.filter(item => !participating.includes(item)).map(item => item.id)}/>}
+      {hasFeedbackAccess(user, data) && <section className={liveBannerStyles.banner} aria-label="수강생 피드백 라이브">
+        <div>
+          <h2>수강생 피드백 라이브</h2>
+          <p>수강생 전용 라이브에서 내 사업의 퍼널과 광고 소재, 랜딩페이지를 함께 살펴봐요.</p>
+        </div>
+        <Link className="btn primary" href="/live-feedback">피드백 신청하기 <ArrowRight /></Link>
+      </section>}
       <DiagnosisEntry key={user.id}/>
       <details className={memberTheme.statsDetails}><summary>학습 현황과 혜택</summary>
       <div className="member-stats">
@@ -1319,6 +1332,7 @@ export function MemberViews({
             </details>}
           </div>
           {(active.length > 0 || hasMemberResources(data)) && <nav className={memberTheme.classTools} aria-label="수강 관리">
+            {hasFeedbackAccess(user, data) && <Link href="/live-feedback">수강생 피드백 라이브 신청</Link>}
             {hasMemberResources(data) && <Link href="/my/resources">수강 자료·구매 파일 받기</Link>}
             {active.length > 0 && <Link href="/my/missions">내 미션 확인</Link>}
             {user.role === 'student' && active.some(enrollment => rows(data, 'courses').some(course =>
