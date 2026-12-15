@@ -138,9 +138,16 @@ export async function readMemberPlatformData(userId: string, view: MemberView, e
   // Include unpublished positions for stable numbering, but never return their rows.
   const weekIds = (data.curriculum_weeks || []).length ? (weeks || []).filter(week => !week.archived_at).map(week => week.id) : [];
   const sessionIds = liveSessions.map(session => session.id);
-  const [lessons, sessionContents] = await Promise.all([
+  // Use the authenticated owner's single active enrollment, never the route id
+  // directly. Personal practice must not be added to official lesson_progress.
+  const learner = view === 'learn' ? active.find(row => row.id === enrollmentId && row.user_id === userId) : undefined;
+  const personal = learner && isGraduate(learner, courses?.find(row => row.id === learner.course_id), cohorts?.find(row => row.id === learner.cohort_id));
+  const [lessons, sessionContents, practice] = await Promise.all([
     weekIds.length ? (async () => readCurriculumRows((from, to) => admin.from('curriculum_lessons').select('id,week_id,day_number,title,description,content_type,duration_label,is_preview,is_published,display_order,archived_at').in('week_id', weekIds).order('display_order').order('id').range(from, to), '학습'))() : null,
     sessionIds.length ? (async () => checked(await db.from('cohort_session_contents').select('session_id,live_url,replay_url').in('session_id', sessionIds).limit(limit), '라이브 주소'))() : null,
+    personal && weekIds.length ? readCurriculumRows((from, to) => admin.from('edu_alumni_practice_drafts')
+      .select('lesson_id').eq('enrollment_id', learner.id).order('lesson_id').order('revision').range(from, to),
+      '개인 학습 기록').catch(() => null) : undefined,
   ]);
   if (lessons) {
     const days = curriculumDayNumbers({ curriculum_weeks: weeks || [], curriculum_lessons: lessons });
@@ -151,6 +158,16 @@ export async function readMemberPlatformData(userId: string, view: MemberView, e
       .select('cohort_id,lesson_id,is_published').in('cohort_id', activeCohorts).in('lesson_id', publishedLessons.map(lesson => lesson.id)).limit(limit), '기수별 학습 공개') : [];
     data.curriculum_lessons = checked({ data: publishedLessons.filter(lesson => activeCohorts.some(cohortId => cohortLessonVisible(data, cohortId, lesson)))
       .map(lesson => ({ ...lesson, curriculum_day_number: days.get(lesson.id) })), error: null }, '학습');
+  }
+  if (learner && practice !== undefined) {
+    if (practice === null) {
+      // The reading surface remains available if only the personal count failed.
+      data.alumni_progress_unavailable = [{ id: learner.id }];
+    } else {
+      const saved = new Set(practice.map(row => row.lesson_id));
+      data.alumni_practice_lessons = (data.curriculum_lessons || []).filter(row => saved.has(row.id))
+        .map(row => ({ id: row.id, enrollment_id: learner.id }));
+    }
   }
   if (view === 'learn' && process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED !== 'true' && active.length && data.curriculum_lessons?.length) {
     const enrollment = active[0];

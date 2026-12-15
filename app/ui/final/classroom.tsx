@@ -88,6 +88,7 @@ export function Classroom({
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
   }, [lessonPathId, room]);
+  const [practicedHere, setPracticedHere] = useState<string[]>([]);
   const [completedHere, setCompletedHere] = useState<string[]>([]);
   const enrollment = (data.enrollments || []).find(
     (e) => e.id === path[1] && hasLearningAccess(e),
@@ -120,9 +121,6 @@ export function Classroom({
     .filter((w) => w.course_id === course?.id && cohortWeekVisible(data,String(enrollment.cohort_id),w))
     .sort((a, b) => num(a, "week_number") - num(b, "week_number"));
   const allLessons = enrollmentLessons(data, enrollment);
-  if (graduate && !room && !allLessons.some(item => item.id === lessonPathId)) {
-    return loading ? <p role="status">목차를 불러오고 있습니다.</p> : <AlumniContents notices={notices.data?.notices} retryNotice={noticeError} data={data} enrollment={enrollment} lessons={allLessons}/>;
-  }
   const selectedId = allLessons.find(item => item.id === path[2])?.id || allLessons[0]?.id;
   const selectedGate = progression.lessons?.find(item => item.lessonId === selectedId);
   const lessonDay = (id: string, fallback: number) => progression.lessons?.find(item => item.lessonId === id)?.dayNumber ?? (allLessons.some(item => item.id === id) ? curriculumDay(data, allLessons.find(item => item.id === id)) : fallback);
@@ -142,6 +140,19 @@ export function Classroom({
     ...complete.map(p => String(p.lesson_id)),
     ...completedHere.filter(key => key.startsWith(`${enrollment.id}:`)).map(key => key.slice(enrollment.id.length + 1)),
   ]);
+  const recorded = new Set(completedIds);
+  const progressUnavailable = graduate && data.alumni_progress_unavailable?.some(row => row.id === enrollment.id);
+  if (graduate) {
+    for (const row of data.alumni_practice_lessons || []) {
+      if (row.enrollment_id === enrollment.id) recorded.add(row.id);
+    }
+    for (const item of allLessons) {
+      if (practicedHere.includes(`${enrollment.id}:${item.id}`)) recorded.add(item.id);
+    }
+  }
+  if (graduate && !room && !allLessons.some(item => item.id === lessonPathId)) {
+    return loading ? <p role="status">목차를 불러오고 있습니다.</p> : <AlumniContents recorded={recorded} notices={notices.data?.notices} retryNotice={noticeError} data={data} enrollment={enrollment} lessons={allLessons}/>;
+  }
   const done = completedIds.has(String(lesson?.id)),
     current = lessons.findIndex((l) => l.id === lesson?.id);
   const preservedIds = new Set((data.preserved_lesson_access || []).map(row => String(row.lesson_id)));
@@ -293,7 +304,7 @@ export function Classroom({
           <div>
             <h1>{t(course, "title")}</h1>
             <p className="meta">
-              {t(cohort, "name")} · {completedIds.size}개 학습 완료
+              {t(cohort, "name")} · {graduate ? "개인 학습" : `${completedIds.size}개 학습 완료`}
             </p>
           </div>
           <Link className="btn small" href="/my/classes">
@@ -341,13 +352,13 @@ export function Classroom({
                       href={lessonStartHref(l.id)}
                       onClick={event => { if (!canOpen(l.id)) event.preventDefault(); else { noticeSelection.clear(); setNavOpen(false); } }}
                     >
-                      {completedIds.has(l.id) ? (
+                      {recorded.has(l.id) ? (
                         <Check />
                       ) : (
                         <Play />
                       )}
                       <div>
-                        <span className="meta">{lessonLabel(l.id, num(l, "day_number"))}{!canOpen(l.id) ? ' · 잠김' : ''}</span>
+                        <span className="meta">{lessonLabel(l.id, num(l, "day_number"))}{!canOpen(l.id) ? ' · 잠김' : graduate && recorded.has(l.id) ? ' · 학습 기록 있음' : ''}</span>
                         <b>{t(l, "title")}</b>
                         {blockLearningEnabled && <LessonTag label={progression.lessons?.find(gate => gate.lessonId === l.id)?.tagLabel} />}
                       </div>
@@ -361,7 +372,9 @@ export function Classroom({
             <NoticeArticle imageBase={'/api/platform/outline-notices?enrollment='+enrollment.id} notice={selectedNotice} back={noticeSelection.back}/>
           </div>}
           <div id={selectedNotice ? undefined : 'classroom-lesson-body'} className="learning-content" role="region" aria-label="수업 본문" tabIndex={-1} hidden={!!selectedNotice}>
-            {!room && <LearningProgress complete={lessons.filter(l => completedIds.has(l.id)).length} total={lessons.length} label="현재 공개된 학습 진도"/>}
+            {!room && (progressUnavailable
+              ? <p role="status">개인 학습 진도를 불러오지 못했습니다. 수업은 계속 볼 수 있어요.</p>
+              : <LearningProgress complete={lessons.filter(l => recorded.has(l.id)).length} total={lessons.length} personal={graduate} label={graduate ? "내 학습 진도" : "현재 공개된 학습 진도"}/>)}
             {lesson && canOpen(lesson.id) ? (
               <>
                 {graduate && !room && <AlumniReadingPosition enrollment={enrollment.id} lesson={lesson.id}/>}
@@ -371,7 +384,7 @@ export function Classroom({
                   <div className="flex gap8">
                     <Badge>{lessonLabel(lesson.id, num(lesson, "day_number"))}</Badge>
                     <Badge color={done ? "green" : ""}>
-                      {done ? "학습 완료" : graduate ? "열람 가능" : "학습 중"}
+                      {done ? "학습 완료" : graduate ? recorded.has(lesson.id) ? "개인 학습 기록됨" : "열람 가능" : "학습 중"}
                     </Badge>
                     <span className="meta">{t(lesson, "duration_label")}</span>
                   </div>
@@ -380,7 +393,12 @@ export function Classroom({
                   {done && Boolean(complete.find(progress => progress.lesson_id === lesson.id)?.completed_at) && <p className="lesson-completed-at">완료한 날 · {date(complete.find(progress => progress.lesson_id === lesson.id)?.completed_at)}</p>}
                   {!room && <a className="link" href="#lesson-questions">이 수업에 질문 남기기</a>}
                 </header>
-                <LessonContent inRoom={!!room} enabled={blockLearningEnabled} readOnly={graduate} lessonId={lesson.id} enrollmentId={enrollment.id} legacyCompletion={legacyCompletion} onCompleted={() => { if (!completedIds.has(lesson.id)) { setCompletedHere(previous => previous.includes(`${enrollment.id}:${lesson.id}`) ? previous : [...previous, `${enrollment.id}:${lesson.id}`]); progression.reload(); notices.retry(); room?.completed(); } }}>
+                <LessonContent inRoom={!!room} enabled={blockLearningEnabled} readOnly={graduate} lessonId={lesson.id} enrollmentId={enrollment.id} legacyCompletion={legacyCompletion}
+                  onPracticeSaved={graduate && !recorded.has(lesson.id) ? () => {
+                    const key = `${enrollment.id}:${lesson.id}`;
+                    setPracticedHere(previous => previous.includes(key) ? previous : [...previous, key]);
+                  } : undefined}
+                  onCompleted={() => { if (!completedIds.has(lesson.id)) { setCompletedHere(previous => previous.includes(`${enrollment.id}:${lesson.id}`) ? previous : [...previous, `${enrollment.id}:${lesson.id}`]); progression.reload(); notices.retry(); room?.completed(); } }}>
                 {safeUrl(content?.vod_url) && (
                   <Video url={t(content, "vod_url")} />
                 )}
@@ -488,6 +506,6 @@ export function Classroom({
   );
 }
 
-function LessonContent({ inRoom, enabled, readOnly, lessonId, enrollmentId, children, legacyCompletion, onCompleted }: { inRoom: boolean; enabled: boolean; readOnly: boolean; lessonId: string; enrollmentId: string; children: ReactNode; legacyCompletion: ReactNode; onCompleted: () => void }) {
-  return enabled ? <LessonBlockSession inRoom={inRoom} key={`${enrollmentId}:${lessonId}`} lessonId={lessonId} enrollmentId={enrollmentId} readOnly={readOnly} fallback={<>{children}{legacyCompletion}</>} onCompleted={onCompleted} /> : <>{children}</>;
+function LessonContent({ inRoom, enabled, readOnly, lessonId, enrollmentId, children, legacyCompletion, onPracticeSaved, onCompleted }: { inRoom: boolean; enabled: boolean; readOnly: boolean; lessonId: string; enrollmentId: string; children: ReactNode; legacyCompletion: ReactNode; onPracticeSaved?: () => void; onCompleted: () => void }) {
+  return enabled ? <LessonBlockSession inRoom={inRoom} key={`${enrollmentId}:${lessonId}`} lessonId={lessonId} enrollmentId={enrollmentId} readOnly={readOnly} fallback={<>{children}{legacyCompletion}</>} onPracticeSaved={onPracticeSaved} onCompleted={onCompleted} /> : <>{children}</>;
 }

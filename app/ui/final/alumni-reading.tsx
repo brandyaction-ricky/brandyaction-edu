@@ -50,7 +50,7 @@ export function AlumniResume({ data, enrollment, lessons }: { data: Data; enroll
 
 import { NoticeArticle, useNoticeSelection, OutlineNotices } from './outline-notices';
 import type { PlacedNotice } from '@/lib/curriculum-outline-notice';
-export function AlumniContents({ data, enrollment, lessons, notices, retryNotice }: { notices?: PlacedNotice[]; retryNotice?: import('react').ReactNode; data: Data; enrollment: Row; lessons: Row[] }) {
+export function AlumniContents({ data, enrollment, lessons, notices, retryNotice, recorded }: { recorded: ReadonlySet<string>; notices?: PlacedNotice[]; retryNotice?: import('react').ReactNode; data: Data; enrollment: Row; lessons: Row[] }) {
   const noticeSelection = useNoticeSelection();
   const selectedNotice = notices?.find(n => n.id === noticeSelection.selectedId);
   const weeks = (data.curriculum_weeks || []).filter(week => lessons.some(lesson => lesson.week_id === week.id) || notices?.some(n=>n.week_id===week.id))
@@ -64,7 +64,7 @@ export function AlumniContents({ data, enrollment, lessons, notices, retryNotice
     {weeks.map(week => <section key={week.id}><h2>{text(week, 'week_number')}주차 {text(week, 'title')}</h2>
       <OutlineNotices selection={noticeSelection} placement="before" notices={notices?.filter(n=>n.week_id===week.id)}/>
       <ul>{lessons.filter(row => row.week_id === week.id).map(lesson => <li key={lesson.id}><OutlineNotices selection={noticeSelection} placement="before" notices={notices?.filter(n=>n.lesson_id===lesson.id)}/><Link href={'/learn/' + enrollment.id + '/' + lesson.id + '#top'}>
-        <span>{curriculumDay(data, lesson)}일차</span><b>{text(lesson, 'title')}</b><ArrowRight aria-hidden="true"/>
+        <span>{curriculumDay(data, lesson)}일차</span><b>{text(lesson, 'title')}{recorded.has(lesson.id) && <small className="meta alumni-record">학습 기록 있음</small>}</b><ArrowRight aria-hidden="true"/>
       </Link><OutlineNotices selection={noticeSelection} notices={notices?.filter(n=>n.lesson_id===lesson.id)}/></li>)}</ul>
     </section>)}
     {retryNotice}
