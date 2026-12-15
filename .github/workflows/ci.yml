@@ -37,6 +37,18 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "codex/edu-progress-1215" ]; then
+            expected_main=28820b7d5065cf1e0a23ad6366fbe9b8e40491e4
+            reviewed_payload=133f6e7e2026116e19955136a8f2b043cca3f62f
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github tools/release-guard vercel.json .vercelignore supabase package.json package-lock.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "release/edu-os-articles-1214" ]; then
             expected_main=fddd294ce46b7584af587f31dd23093de33986fa
             reviewed_payload=9d494558cd29d6013b95fc2e39c60bdeb1ecde06
