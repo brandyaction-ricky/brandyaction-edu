@@ -42,7 +42,7 @@ async function request<T>(url: string, body?: unknown, signal?: AbortSignal): Pr
   return data;
 }
 
-function SessionContent({ snapshot, lessonId, enrollmentId, readOnly, onSelectRevision, onCompleted, campusGuided, inRoom, renderContinuation, completed }: { renderContinuation?: RenderContinuation; completed?: boolean; campusGuided?: boolean; inRoom?: boolean; snapshot: Snapshot; lessonId: string; enrollmentId: string; readOnly: boolean; onSelectRevision: (revision: string | null) => void; onCompleted?: () => void }) {
+function SessionContent({ snapshot, lessonId, enrollmentId, readOnly, onSelectRevision, onPracticeSaved, onCompleted, campusGuided, inRoom, renderContinuation, completed }: { renderContinuation?: RenderContinuation; completed?: boolean; campusGuided?: boolean; inRoom?: boolean; snapshot: Snapshot; lessonId: string; enrollmentId: string; readOnly: boolean; onSelectRevision: (revision: string | null) => void; onPracticeSaved?: () => void; onCompleted?: () => void }) {
   const practice = snapshot.practice?.enabled === true;
   const draft = practice ? snapshot.practice?.draft : snapshot.draft;
   const canPractice = practice && snapshot.revision === snapshot.currentRevision;
@@ -73,6 +73,12 @@ function SessionContent({ snapshot, lessonId, enrollmentId, readOnly, onSelectRe
   useEffect(() => {
     if (!practice && !historical && !credited.current && ['approved', 'completed'].includes(submissionState || '')) { credited.current = true; onCompleted?.(); }
   }, [practice, historical, submissionState, onCompleted]);
+  const readingOnly = canPractice && !snapshot.document?.checklist.length && !pageHasInputs(snapshot.document?.blocks, false);
+  const practiceSaved = canPractice && Boolean(draft || status.updatedAt);
+  useEffect(() => {
+    if (practiceSaved) onPracticeSaved?.();
+  }, [practiceSaved, onPracticeSaved]);
+
   const policy = snapshot.document?.completion || defaultBlockCompletion;
   const missing = snapshot.document ? missingBlockRequirements(snapshot.document, values) : [];
   useEffect(() => {
@@ -156,8 +162,16 @@ function SessionContent({ snapshot, lessonId, enrollmentId, readOnly, onSelectRe
     {(campusGuided || inRoom) && <CampusLessonGuard dirty={status.phase !== 'saved'} busy={uploading || submitting || reopening || status.phase === 'saving'} />}
     <LessonPages lessonId={lessonId} continuation={!historical && renderContinuation?.(Boolean((locked || readOnly || completed) && !uploading && !submitting && !reopening && status.phase === 'saved'))} positionKey={campusGuided ? `campus:page:${enrollmentId}:${lessonId}:${snapshot.revision}` : undefined} enabled={!!campusGuided} document={snapshot.document} busy={uploading || submitting || reopening}>{(pageBlocks, last) => <>
     {snapshot.document && <LessonBlockView pageBlocks={pageBlocks} showChecklist={last} floatingAudio={!campusGuided} showOutline={!campusGuided} document={snapshot.document} values={values} onChange={change} fileContext={{ lessonId, enrollmentId, revision: snapshot.revision! }} onFilePending={filePending} onAnswerChange={(id, value) => change({ ...valuesRef.current, blocks: { ...valuesRef.current.blocks, [id]: value } })} filesReadOnly={practice} readOnly={(readOnly && !canPractice) || historical || submitting || submitUncertain || locked} reviewPrompts={reviewPrompts} grade={(readOnly && !canPractice) || historical || locked ? undefined : grade} />}
-    {(!readOnly || canPractice) && !historical && !locked && (status.phase !== 'saved' || pageHasInputs(pageBlocks, last)) && <LessonSaveStatus status={status} hasDraft={Boolean(draft)} practice={practice} onSave={() => void saver.current?.flush()} />}
+    {(!readOnly || canPractice) && !historical && !locked && (status.phase !== 'saved' || (!readingOnly && pageHasInputs(pageBlocks, last))) && <LessonSaveStatus status={status} hasDraft={Boolean(draft)} practice={practice} onSave={() => void saver.current?.flush()} />}
     {(status.phase === 'error' || status.phase === 'conflict') && <div className="lb-session-notice" role="alert"><p>{status.message} 현재 입력은 이 화면에 남아 있습니다.</p><button className="btn small" type="button" onClick={downloadAnswers}>현재 답변 내려받기</button>{status.phase === 'conflict' && <a className="btn small" href={`/learn/${enrollmentId}/${lessonId}`} target="_blank" rel="noopener noreferrer">최신 수업 새 탭에서 열기</a>}</div>}
+    {last && readingOnly && status.phase === 'saved' && (practiceSaved
+      ? <p className="meta" role="status">읽은 수업으로 기록했어요.</p>
+      : onPracticeSaved &&
+      <button type="button" className="btn primary" onClick={() => {
+        // Explicitly persist a personal reading record for a lesson with no inputs.
+        // The autosaver reports failures and retries with the same write id.
+        void saver.current?.finish().catch(() => {});
+      }}>읽은 수업으로 표시</button>)}
     {last && !practice && !readOnly && !historical && <section className="lb-session-notice" aria-label="학습 제출">
       {locked ? <>
         <p role="status">{submissionState === 'completed' ? '학습을 완료했습니다.' : submissionState === 'approved' ? submission?.approvalKind === 'automatic' ? '자동승인되어 학습을 완료했습니다.' : '멘토가 승인했습니다. 학습을 완료했습니다.' : '미션을 제출했습니다. 멘토의 확인을 기다려 주세요.'}</p>
@@ -166,8 +180,10 @@ function SessionContent({ snapshot, lessonId, enrollmentId, readOnly, onSelectRe
         {submitError && <p role="alert">{submitError}</p>}
       </> : <>
         {submission && <p>{submissionState === 'changes_requested' ? '수정 요청을 받았습니다. 피드백을 확인하고 답변을 다시 제출해 주세요.' : '답변을 수정하고 다시 제출할 수 있습니다.'}</p>}
-        <p>{policy.mode === 'mentor' ? '제출하면 현재 답변을 보관하고 멘토 확인을 기다립니다.' : '필수 항목을 확인하고 저장된 답변으로 학습을 완료합니다.'}</p>
-        {status.phase !== 'error' && status.phase !== 'conflict' && (campusGuided ? <p>필수 답변을 모두 작성한 뒤 완료해 주세요. 빠뜨린 항목은 목차에서 앞 작업을 열어 채울 수 있어요.</p> : <p>아래 {policy.mode === 'mentor' ? '미션 제출하기' : '학습 완료하기'} 버튼이 눌리지 않으면, 위에 아직 제출하지 않은 미션이나 빠뜨린 필수 답변·체크 항목이 없는지 확인해 주세요. 모두 완료했다면 답변이 저장되었는지 확인한 뒤 새로고침해 주세요.</p>)}
+        <p>{policy.mode === 'mentor'
+          ? '‘미션 제출하기’를 누른 뒤 승인이 끝나면 진도에 반영돼요.'
+          : '‘학습 완료하기’를 누르면 답변이 저장되고 진도에 반영돼요.'}</p>
+        {campusGuided && <p>빠뜨린 필수 답변은 목차에서 앞 작업을 열어 채울 수 있어요.</p>}
         {uploading ? <p role="status">파일을 업로드하고 있습니다. 업로드가 끝나면 버튼을 누를 수 있습니다.</p>
           : submitting ? <p role="status">답변을 저장하고 제출하고 있습니다. 완료될 때까지 잠시 기다려 주세요.</p>
           : status.phase === 'conflict' ? <p role="status">위에서 최신 수업을 새 탭으로 열고, 현재 답변을 옮겨 저장한 뒤 학습을 완료해 주세요.</p> : null}
@@ -183,11 +199,11 @@ function SessionContent({ snapshot, lessonId, enrollmentId, readOnly, onSelectRe
 
 // Integrate only after the lesson-block DB migration is installed. Existing
 // lesson_contents are rendered via fallback when no block document exists.
-type SessionProps = { renderContinuation?: RenderContinuation; completed?: boolean; campusGuided?: boolean; inRoom?: boolean; lessonId: string; enrollmentId: string; readOnly?: boolean; fallback?: ReactNode; onCompleted?: () => void };
+type SessionProps = { renderContinuation?: RenderContinuation; completed?: boolean; campusGuided?: boolean; inRoom?: boolean; lessonId: string; enrollmentId: string; readOnly?: boolean; fallback?: ReactNode; onPracticeSaved?: () => void; onCompleted?: () => void };
 export function LessonBlockSession(props: SessionProps) {
   return <SessionLoader key={`${props.enrollmentId}:${props.lessonId}`} {...props} />;
 }
-function SessionLoader({ lessonId, enrollmentId, readOnly = false, fallback, onCompleted, campusGuided, inRoom, completed, renderContinuation }: SessionProps) {
+function SessionLoader({ lessonId, enrollmentId, readOnly = false, fallback, onPracticeSaved, onCompleted, campusGuided, inRoom, completed, renderContinuation }: SessionProps) {
   const [selection, setSelection] = useState<{ revision: string | null; reload: number }>({ revision: null, reload: 0 });
   const [loaded, setLoaded] = useState<{ key: string; snapshot?: Snapshot; error?: string } | null>(null);
   const key = `${enrollmentId}:${lessonId}:${selection.revision || ''}:${selection.reload}`;
@@ -210,7 +226,7 @@ function SessionLoader({ lessonId, enrollmentId, readOnly = false, fallback, onC
     ? <>{intro}<LegacyCampusLesson material={material} lessonId={lessonId} enrollmentId={enrollmentId} readOnly={readOnly || loaded.snapshot?.staffPreview === true} completed={completed} onCompleted={onCompleted} renderContinuation={renderContinuation} />{resource}</>
     : <>{fallback}</>;
   if (!canRenderLessonBlocks(loaded.snapshot.document)) return <p role="alert">학습 도구를 준비하고 있습니다. 잠시 후 다시 확인해 주세요.</p>;
-  return <>{intro}<SessionContent completed={completed} renderContinuation={renderContinuation} inRoom={inRoom} campusGuided={campusGuided} key={key} snapshot={loaded.snapshot} lessonId={lessonId} enrollmentId={enrollmentId} readOnly={readOnly || loaded.snapshot.staffPreview === true} onSelectRevision={select} onCompleted={onCompleted} />{resource}{loaded.snapshot.ongoing && loaded.snapshot.practice?.enabled && <details className="mt24"><summary>졸업 전 기간별 챌린지 기록 보기</summary><OngoingLessonSession lessonId={lessonId} enrollmentId={enrollmentId} readOnly /></details>}</>;
+  return <>{intro}<SessionContent completed={completed} renderContinuation={renderContinuation} inRoom={inRoom} campusGuided={campusGuided} key={key} snapshot={loaded.snapshot} lessonId={lessonId} enrollmentId={enrollmentId} readOnly={readOnly || loaded.snapshot.staffPreview === true} onSelectRevision={select} onPracticeSaved={onPracticeSaved} onCompleted={onCompleted} />{resource}{loaded.snapshot.ongoing && loaded.snapshot.practice?.enabled && <details className="mt24"><summary>졸업 전 기간별 챌린지 기록 보기</summary><OngoingLessonSession lessonId={lessonId} enrollmentId={enrollmentId} readOnly /></details>}</>;
 }
 
 export function LegacyCampusLesson({ material, lessonId, enrollmentId, readOnly, completed, onCompleted, renderContinuation }: SessionProps & { material: CampusMaterial }) {

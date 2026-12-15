@@ -47,7 +47,7 @@ function harness(fixtures = {}, waitForRead = () => {}, rpcRead = async () => ({
     if (name === '@/lib/supabase/server') return { createClient: async () => db };
     if (name === '@/lib/supabase/admin') return { createAdminClient: () => db };
     if (name === '@/lib/platform-rules') return ruleExports;
-    if (name === '@/lib/alumni-access') return { isGraduate: () => false };
+    if (name === '@/lib/alumni-access') return { isGraduate: (e, course, cohort) => cohort?.status === 'completed' };
     if (name === '@/lib/curriculum-days') return days;
     if (name === '@/lib/learning-overview') return overviewExports;
     if (name === '@/lib/cohort-curriculum-visibility') return cohortExports;
@@ -232,4 +232,39 @@ test('a large hidden curriculum is paginated without blocking a small visible le
  const member=harness({enrollments:[{id:'owned',user_id:'owner',course_id:'course',cohort_id:'cohort',status:'active'}],curriculum_weeks:weeks,curriculum_lessons:lessons,edu_cohort_week_visibility:[{cohort_id:'cohort',week_id:'public-week',is_published:true}],edu_cohort_lesson_visibility:[{cohort_id:'cohort',lesson_id:'visible',is_published:true}]});
  const result=await member.read('owner','learn','owned');assert.equal(result.curriculum_lessons.length,1);assert.equal(result.curriculum_lessons[0].curriculum_day_number,206);
  assert.deepEqual(member.calls.filter(c=>c.table==='curriculum_lessons').map(c=>c.range),[[0,199],[200,399]]);
+});
+
+test('개인 진도는 본인 졸업 수강권의 공개 수업만 중복 없이 반환하며 공식 진도를 바꾸지 않는다', async () => {
+  const fixtures = {
+    enrollments: [owned],
+    courses: [{ id: 'course', category: 'paid_class' }],
+    cohorts: [{ id: 'cohort', course_id: 'course', status: 'completed' }],
+    curriculum_weeks: [{ id: 'week', course_id: 'course', is_published: true }],
+    curriculum_lessons: ['visible', 'hidden', 'other'].map(id => ({ id, week_id: 'week', is_published: true })),
+    edu_cohort_week_visibility: [{ cohort_id: 'cohort', week_id: 'week', is_published: true }],
+    edu_cohort_lesson_visibility: ['visible', 'other'].map(lesson_id => ({ cohort_id: 'cohort', lesson_id, is_published: true })),
+    edu_alumni_practice_drafts: [
+      ...Array.from({length: 201}, () => ({ enrollment_id: 'owned', lesson_id: 'hidden' })),
+      { enrollment_id: 'owned', lesson_id: 'visible', values: {private: true} },
+      { enrollment_id: 'owned', lesson_id: 'visible' },
+      { enrollment_id: 'someone-else', lesson_id: 'other' },
+    ],
+  };
+  const member = harness(fixtures);
+  const result = await member.read('owner', 'learn', 'owned');
+  const reads = member.calls.filter(call => call.table === 'edu_alumni_practice_drafts');
+  assert.equal(reads.length, 2);
+  for (const read of reads) {
+    assert.equal(read.columns, 'lesson_id');
+    assert.deepEqual(read.filters, [['enrollment_id', 'owned']]);
+  }
+  assert.deepEqual(result.alumni_practice_lessons, [{ id: 'visible', enrollment_id: 'owned' }]);
+  assert.deepEqual(result.lesson_progress, []);
+  const failed = harness(fixtures, table => { if (table === 'edu_alumni_practice_drafts') throw Error('unavailable'); });
+  const partial = await failed.read('owner', 'learn', 'owned');
+  assert.deepEqual(partial.alumni_progress_unavailable, [{ id: 'owned' }]);
+  assert.ok(partial.curriculum_lessons.length);
+  const regular = harness({ ...fixtures, cohorts: [{ id: 'cohort', status: 'active', course_id: 'course' }] });
+  await regular.read('owner', 'learn', 'owned');
+  assert.ok(!regular.calls.some(call => call.table === 'edu_alumni_practice_drafts'));
 });

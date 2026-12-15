@@ -107,3 +107,19 @@ test('authenticated learners retain owned progress writes before graduation and 
  await assert.rejects(f.read(),/permission denied/);
  }finally{await f.db.close();}
 });
+
+test('졸업생이 읽은 수업을 기록해도 공식 진도나 제출물은 생성되지 않는다', async () => {
+ const f = await setup();
+ try {
+  await f.graduate();
+  const write = id(), values = { blocks: {}, checklist: [] };
+  await f.save({ write, values });
+  await f.save({ write, values });
+  const counts = await f.db.query(`select
+    (select count(*)::int from edu_alumni_practice_drafts where enrollment_id=$1 and lesson_id=$2) as personal,
+    (select count(*)::int from lesson_progress where enrollment_id=$1 and lesson_id=$2) as official,
+    (select count(*)::int from edu_lesson_block_submissions where enrollment_id=$1 and lesson_id=$2) as submitted`,
+    [f.enrollment, f.lesson]);
+  assert.deepEqual(counts.rows[0], { personal: 1, official: 0, submitted: 0 });
+ } finally { await f.db.close(); }
+});

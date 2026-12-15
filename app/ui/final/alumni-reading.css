@@ -12,3 +12,4 @@
 .edu-front .alumni-contents li span { white-space: nowrap; color: var(--text-secondary); }
 .edu-front .alumni-contents li svg { margin-left: auto; flex-shrink: 0; width: 18px; }
 @media (max-width: 520px) { .edu-front .alumni-actions > .btn { width: 100%; justify-content: center; } }
+.edu-front .alumni-contents .alumni-record { display: block; margin-top: 4px; font-weight: 500; }

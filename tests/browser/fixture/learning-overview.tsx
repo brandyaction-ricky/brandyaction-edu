@@ -35,6 +35,19 @@ export function LearningOverviewFixture() {
       { id: 'reading-21', title: '첫 광고 집행하기', day_number: 1, curriculum_day_number: 21 },
       { id: 'reading-23', title: '고객 관리 담당자 채용하기', day_number: 3, curriculum_day_number: 23 },
     ].map(row => ({ ...row, week_id: 'sample-week', is_published: !(params.has('hidden') && row.id === 'reading-23') }));
+    if (params.has('progress32')) {
+      for (let i = 3; i <= 32; i++) data.curriculum_lessons.push({ id: 'extra-' + i, week_id: 'sample-week', title: '복습 수업 ' + i, is_published: true, day_number: i+1 });
+    }
+    if (params.has('unavailable')) data.alumni_progress_unavailable = [{ id: enrollment.id }];
+    // Simulate the next route's fresh member snapshot after a confirmed save.
+    if (alumniLessonRoute && location.pathname.endsWith('/reading-23') && params.has('saved')) {
+      data.alumni_practice_lessons = [{ id: 'reading-21', enrollment_id: enrollment.id }];
+    }
+    if (params.has('recorded')) {
+      data.alumni_practice_lessons = ['reading-21', 'reading-21', 'hidden'].map(id => ({ id, enrollment_id: enrollment.id }));
+      data.alumni_practice_lessons.push({ id: 'reading-23', enrollment_id: 'other' });
+      data.lesson_progress = [{ id: 'finished', lesson_id: 'reading-21', enrollment_id: enrollment.id, completed_at: '2026-01-01' }];
+    }
     if (alumniLessonRoute) return <main className="edu-front"><Classroom path={location.pathname.split('/').filter(Boolean)} data={withExistingCohortVisibility(data)} loading={false} pending={false} send={async () => ({})} missionId={null} blockLearningEnabled/></main>;
   }
   if (params.has('couponStates')) data.customer_coupons = [
