@@ -108,7 +108,7 @@
 .workspace.workspace :global(.account-main .status-tabs > .tab) {
   min-width: 44px;
 }
-.workspace.workspace :global(.member-notification-settings > summary) {
+.workspace.workspace :global(.account-main details.panel > summary) {
   box-sizing: border-box;
   min-height: 44px;
   padding-block: 10px;
@@ -117,7 +117,7 @@
   font-weight: var(--weight-semibold);
   line-height: var(--leading-ui);
 }
-.workspace.workspace :global(.member-notification-settings > summary:focus-visible) {
+.workspace.workspace :global(.account-main details.panel > summary:focus-visible) {
   outline: 2px solid var(--ba-red);
   outline-offset: 4px;
 }

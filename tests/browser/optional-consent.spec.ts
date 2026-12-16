@@ -21,6 +21,16 @@ async function backend(page:Page,options:{failure?:boolean;lost?:boolean;existin
  return{writes,auth,setFailure:(v:boolean)=>{failure=v;}};
 }
 async function required(page:Page){await page.getByRole('checkbox',{name:'[필수] 이용약관 동의',exact:true}).check();await page.getByRole('checkbox',{name:'[필수] 개인정보처리방침 동의',exact:true}).check();}
+test('optional privacy summaries have touch space and do not toggle consent',async({page})=>{
+ await backend(page);await page.goto('/optional-signup-test');
+ const disclosure=page.locator('summary').filter({hasText:/내 정보를 어떻게 사용하나요|어떤 소식을 보내나요/});
+ await expect(disclosure).toHaveCount(2);
+ for(const link of await disclosure.all()){
+   expect.soft((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+   await link.click();
+ }
+ for(const box of await page.getByRole('checkbox').all())await expect(box).not.toBeChecked();
+});
 test('signup is unchecked, skippable, contains no SMS choice and does not trust Auth marketing metadata',async({page})=>{
  const b=await backend(page);await page.goto('/optional-signup-test');
  await expect(page.getByText('새 AI 마케팅 무료 자료, 나올 때마다 받아보세요',{exact:true})).toBeVisible();
