@@ -15,7 +15,7 @@ import { productCopyReminders } from '@/lib/product-copy-review';
 import { localDateTime, productSalesStatus } from "@/lib/platform-rules";
 import { Check, Code2, Download, Image as ImageIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BlocksField, UploadField, uploadPlatformFile } from "../editor-fields";
 import type { Data, WorkflowSend } from "../learning-workflows";
 import { Badge } from "./primitives";
@@ -30,7 +30,7 @@ import { ProductStudentsWorkspace } from "./product-students-workspace";
 import { ProductCurriculumWorkspace } from "./product-curriculum-workspace";
 import { ProductCohortWorkspace } from "./product-cohort-workspace";
 import { LessonBodyEditor } from "./lesson-body-editor";
-import { AdminButton, AdminInlineError, AdminInput, AdminSelect, AdminTextarea, PageHeader, PageSection } from "@/features/admin-ui";
+import { AdminButton, AdminInlineError, AdminInput, AdminSelect, AdminTextarea, PageHeader, PageSection, useUnsavedWarning } from "@/features/admin-ui";
 
 function fieldValue(s: Section, row: Row | undefined, f: Field) {
   return s.table === "courses" &&
@@ -240,12 +240,7 @@ export function ProductEditor({ data, row, pending, send, back, actorId, canMana
   }
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useUnsavedWarning(dirty, "저장하지 않은 상품 정보가 있습니다. 변경을 버리고 이동할까요?");
   const [cohortDrafts, setCohortDrafts] = useState<Record<string, Record<string, string>>>({});
   const [htmlSource, setHtmlSource] = useState(productDocument(metadata) || String(metadata.detail_html || ""));
   const [detailMode, setDetailMode] = useState<"image" | "html">(productDocument(metadata) || String(metadata.detail_html || "") ? "html" : "image");
@@ -381,9 +376,9 @@ export function ProductEditor({ data, row, pending, send, back, actorId, canMana
   return <div className={"product-editor" + (tab === "curriculum" ? " curriculum-editing" : "")}>
     <PageHeader title={row ? "상품 수정" : "상품 등록"} description={t(row, "title") || "상품 정보·상세페이지·제공 자료·판매 조건을 입력하세요."} eyebrow="PRODUCT EDITOR" actions={<>{row?.id && <Link className="btn" href={`/admin/purchase-onboarding?product=${encodeURIComponent(String(row.id))}#completion-settings`}>결제 후 안내 설정</Link>}{Boolean(row?.slug) && <Link className="btn" href={"/classes/" + t(row, "slug")} target="_blank">고객 화면 미리보기</Link>}</>} />
     <form ref={formRef} noValidate onSubmit={submit} onChange={updatePreview}>
-      <nav className="product-setup-guide" aria-label="상품 준비 순서"><b>처음 등록하시나요?</b><p>상품 정보를 저장한 뒤, 상세 안내와 수강 구성을 준비해 주세요. 마지막으로 공개 상태를 확인합니다.</p><ol>{[['basic', '상품 정보'], ['detail', '상세 안내'], [preview.category === 'digital' ? 'resources' : 'cohorts', preview.category === 'digital' ? '제공 자료' : '기수·가격·일정'], ['publish', '공개 전 확인']].map(([key, label], index) => <li key={key}><button type="button" className="btn small" aria-current={tab === key ? 'step' : undefined} onClick={() => setTab(key)}>{index + 1}. {label}</button></li>)}</ol></nav>
+      {!row?.id && <p className="meta product-setup-guide">먼저 상품 정보를 저장하세요. 상세페이지와 {preview.category === 'digital' ? '제공 자료' : '기수별 일정'}를 준비한 뒤 ‘공개·검색’에서 공개 여부를 확인하세요.</p>}
       <div className="editor-layout"><div className="editor-main"><section className="panel">
-        <div className="tabs" role="tablist" aria-label="상품 편집 영역">{groups.map(([key, label]) => <button key={key} id={"product-tab-" + key} type="button" role="tab" tabIndex={tab === key ? 0 : -1} onKeyDown={event => {
+        <div className="tabs product-edit-tabs" role="tablist" aria-label="상품 편집 영역">{groups.map(([key, label]) => <button key={key} id={"product-tab-" + key} type="button" role="tab" tabIndex={tab === key ? 0 : -1} onKeyDown={event => {
           if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
           const index = groups.findIndex(([value]) => value === key);

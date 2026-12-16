@@ -704,6 +704,15 @@ export function AdminCatalog({
   );
   return (
     <>
+      {tools && (s.key === "cohorts" || s.key === "missions") && (
+        <nav id="catalog-shortcuts" className="catalog-shortcuts" aria-label="관리 도구 바로가기" tabIndex={-1}>
+          {s.key === "cohorts" ? <>
+            <a className="btn" href="#cohort-tools">라이브 일정·기수 복제</a>
+            <a className="btn" href="#cohort-ad-controls">광고비 증액 관리</a>
+            {blockLearningEnabled && <a className="btn" href="#cohort-progression">학습 개방·자동승인</a>}
+          </> : <a className="btn" href="#mission-quiz">미션 퀴즈 편집</a>}
+        </nav>
+      )}
       {s.key === 'customers' && blockLearningEnabled && <MemberVisitsToggle/>}
       {s.key === 'customers' && mvps.error && <p role="alert" className="notice">{mvps.error}</p>}
       {['customers', 'questions'].includes(s.key) && (params.get('member') || params.get('question')) && <p className="notice mb16">연결된 {params.get('question') ? '질문' : '회원'}만 조회 중입니다. <Link className="text-link" href={`/admin/${s.key}`}>전체 목록 보기</Link></p>}
@@ -1146,18 +1155,10 @@ export function AdminCatalog({
         </div>
       </details>}
       {tools && s.key !== "customers" && (
-        <details className="panel operation-tools mb24">
-          <summary className="section-pad">
-            {s.key === "cohorts"
-              ? "회차 일정·복제·일괄 업로드"
-              : s.key === "missions"
-                ? "미션 퀴즈 편집"
-                : s.key === "customers"
-                  ? "선택 회원 · 태그·쿠폰·수강권 관리"
-                  : "운영 도구"}
-          </summary>
-          <div className="panel-body">{tools}</div>
-        </details>
+        <div className="catalog-operations">
+          {tools}
+          <a className="btn" href="#catalog-shortcuts">{s.key === "cohorts" ? "기수 목록으로 돌아가기" : "미션 목록으로 돌아가기"}</a>
+        </div>
       )}
     </>
   );

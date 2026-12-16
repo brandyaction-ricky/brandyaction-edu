@@ -335,7 +335,7 @@
 .adm.edu-admin .curriculum-editor-page .studio-visibility{border-radius:999px;background:var(--adm-neutral-soft);color:var(--adm-neutral)}
 .adm.edu-admin .curriculum-editor-page .studio-visibility.is-public{background:var(--adm-success-soft);color:var(--adm-success)}
 .adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week-actions button{min-height:var(--adm-control);border-radius:var(--adm-radius-md);font-size:var(--adm-font-12)}
-.adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week li .row button{min-width:36px;min-height:var(--adm-control-sm);padding:4px 6px;border-radius:var(--adm-radius-md);font-size:var(--adm-font-12)}
+.adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week li .row button{min-width:44px;min-height:44px;padding:4px 6px;border-radius:var(--adm-radius-md);font-size:var(--adm-font-12)}
 .adm.edu-admin .curriculum-editor-page .curriculum-workspace--direct .product-curriculum-week li .row button:hover{color:var(--adm-primary);background:var(--adm-primary-soft)}
 .adm.edu-admin .curriculum-editor-page .studio-lesson-link{min-height:42px;color:var(--adm-text-sub)}
 .adm.edu-admin .curriculum-editor-page .studio-lesson-link[aria-current]{color:var(--adm-primary)}

@@ -263,7 +263,9 @@ test('switching lessons scopes missions and preserves unfinished mission drafts'
 test('product setup guide and keyboard tabs retain draft values', async ({page}, info) => {
   await page.goto('/product-sale-test?new');
   await page.getByRole('textbox',{name:'상품명',exact:true}).fill('새로운 실행 클래스');
-  await page.getByRole('button',{name:'2. 상세 안내',exact:true}).click();
+  await expect(page.locator('.product-setup-guide')).toContainText('먼저 상품 정보를 저장하세요');
+  await expect(page.locator('.product-setup-guide button')).toHaveCount(0);
+  await page.getByRole('tab',{name:'상세페이지',exact:true}).click();
   await expect(page.getByRole('tab',{name:'상세페이지',exact:true})).toHaveAttribute('aria-selected','true');
   await page.getByRole('tab',{name:'상세페이지',exact:true}).focus();
   await page.keyboard.press('End');

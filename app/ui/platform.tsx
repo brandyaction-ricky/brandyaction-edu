@@ -64,7 +64,7 @@ import { BlocksField, UploadField } from "./editor-fields";
 import { clearAdminCare, prefetchAdminCare } from '@/lib/learning-care-client';
 import type { MissionScope } from "./final/admin-catalog";
 import { MissionTargetFields, type MissionContext } from "./final/mission-target-fields";
-import { useAdminDialog, useRouteDialog } from "@/features/admin-ui";
+import { useAdminDialog, useRouteDialog, useUnsavedWarning } from "@/features/admin-ui";
 import { ArticleBannerEditor } from "./final/article-banner-editor";
 import { ArticleCategoryManager } from "./final/article-category-manager";
 import {
@@ -1295,6 +1295,13 @@ function LegacyEditor({
   canManagePartners?: boolean;
 }) {
   const ref = useAdminDialog();
+  const [edited, setEdited] = useState(false);
+  const leaveWarning = "저장하지 않은 내용이 있습니다. 변경을 버리고 닫을까요?";
+  useUnsavedWarning(edited, "저장하지 않은 내용이 있습니다. 변경을 버리고 이동할까요?");
+  function requestClose() {
+    if (pending || (edited && !window.confirm(leaveWarning))) return;
+    close();
+  }
   const requestId = useRef(crypto.randomUUID());
   const [memberTab, setMemberTab] = useState("profile");
   const [error, setError] = useState("");
@@ -1391,6 +1398,7 @@ function LegacyEditor({
       if (!response.ok || !result.draft)
         throw new Error(result.error || "AI 답변 초안을 생성하지 못했습니다.");
       setQuestionAnswer(result.draft);
+      setEdited(true);
       setQuestionAiMessage("AI 초안을 작성했습니다. 내용을 확인하고 수정한 뒤 답변을 저장해 주세요.");
     } catch (cause) {
       setQuestionAiMessage(cause instanceof Error ? cause.message : "AI 답변 초안을 생성하지 못했습니다.");
@@ -1512,11 +1520,15 @@ function LegacyEditor({
       aria-label={section.key === "customers" ? "회원 관리 상세" : section.key === "tags" ? "고객 태그 설정" : section.key === "coupons" ? "쿠폰 등록·설정" : section.title}
       ref={ref}
       onCancel={(e) => {
-        if (pending) e.preventDefault();
-        else close();
+        e.preventDefault();
+        requestClose();
       }}
     >
-      <form onSubmit={submit}>
+      <form onSubmit={submit} onChangeCapture={event => {
+        // Member history and access tools save separately from the profile.
+        if (section.readOnly || (section.key === "customers" && row && memberTab !== "profile")) return;
+        if (event.target instanceof Element && (section.key !== "customers" || event.target.closest(".editor-fields"))) setEdited(true);
+      }}>
         <header className="dialog-head">
           <div>
             <span className="eyebrow">{section.group}</span>
@@ -1530,7 +1542,7 @@ function LegacyEditor({
                 : `${section.title} · ${row ? "상세" : "등록"}`}
             </h2>
           </div>
-          <AdminIconButton label="닫기" disabled={pending} onClick={close}><X size={18}/></AdminIconButton>
+          <AdminIconButton label="닫기" disabled={pending} onClick={requestClose}><X size={18}/></AdminIconButton>
         </header>
         <div className="dialog-body">
           {section.readOnly ? (
@@ -1669,7 +1681,7 @@ function LegacyEditor({
           {archive && (
             <AdminButton variant="outline" disabled={pending} onClick={archive}>{section.key === "coupons" ? "비활성화" : "보관·숨김"}</AdminButton>
           )}
-          <AdminButton variant="outline" disabled={pending} onClick={close}>닫기</AdminButton>
+          <AdminButton variant="outline" disabled={pending} onClick={requestClose}>닫기</AdminButton>
           {!section.readOnly && !(section.key === "customers" && row && memberTab !== "profile") && (
             <AdminButton variant="primary" type="submit" loading={pending}>
               {section.key === "questions" ? row?.answer ? "답변 수정" : "답변 등록" : section.key === "tags" ? "입력 내용 확인" : "저장하기"}

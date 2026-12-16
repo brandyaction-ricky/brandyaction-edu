@@ -17,8 +17,16 @@ export function AdControlSettings({ cohorts }: { cohorts: Row[] }) {
     const controller = new AbortController();
     fetch('/api/admin/ad-controls', { cache: 'no-store', signal: controller.signal }).then(async r => {
       const data = await r.json(); if (!r.ok) throw Error(data.error);
-      setLoaded(data); setMessage('');
-    }).catch(e => { if (e.name !== 'AbortError') { setLoaded(null); setMessage(e.message || '상태를 확인하지 못했습니다.'); } })
+      if (!Array.isArray(data?.policies) || !Array.isArray(data.evidence) || !Array.isArray(data.history)) {
+        throw Error('광고 설정을 불러오지 못했습니다. 새로 확인을 눌러 주세요.');
+      }
+      if (!controller.signal.aborted) { setLoaded(data); setMessage(''); }
+    }).catch(e => {
+      if (controller.signal.aborted) return;
+      setLoaded(null);
+      setMessage(e instanceof SyntaxError || e instanceof TypeError || !e.message
+        ? '광고 설정을 불러오지 못했습니다. 새로 확인을 눌러 주세요.' : e.message);
+    })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [refresh]);

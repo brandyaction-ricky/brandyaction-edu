@@ -1106,13 +1106,57 @@
   .adm.edu-admin #admin-sidebar.open .side-footer { grid-column:1; grid-row:3; }
 }
 .adm.edu-admin .adm-main :is(a.text-link,a.conversion-link,.care-board-heading a,.diagnosis-management a,.small.muted a) {
-  display:inline-flex; align-items:center; min-height:32px; max-width:100%; overflow-wrap:anywhere;
+  display:inline-flex; align-items:center; min-height:44px; max-width:100%; overflow-wrap:anywhere;
 }
-@media(max-width:1024px) {
-  .adm.edu-admin .adm-main :is(a.text-link,a.conversion-link,.care-board-heading a,.diagnosis-management a,.small.muted a) { min-height:44px; }
+/* Task actions in the admin workspace. Leave the rich text toolbar and calendar grid intact. */
+.adm.edu-admin .adm-main :is(.admin-button,.btn,.tab,.admin-quick-filter-item,.participant-member-link,
+  .marketing-workspace-inquiry-link,.mission-content-edit,.mission-week-picker .pill,
+  .diagnosis-management-filters button,.reorder-handle,.question-answer-open,.studio-week-delete,
+  .care-name,.care-completed,.conversion-link,.diagnosis-management-back,.text-link),
+.adm.edu-admin .adm-main .admin-data-table :is(button.title-btn,th button),
+.adm.edu-admin .adm-main .marketing-workspace-help>summary {
+  min-height:44px; min-width:44px;
+}
+.adm.edu-admin .adm-main .participant-member-link {justify-content:center;}
+.adm.edu-admin .adm-main .participant-member-link strong {font-size:14px;}
+.adm.edu-admin .adm-main .participant-member-link span {font-size:13px;}
+.adm.edu-admin .adm-main :is(.tabs.admin-content-tabs,.diagnosis-management-filters) {
+  flex-wrap:wrap;gap:4px 12px;overflow:visible;
+}
+@media (max-width:720px) {
+  .adm.edu-admin .adm-main :is(.tabs.admin-content-tabs,.diagnosis-management-filters) {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100px,100%),1fr));gap:4px;
+    padding-bottom:6px;
+  }
+  .adm.edu-admin .adm-main :is(.tabs.admin-content-tabs,.diagnosis-management-filters) > :is(button,a) {
+    min-width:0; justify-content:center; align-items:center; display:flex; gap:4px;
+    min-height:44px; line-height:1.4; padding:6px 4px; font-size:14px;
+    white-space:normal; text-align:center; overflow-wrap:anywhere;
+    border-radius:6px; border:1px solid var(--adm-border,#d4dbe4); background:white;
+  }
+  .adm.edu-admin .adm-main :is(.tabs.admin-content-tabs,.diagnosis-management-filters) > [aria-pressed=true] {
+    color:#a41728; border-color:currentColor; background:#fff5f5;
+  }
+  .adm.edu-admin .adm-main .tabs.admin-content-tabs {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .adm.edu-admin .adm-main .admin-content-tabs a[href] {grid-column:1/-1;}
+  .adm.edu-admin .adm-main .diagnosis-management-filters > button:first-child {grid-column:1/-1;}
+  .edu-admin .tracking-admin .tracking-context-row > .admin-field,
+  .edu-admin .tracking-admin .tracking-context-row > .admin-button { flex:1 0 100%; width:100%; }
 }
 
-.adm.edu-admin .adm-main table :is(button.title-btn,th button) { min-width:24px; min-height:32px; }
-@media (max-width:1024px) {
-  .adm.edu-admin .adm-main table :is(button.title-btn,th button) { min-width:44px; min-height:44px; }
+.adm.edu-admin .adm-main .adm-page :is(summary,.admin-crm-settings a,.question-inbox-detail a),
+.adm.edu-admin .adm-main .care-tabs button,
+.adm.edu-admin .adm-main button.title-btn,
+.adm.edu-admin .adm-main .participant-row-action,
+.adm.edu-admin .adm-main .care-stats a {
+  min-height:44px;
+}
+.adm.edu-admin .adm-main .care-stats a { display:inline-flex; align-items:center; }
+.edu-admin .tracking-admin .tracking-context-row > .admin-button {flex-shrink:0;}
+
+.edu-admin .catalog-shortcuts { display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px; }
+.edu-admin .catalog-shortcuts, .edu-admin .catalog-operations > [id] { scroll-margin-top:88px; }
+.edu-admin .catalog-operations > a { margin-top:16px; }
+@media (max-width:720px) {
+  .edu-admin .catalog-shortcuts .btn { flex:1 1 140px; padding-inline:8px; font-size:14px; white-space:normal; }
 }

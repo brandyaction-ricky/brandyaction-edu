@@ -12,7 +12,9 @@ type Setup = { buyers: Buyer[]; templates: Template[]; channels: Record<Purchase
 const statuses: Record<string, string> = { scheduled: '예약 대기', sending: '처리 중', completed: '처리 완료', failed: '발송 전 확인 필요', unknown: '결과 확인 필요', cancelled: '취소됨', partially_cancelled: '남은 대상 취소됨' };
 const templateChannels = ['sms', 'lms', 'alimtalk'] as const;
 
-export function PurchaseBuyerDelivery({ cohort, productId }: { cohort: string; productId?: string }) {
+export function PurchaseBuyerDelivery({ cohort, productId, onDraftChange, onBusyChange }: {
+  cohort: string; productId?: string; onDraftChange?: (dirty: boolean) => void; onBusyChange?: (busy: boolean) => void;
+}) {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [channel, setChannel] = useState<PurchaseChannel>('sms');
   const [selected, setSelected] = useState<string[]>([]);
@@ -30,6 +32,10 @@ export function PurchaseBuyerDelivery({ cohort, productId }: { cohort: string; p
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const [scheduled, setScheduled] = useState(false);
+  const hasDraft = !scheduled && Boolean(subject || content || textMessage || roomLink || at || selected.length || templateId);
+  useEffect(() => { onDraftChange?.(hasDraft); }, [hasDraft, onDraftChange]);
+  useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
   const [guideOpen, setGuideOpen] = useState(false);
   const requestId = useRef('');
   const requestBusy = useRef(false);
@@ -75,11 +81,11 @@ export function PurchaseBuyerDelivery({ cohort, productId }: { cohort: string; p
         const result = await response.json().catch(() => null);
         if (!response.ok || !result) throw Error(result?.error || '구매자와 발송 내역을 불러오지 못했습니다.');
         if (!controller.signal.aborted) setSetup(result);
-      }).catch(error => { if (!controller.signal.aborted) setNotice(error.message); });
+      }).catch(error => { if (!controller.signal.aborted) setNotice(error instanceof SyntaxError || error instanceof TypeError ? '구매자 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' : error.message); });
     return () => controller.abort();
   }, [cohort, reload]);
 
-  function edit() { setReview(false); requestId.current = ''; }
+  function edit() { setScheduled(false); setReview(false); requestId.current = ''; }
   function chooseChannel(next: PurchaseChannel, nextTemplateId = '') {
     if (purchaseHistoryChannel(next) !== purchaseHistoryChannel(channel)) {
       setSelected([]);
@@ -119,10 +125,11 @@ export function PurchaseBuyerDelivery({ cohort, productId }: { cohort: string; p
       if (!response.ok) throw Error(result.error);
       setNotice(cancel ? '아직 발송하지 않은 대상의 예약을 취소했습니다.' : '발송 예약을 저장했습니다.');
       edit();
+      if (!cancel) setScheduled(true);
       setSelected([]);
       setSetup(null);
       setReload(value => value + 1);
-    } catch (error) { setNotice(error instanceof Error ? error.message : '예약 상태를 확인해 주세요.'); }
+    } catch (error) { setNotice(error instanceof Error && !(error instanceof SyntaxError) && !(error instanceof TypeError) ? error.message : '발송 내역에서 예약 상태를 확인해 주세요.'); }
     finally { requestBusy.current = false; setBusy(false); }
   }
 

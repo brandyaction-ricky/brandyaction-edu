@@ -27,7 +27,14 @@ export function AdminPilotFixture({ screen }: { screen: 'orders' | 'products' | 
       const ids = new Set(body.ids.map(String));
       setProducts(current => current.map(product => ids.has(product.id) ? { ...product, archived_at: null } : product));
     }
-    if (body.action === 'save' && body.section === 'products') setNotice('합성 상품 저장 완료');
+    if (body.action === 'save' && body.section === 'products') {
+      const values = body.values as Record<string, unknown>;
+      if (body.id && typeof values.title === 'string') {
+        const title = values.title;
+        setProducts(current => current.map(product => product.id === body.id ? { ...product, title } : product));
+      }
+      setNotice('합성 상품 저장 완료');
+    }
     return {};
   };
   const orderData = {
