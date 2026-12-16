@@ -40,12 +40,13 @@ import { hasLearningAccess } from "@/lib/platform-rules";
 import { feedbackAudienceFor } from '@/lib/live-feedback-access';
 import liveBannerStyles from './next-class-banner.module.css';
 import { isGraduate } from '@/lib/alumni-access';
-import { cohortLessonVisible, cohortWeekVisible } from '@/lib/cohort-curriculum-visibility';
+import { enrollmentLessons, missionEntries } from './enrollment-lessons';
+export { enrollmentLessons, missionEntries };
+import { cohortWeekVisible } from '@/lib/cohort-curriculum-visibility';
 import {
   ArrowRight,
   BookOpen,
   ChevronRight,
-  ChevronDown,
   Download,
   FileText,
   LayoutDashboard,
@@ -70,7 +71,6 @@ import { Badge, Empty, Heading, ResourceRow } from "./primitives";
 import { DigitalContentOutline, ProductResourceRow } from "./primitives";
 import { productDigitalSections, productResources } from "@/lib/product-metadata";
 import './member-learning-ux.css';
-import { MobileLearningDetails } from './mobile-learning-details';
 import memberTheme from './member-theme.module.css';
 
 const accountGroups = [
@@ -93,20 +93,6 @@ const accountGroups = [
   ],
 ] as const;
 const rows = (data: Data, key: string) => data[key] || [];
-export function enrollmentLessons(data: Data, e: Row) {
-  const weeks = new Set(
-    rows(data, "curriculum_weeks")
-      .filter((w) => w.course_id === e.course_id && cohortWeekVisible(data,String(e.cohort_id),w))
-      .map((w) => w.id),
-  );
-  return rows(data, "curriculum_lessons")
-    .filter((l) => weeks.has(t(l, "week_id")) && cohortLessonVisible(data,String(e.cohort_id),l))
-    .sort((a, b) => {
-      const weekA = rows(data, 'curriculum_weeks').find(w => w.id === a.week_id);
-      const weekB = rows(data, 'curriculum_weeks').find(w => w.id === b.week_id);
-      return num(weekA, 'week_number') - num(weekB, 'week_number') || num(a, 'day_number') - num(b, 'day_number') || a.id.localeCompare(b.id);
-    });
-}
 function completedLessonProgress(
   data: Data,
   enrollment: Row,
@@ -118,37 +104,6 @@ function completedLessonProgress(
       progress.completed_at &&
       lessons.some((lesson) => lesson.id === progress.lesson_id),
   );
-}
-export function missionEntries(data: Data, enrollments: Row[]) {
-  return enrollments.flatMap((enrollment) => {
-    const lessons = enrollmentLessons(data, enrollment);
-    return rows(data, "curriculum_missions")
-      .filter((m) => lessons.some((l) => l.id === m.lesson_id))
-      .map((mission) => {
-        const submission = rows(data, "mission_submissions")
-          .filter(
-            (s) =>
-              s.mission_id === mission.id && s.enrollment_id === enrollment.id,
-          )
-          .sort(
-            (a, b) => num(b, "attempt_number") - num(a, "attempt_number"),
-          )[0];
-        return {
-          mission,
-          enrollment,
-          submission,
-          lesson: lessons.find((l) => l.id === mission.lesson_id),
-          status: t(submission, "status") || "draft",
-          href:
-            "/learn/" +
-            enrollment.id +
-            "/" +
-            mission.lesson_id +
-            "/mission?mission=" +
-            mission.id,
-        };
-      });
-  });
 }
 function Progress({
   value,
@@ -316,6 +271,7 @@ function Dashboard({
       : null
     : participating.reduce((total, enrollment) => total + completedLessonProgress(data, enrollment).length, 0);
   const primaryOverview = e && blockLearningEnabled ? learningOverview(data, e) : null;
+  const hasProgress = !graduate && primaryOverview?.status === 'ready' && primaryOverview.groups.length > 0;
   const nextAvailableItem = primaryOverview?.status === 'ready' ? primaryOverview.groups.find(group => group.next)?.next : null;
   const visibleWeeks = e ? rows(data, 'curriculum_weeks')
     .filter(week => week.course_id === e.course_id && cohortWeekVisible(data, String(e.cohort_id), week) && lessons.some(lesson => lesson.week_id === week.id))
@@ -328,7 +284,10 @@ function Dashboard({
         description={`${user.full_name || "회원"}님, 오늘의 학습과 실행을 이어가세요.`}
       />
       <div className="member-focus-grid">
-        {graduate && e ? <section className="member-learning-intro"><h2>{t(c, 'title')}</h2><p className="meta">{t(cohort, 'name')} · 졸업생</p><AlumniResume data={data} enrollment={e} lessons={lessons}/></section> : blockLearningEnabled && e ? <section className="member-learning-intro"><div className="member-journey-head"><div><span className="member-journey-eyebrow">나의 학습</span><h2>{t(c, "title")}</h2><p className="meta">{t(cohort, "name")} · 현재 공개된 학습을 이어가세요.</p></div>{primaryOverview?.status === 'ready' && <Link className="btn primary" href={'/learn/' + e.id + (upcomingLesson ? '/' + upcomingLesson.id : '')}>{upcomingLesson ? '이어서 학습하기' : '공개된 학습 보기'} <ArrowRight /></Link>}</div><div className="member-next-lesson"><span>다음 학습</span><b>{upcomingLesson ? `${nextAvailableItem?.day ? `DAY ${nextAvailableItem.day} · ` : ''}${t(upcomingLesson, 'title')}` : lessons.length && complete.length === lessons.length ? '현재 공개된 학습을 완료했습니다.' : lessons.length ? '다음 학습을 기다리고 있습니다.' : '공개된 학습을 준비하고 있습니다.'}</b></div><MobileLearningDetails collapsible={primaryOverview?.status === 'ready' && primaryOverview.groups.length > 0}>{visibleWeeks.length > 0 && <><p className="member-scroll-hint">좌우로 밀어 다른 주차를 확인하세요.</p><div className="member-week-journey" aria-label="현재 공개된 주차">{visibleWeeks.map(week => { const weekLessons = lessons.filter(lesson => lesson.week_id === week.id); const weekDone = weekLessons.filter(lesson => complete.some(progress => progress.lesson_id === lesson.id)).length; return <div className={"member-week-step" + (upcomingLesson?.week_id === week.id ? " is-current" : "")} aria-current={upcomingLesson?.week_id === week.id ? "step" : undefined} key={week.id}><span>{num(week, 'week_number') === 0 ? 'W0' : `W${num(week, 'week_number')}`}</span><b>{t(week, 'title')}</b>{upcomingLesson?.week_id === week.id && <span className="member-current-week">현재 학습 주차</span>}<small>{weekDone} / {weekLessons.length}개 완료</small></div>; })}</div></>}{!(primaryOverview?.status === 'ready' && primaryOverview.groups.length === 0) && <EnrollmentLearningOverview data={data} enrollment={e}/>}</MobileLearningDetails></section> : <>
+        {graduate && e ? <section className="member-learning-intro"><h2>{t(c, 'title')}</h2><p className="meta">{t(cohort, 'name')} · 졸업생</p><AlumniResume data={data} enrollment={e} lessons={lessons}/></section> : blockLearningEnabled && e ? <section className="member-learning-intro" id="learning-start" tabIndex={-1}><div className="member-journey-head"><div><span className="member-journey-eyebrow">나의 학습</span><h2>{t(c, "title")}</h2><p className="meta">{t(cohort, "name")} · 현재 공개된 학습을 이어가세요.</p></div>{primaryOverview?.status === 'ready' && <Link className="btn primary" href={'/learn/' + e.id + (upcomingLesson ? '/' + upcomingLesson.id : '')}>{upcomingLesson ? '이어서 학습하기' : '공개된 학습 보기'} <ArrowRight /></Link>}</div><div className="member-next-lesson"><span>다음 학습</span><b>{upcomingLesson ? `${nextAvailableItem?.day ? `DAY ${nextAvailableItem.day} · ` : ''}${t(upcomingLesson, 'title')}` : lessons.length && complete.length === lessons.length ? '현재 공개된 학습을 완료했습니다.' : lessons.length ? '다음 학습을 기다리고 있습니다.' : '공개된 학습을 준비하고 있습니다.'}</b></div>
+          {hasProgress && <a className="member-progress-jump" href="#learning-progress">주차별 진도와 수업 보기 <ChevronRight aria-hidden="true" size={18}/></a>}
+          {primaryOverview?.status !== 'ready' && <EnrollmentLearningOverview data={data} enrollment={e}/>}
+        </section> : <>
         <section className="member-continue">
           <div className="member-kicker">
             이어서 학습하기 <span>{t(cohort, "name") || "MY LEARNING"}</span>
@@ -419,7 +378,7 @@ function Dashboard({
         <Link className="btn primary" href="/live-feedback">피드백 신청하기 <ArrowRight /></Link>
       </section>}
       <DiagnosisEntry key={user.id}/>
-      <details className={memberTheme.statsDetails}><summary>학습 현황과 혜택</summary>
+      <section className={memberTheme.statsDetails} aria-label="학습 현황과 혜택"><h2>학습 현황과 혜택</h2>
       <div className="member-stats">
         {[
           ["수강 중", participating.length, "개", "클래스별 학습 이어가기", "classes"],
@@ -462,7 +421,7 @@ function Dashboard({
           </Link>
         ))}
       </div>
-      </details>
+      </section>
       {(returned.length > 0 || todo.length > 0 || rows(data, "edu_questions").some(q => q.status === "answered")) && <div className="member-lower-grid">
         <section className="panel member-tasks">
           <div className="panel-head">
@@ -538,6 +497,12 @@ function Dashboard({
             <Link href="/classes?type=free">무료 클래스부터 시작하기</Link>
           </Empty>
         )}
+      </section>}
+      {hasProgress && e && <section className="member-learning-details panel" aria-labelledby="learning-progress">
+        <h2 id="learning-progress" tabIndex={-1}>주차별 진도와 수업</h2>
+        {visibleWeeks.length > 0 && <><div className="member-week-journey" aria-label="현재 공개된 주차">{visibleWeeks.map(week => { const weekLessons = lessons.filter(lesson => lesson.week_id === week.id); const weekDone = weekLessons.filter(lesson => complete.some(progress => progress.lesson_id === lesson.id)).length; return <div className={"member-week-step" + (upcomingLesson?.week_id === week.id ? " is-current" : "")} aria-current={upcomingLesson?.week_id === week.id ? "step" : undefined} key={week.id}><span>{num(week, 'week_number') === 0 ? '시작 전 안내' : `${num(week, 'week_number')}주차`}</span><b>{t(week, 'title')}</b>{upcomingLesson?.week_id === week.id && <span className="member-current-week">현재 학습 주차</span>}<small>{weekDone} / {weekLessons.length}개 완료</small></div>; })}</div></>}
+        <EnrollmentLearningOverview key={e.id} data={data} enrollment={e}/>
+        <a className="member-progress-jump" href="#learning-start">다음 학습으로 돌아가기 ↑</a>
       </section>}
       {blockLearningEnabled && <EncouragementWall/>}
       {process.env.NEXT_PUBLIC_EDU_CONSENT_REWARD_ENABLED === "true" && <ConsentRewardCard key={user.id} memberKey={user.id}/>}
@@ -1301,7 +1266,6 @@ export function MemberViews({
   ongoingLesson?: string;
   blockLearningEnabled?: boolean;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const staff = user.role === 'admin' || user.role === 'staff';
   const enrollments = rows(data, "enrollments"),
     active = enrollments.filter(enrollment => hasLearningAccess(enrollment));
@@ -1326,10 +1290,10 @@ export function MemberViews({
                 )}
               </div>
             ))}
-            {ended.length > 0 && <details className={memberTheme.endedClasses} open={active.length === 0}>
-              <summary>종료된 수강권 ({ended.length})</summary>
+            {ended.length > 0 && <section className={memberTheme.endedClasses}>
+              <h3>종료된 수강권 ({ended.length})</h3>
               {ended.map(e => <EnrolledCard key={e.id} data={data} enrollment={e} blockLearningEnabled={blockLearningEnabled} heading="h2" />)}
-            </details>}
+            </section>}
           </div>
           {(active.length > 0 || hasMemberResources(data)) && <nav className={memberTheme.classTools} aria-label="수강 관리">
             {hasFeedbackAccess(user, data) && <Link href="/live-feedback">수강생 피드백 라이브 신청</Link>}
@@ -1393,19 +1357,15 @@ export function MemberViews({
               <p>나의 배움과 실행</p>
             </div>
           </div>
-          <button type="button" className={memberTheme.menuToggle} aria-expanded={menuOpen}
-            aria-controls="member-navigation" onClick={() => setMenuOpen(value => !value)}>
-            마이페이지 메뉴 <ChevronDown size={18} aria-hidden="true" />
-          </button>
-          <div id="member-navigation" className={memberTheme.menuBody} data-open={menuOpen}>
-          <nav className="account-nav" aria-label="마이페이지" onClick={() => setMenuOpen(false)}>
+          <div id="member-navigation" className={memberTheme.menuBody}>
+          <nav className="account-nav" aria-label="마이페이지">
             {staff && <div className="member-nav-group">
               <span className="member-nav-label">관리 업무</span>
               <Link href="/my/curriculum-review"><BookOpen />커리큘럼 전체 검수</Link>
               <Link href="/admin"><Settings />운영 관리자</Link>
             </div>}
             {accountGroups.map(([title, links]) => (
-              <div className="member-nav-group" key={title}>
+              <div className="member-nav-group" data-group={title === "나의 학습" ? "learning" : "account"} key={title}>
                 <span className="member-nav-label">{title}</span>
                 {links.map(([route, label, Icon]) => (
                   <Link

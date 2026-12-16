@@ -124,7 +124,11 @@ test('final design styles are isolated, reproducible and exclude prototype runti
     assert.equal(read(`app/ui/final/${area}.css`), `/* Generated from final UIUX source; run node scripts/build-uiux-css.mjs. */\n${rules.toString().trimEnd()}\n`);
   }
   const layout = read('app/layout.tsx');
-  assert.ok(layout.includes('./ui/final/frontend.css') && layout.includes('./ui/final/admin.css') && layout.includes('@/features/admin-ui/styles/admin-system.css'));
+  assert.ok(layout.includes('./ui/final/frontend.css') && layout.includes('./ui/final/admin.css') && !layout.includes('@/features/admin-ui/styles/admin-system.css'));
+  const adminLayout = read('app/admin/layout.tsx');
+  for (const file of ['product-editor.css','learning-editor.css','admin-system.css']) {
+    assert.ok(!layout.includes(file) && adminLayout.includes(file));
+  }
   assert.doesNotMatch(layout, /ui\/(design|platform)\.css/);
   for (const file of fs.readdirSync(path.join(root, 'app/ui/final')).filter(file => file.endsWith('.tsx'))) assert.doesNotMatch(read('app/ui/final/' + file), /dangerouslySetInnerHTML|design-reference\/source|data-demo=/);
 });
@@ -142,11 +146,13 @@ test('admin controls, date filters and data tables share consistent sizing', () 
   assert.match(tracking, /\.edu-admin \.tracking-inline-select\{[^}]*height:40px;min-height:40px/);
 });
 
-test('five admin categories and scoped navigation render from the admin UI feature', () => {
+test('task-based admin categories and scoped navigation render from the admin UI feature', () => {
   const { AdminShell, adminNavigationIcon, finalAdminGroups } = load('features/admin-ui.ts');
   const { Overview } = load('app/ui/final/admin-shell.tsx');
-  assert.equal(finalAdminGroups.length, 5);
-  assert.equal(finalAdminGroups[0][1].length, 9);
+  assert.equal(finalAdminGroups.length, 8);
+  const keys = finalAdminGroups.flatMap(([, items]) => items);
+  assert.equal(keys.length, new Set(keys).size);
+  assert.ok(finalAdminGroups.every(([, items]) => items.length <= 6));
   const props = { current: 'overview', available: platform.sections, user: { ...user, role: 'admin' }, pendingReviews: 1, openQuestions: 2, mobile: false, setMobile() {}, logout: async () => {} };
   const markup = html(AdminShell, { ...props, children: React.createElement(Overview, { data, available: platform.sections }) });
   const navigationMarkup = markup.match(/<nav aria-label="관리자 카테고리">[\s\S]*?<\/nav>/)?.[0] || '';

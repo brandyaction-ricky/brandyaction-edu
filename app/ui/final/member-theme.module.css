@@ -245,7 +245,7 @@
   overflow: visible;
 }
 .workspace.workspace :global(.account-nav) { max-height: none; overflow: visible; }
-.menuToggle { display: none; }
+
 .classHeader {
   display: grid;
   grid-template-columns: clamp(6rem, 15vw, 10rem) minmax(0, 1fr);
@@ -265,29 +265,35 @@
 .classHeader :global(.row-text) { min-width: 0; overflow-wrap: anywhere; }
 .classHeader :global(.flex) { flex-wrap: wrap; }
 .statsDetails { margin-block: var(--space-4); }
-.statsDetails > summary { width: fit-content; cursor: pointer; padding: .75rem 0; font-weight: 600; }
+.statsDetails > h2 { font-size: 17px; line-height: 1.5; margin: 24px 0 12px; }
+.workspace.workspace :global(.account-nav a) { min-height:44px; font-size:14px; line-height:1.45; }
+.workspace.workspace :global(.account-main .meta) { font-size:14px; line-height:1.65; color:#535c69; }
+.workspace.workspace :global(.account-main .link) { display:inline-flex; align-items:center; min-height:32px; }
 @media (max-width: 900px) {
-  .menuToggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: 44px;
-    padding-inline: .75rem;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text-primary);
-    font: inherit;
-    font-weight: 650;
-    cursor: pointer;
+  .workspace.workspace :global(.account-aside) { padding:4px 8px; }
+  .workspace.workspace :global(.account-layout) { gap:20px; }
+  .workspace.workspace .menuBody :global(.account-nav) { display:grid; gap:0; padding:0; white-space:normal; }
+  .workspace.workspace .menuBody :global(.member-nav-group) {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; padding:4px 0; gap:2px;
   }
-  .menuToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-  .menuBody[data-open="false"] { display: none; }
-  .workspace.workspace .menuBody :global(.account-nav) { display: grid; white-space: normal; padding: .5rem 0; }
-  .workspace.workspace .menuBody :global(.member-nav-group) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .workspace.workspace .menuBody :global(.member-nav-label) { display: block; grid-column: 1 / -1; margin: .5rem; }
-  .workspace.workspace .menuBody :global(.member-help) { display: flex; }
+  .workspace.workspace .menuBody :global(.member-nav-group + .member-nav-group) { border-top:1px solid var(--border-default); }
+  .workspace.workspace .menuBody :global(.member-nav-group[data-group="learning"]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .workspace.workspace .menuBody :global(.member-nav-group[data-group="learning"]:has(a:nth-of-type(4))) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .workspace.workspace .menuBody :global(.member-nav-group[data-group="account"]) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .workspace.workspace .menuBody :global(.account-nav .member-nav-group a) {
+    display:flex; justify-content:center; text-align:center; align-items:center; font-size:14px;
+    line-height:1.4; min-width:0; min-height:44px; padding:4px 2px; white-space:normal;
+    word-break:keep-all; overflow-wrap:anywhere; border-radius:6px;
+  }
+  .workspace.workspace .menuBody :global(.account-nav .member-nav-group[data-group="account"] a) { font-size:13px; }
+  .workspace.workspace .menuBody :global(.account-nav .member-nav-group a.active) { background:#fff0f1; color:var(--red,#c9232d); font-weight:700; }
+  .workspace.workspace .menuBody :global(.member-nav-label),
+  .workspace.workspace .menuBody :global(.member-nav-group svg) { display:none; }
+  .workspace.workspace .menuBody :global(.member-help) { display:none; }
+}
+@media(max-width:359px) {
+  .workspace.workspace .menuBody :global(.member-nav-group[data-group="account"]),
+  .workspace.workspace .menuBody :global(.member-nav-group[data-group="learning"]:has(a:nth-of-type(4))) { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
 .workspace.workspace :global(.member-resource-cta) { align-items: center; flex-wrap: wrap; gap: var(--space-4); }
@@ -311,12 +317,11 @@
   border-top: 1px solid var(--border-default);
 }
 .classList :global(.curriculum-edition-entry small) { color: var(--text-secondary); }
-.endedClasses > summary {
+.endedClasses > h3 {
   padding-block: var(--space-3);
   font-weight: 600;
-  cursor: pointer;
 }
-.endedClasses[open] > article { margin-top: var(--space-3); }
+.endedClasses > article { margin-top: var(--space-3); }
 .classTools {
   display: flex;
   flex-wrap: wrap;
@@ -329,3 +334,6 @@
   .workspace .classList :global(.elo-course-next) { display: grid; grid-template-columns: minmax(0, 1fr); }
   .workspace .classList :global(.elo-course-next .btn) { width: 100%; }
 }
+.workspace.workspace :global(.account-main .page-head) { padding-bottom:0; margin-bottom:16px; }
+.workspace.workspace :global(.encouragement-heading a),
+.workspace.workspace :global(.empty a) { display:inline-flex; align-items:center; min-height:44px; }

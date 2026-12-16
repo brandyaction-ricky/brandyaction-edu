@@ -35,7 +35,7 @@ for (const section of ['classes', 'missions', 'orders', 'coupons', 'reviews', 'p
   test(`member shared shell retains navigation and fits ${section}`, async ({ page }, info) => {
     await page.goto(`/learning-overview-test?view=${section}`);
     const nav = page.getByRole('navigation', { name: '마이페이지', exact: true });
-    if (info.project.name !== 'desktop') await page.getByRole('button', {name:'마이페이지 메뉴'}).click();
+  await expect(page.getByRole('navigation', {name:'마이페이지',exact:true})).toBeVisible();
     await expect(nav).toBeVisible();
     if (section === 'missions') {
       await expect(nav.getByRole('link', {name:'내 미션'})).toHaveCount(0);

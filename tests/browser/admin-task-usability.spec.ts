@@ -9,8 +9,18 @@ test('mobile question selection focuses the detail and returns to the selected l
  const selected=page.locator('.question-inbox-item').nth(1);await selected.click();const detail=page.getByRole('article',{name:'선택한 질문 상세'});await expect(detail).toBeFocused();expect((await detail.boundingBox())!.y).toBeGreaterThanOrEqual(60);expect((await detail.boundingBox())!.y).toBeLessThan(180);
  await page.getByRole('button',{name:'← 질문 목록으로'}).click();await expect(selected).toBeFocused();await expect(selected).toHaveAttribute('aria-pressed','true');expect(writes).toEqual([]);
 });
-test('related navigation expands all existing routes and keeps the current group available',async({page})=>{
- await page.setViewportSize({width:390,height:844});await page.goto('/admin-ux-audit-test?menu=seo');const nav=page.getByRole('navigation',{name:'마케팅 작업 빠른 이동'});await expect(nav.getByRole('link',{name:'검색코드 설정'})).toBeVisible();await expect(nav.getByRole('link',{name:'캠페인 발송'})).toBeHidden();await page.getByRole('button',{name:'관련 메뉴 펼치기'}).click();await expect(nav.getByRole('link')).toHaveCount(9);await expect(nav.getByRole('link',{name:'캠페인 발송'})).toHaveAttribute('href','/admin/campaigns');await page.getByRole('button',{name:'관련 메뉴 접기'}).click();await expect(nav.locator('[aria-current=page]')).toBeVisible();
+test('related links stay focused and all destinations are direct menu links', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/admin-ux-audit-test?menu=seo');
+  const nav = page.getByRole('navigation',{name:'마케팅 작업 빠른 이동'});
+  await expect(nav.locator('[aria-current=page]')).toHaveText('검색 노출 설정');
+  await expect(nav.getByRole('link')).toHaveCount(2);
+  await page.getByRole('button',{name:'관리자 메뉴 열기'}).click();
+  const sidebar = page.locator('#admin-sidebar');
+  for (const route of ['conversion','landing','links','analytics','campaigns','templates','automations','seo','settings']) {
+    await expect(sidebar.locator('a[href="/admin/'+route+'"]')).toBeVisible();
+  }
+  await expect(sidebar.locator('details')).toHaveCount(0);
 });
 test('diagnosis search precedes metrics; staff save context and catalogue search scope remain visible',async({page})=>{
  await page.goto('/admin-ux-audit-test?menu=diagnosis-management');expect((await page.getByLabel('수강생 검색').boundingBox())!.y).toBeLessThan((await page.getByRole('region',{name:'진단 대상 범위 요약'}).boundingBox())!.y);

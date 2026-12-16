@@ -51,24 +51,25 @@ for (const width of [320, 390, 680, 1440]) {
   });
 }
 
-test('mobile progress disclosure preserves links and desktop visibility across resizing', async ({ page }, info) => {
+test('mobile progress navigation preserves links and desktop visibility across resizing', async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/learning-overview-test?scenario=single&view=dashboard');
-  const toggle = page.getByRole('button', { name: '주차별 진도·학습 목록', exact: true });
-  const body = page.locator('.member-learning-details-content');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(body).toBeHidden();
+  const jump = page.getByRole('link', { name: '주차별 진도와 수업 보기' });
+  const body = page.locator('.member-learning-details');
+  await expect(body).toBeVisible();
   await expect(page.locator('.member-journey-head a')).toHaveAttribute('href', '/learn/sample-enrollment/intro');
-  await toggle.click();
+  await jump.click();
+  await expect(page.locator('#learning-progress')).toBeInViewport();
   await expect(body.getByRole('link', { name: '일반 학습 이어서 학습하기' })).toHaveAttribute('href', '/learn/sample-enrollment/intro');
   await expect(body.locator('[aria-current=step]')).toContainText('현재 학습 주차');
-  await expect(page.getByRole('button', { name:'마이페이지 메뉴' })).toBeVisible();
-  await toggle.click();
+  await body.getByRole('link',{name:/다음 학습으로 돌아가기/}).click();
+  await expect(page.locator('.member-journey-head a')).toBeInViewport();
+  await expect(page.getByRole('navigation', {name:'마이페이지',exact:true})).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(body).toBeHidden();
-  await expect(toggle).toBeVisible();
+  await expect(body).toBeVisible();
+  await expect(jump).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(body).toBeHidden();
+  await expect(body).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('dashboard-mobile.png'), fullPage: true });
 });

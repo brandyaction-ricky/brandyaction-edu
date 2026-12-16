@@ -109,7 +109,7 @@ test('diagnosis management retains admin navigation and mobile menu without chan
  const sidebar=page.locator('#admin-sidebar');
  if(info.project.name!=='desktop')await page.getByRole('button',{name:'관리자 메뉴 열기'}).click();
  await expect(sidebar).toBeVisible();await expect(sidebar.getByRole('link',{name:'N6 진단 관리',exact:true})).toHaveAttribute('aria-current','page');
- await sidebar.locator('summary').filter({hasText:'고객 관리'}).click();await expect(sidebar.getByRole('link',{name:'회원 관리',exact:true})).toHaveAttribute('href','/admin/customers');
+ await expect(sidebar.getByRole('group',{name:'수강생 지원'})).toBeVisible();await expect(sidebar.getByRole('link',{name:'회원 관리',exact:true})).toHaveAttribute('href','/admin/customers');
  await sidebar.getByRole('link',{name:'회원 관리',exact:true}).click();await expect(page).toHaveURL(/\/admin\/customers$/);
  await page.goBack();await expect(page.getByRole('heading',{name:'N6 진단 관리',exact:true})).toBeVisible();
  if(info.project.name!=='desktop'){const opener=page.getByRole('button',{name:'관리자 메뉴 열기'});await opener.click();await page.keyboard.press('Escape');await expect(sidebar).not.toBeVisible();await expect(opener).toBeFocused();}

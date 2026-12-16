@@ -47,7 +47,7 @@ for (const persona of personas) {
         await expect(page.getByLabel('시험 저장 횟수')).toHaveText('1');
         await expect(page.getByRole('table').getByText('수정한 학습 안내')).toBeVisible();
       } else if (role.key === 'create') {
-        await activate(page.getByRole('button', { name: '새 안내 작성', exact: true }), keyboard);
+        await activate(page.getByRole('button', { name: '템플릿 만들기', exact: true }), keyboard);
         const input = page.getByRole('textbox', { name: '템플릿 이름' });
         await expect(input).toBeFocused(); await expect(input).toBeInViewport();
         await input.fill('새로운 학습 안내');
@@ -63,11 +63,9 @@ for (const persona of personas) {
         await expect(help.getByRole('heading')).toBeHidden();
         expect((await page.getByRole('heading', { name: '메시지 템플릿', exact: true }).boundingBox())!.y).toBeLessThan(520);
       } else if (role.key === 'settings') {
-        const settings = page.locator('.admin-crm-settings');
-        await expect(settings).not.toHaveAttribute('open', '');
-        await activate(settings.locator('summary'), keyboard);
-        await expect(settings.getByRole('combobox', { name: '문자 발신번호' })).toBeVisible();
-        await activate(settings.locator('summary'), keyboard);
+        const settings = page.getByRole('link', { name:'문자 발송 설정 관리 →' });
+        await expect(settings).toHaveAttribute('href','/admin/campaigns#sms-settings');
+        await expect(page.getByRole('table',{name:'메시지 템플릿 목록'})).toBeVisible();
         await expect(page.getByLabel('시험 저장 횟수')).toHaveText('0');
       } else if (role.key === 'restricted') {
         const menu = await openMenu(page, profile.width);

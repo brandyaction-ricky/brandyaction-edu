@@ -11,8 +11,8 @@
 .card.card :global(.google-id-signin > .btn) {
   width: 100%;
   margin: 0;
-  min-height: 40px;
-  height: 40px;
+  min-height: 44px;
+  height: 44px;
 }
 .card.card :global(.google-id-signin) { min-width: 0; }
 .card.card :global(.google-id-signin:has(> .btn) > .google-id-button:empty) { display: none; }
@@ -44,3 +44,5 @@
   text-underline-offset: .2em;
   cursor: pointer;
 }
+
+.card.card :global(.form-bottom a) { display:inline-flex; min-height:44px; align-items:center; }

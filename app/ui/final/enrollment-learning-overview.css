@@ -21,14 +21,16 @@
   align-items: center;
   gap: .5rem;
 }
-.edu-front .elo-track > p:has(+ .btn.primary) { margin-bottom: .75rem; }
+.edu-front .elo-track-summary:has(+ .btn.primary) { margin-bottom: .75rem; }
 .edu-front .elo-track > .btn.primary {
   align-self: flex-start;
   margin-top: auto;
 }
 .edu-front :is(.elo-track, .elo-course-next) > .btn.primary svg { flex-shrink: 0; }
 .elo-weeks { margin-top:20px; border-top:1px solid #e1e5e9; padding-top:8px; }
-.elo-weeks > summary { cursor:pointer; padding:12px 0; }
+.elo-weeks > label { display:grid; gap:6px; font-size:14px; font-weight:600; }
+.elo-weeks select { min-height:44px; width:100%; min-width:0; padding:8px; color:#263645; font-size:16px; border:1px solid #98a3b1; border-radius:6px; background:white; }
+.elo-weeks .elo-week :is(.elo-state,.elo-day) { font-size:14px; }
 .elo-week { margin-top:16px; }
 .elo-week ul { list-style:none; padding:0; margin:8px 0; }
 .elo-week li { border-bottom:1px solid #e9edf1; }
@@ -42,5 +44,24 @@
 .elo-compact { width:100%; margin-top:0; }
 .elo-compact .elo-track { padding:16px; }
 .elo-error { padding:16px 0; }
-.elo-weeks summary:focus-visible,.enrollment-learning-overview a:focus-visible { outline:3px solid #507fbe; outline-offset:3px; }
+.elo-weeks select:focus-visible,.enrollment-learning-overview a:focus-visible { outline:3px solid #507fbe; outline-offset:3px; }
 @media(max-width:650px) { .enrollment-learning-overview { grid-template-columns:minmax(0,1fr); } .enrollment-learning-overview .elo-track { padding:18px; } }
+.elo-course-summary .elo-compact { margin-top:16px; gap:12px; }
+.elo-course-summary .elo-track { padding:16px; border:0; background:#f6f8fb; }
+.elo-course-summary .elo-track .elo-heading h3 { font-size:16px; }
+.elo-course-summary .elo-progress:last-child { margin-bottom:0; }
+.elo-course-summary .elo-secondary-link {
+  display:inline-flex; align-items:center; align-self:flex-start; gap:6px; margin-top:auto;
+  min-height:44px; font-size:14px; color:#324c71; font-weight:600; text-decoration:underline;
+}
+
+/* Align the two actions even when adjacent weeks have different row counts. */
+@media (min-width:651px) {
+  .enrollment-learning-overview:not(.elo-compact) > .elo-track {
+    display:grid; grid-template-rows:subgrid; grid-row:span 3; row-gap:0;
+    grid-template-columns:minmax(0,1fr);
+  }
+  .elo-track > .elo-track-summary { grid-row:1; }
+  .elo-track > .btn.primary { grid-row:2; }
+  .elo-track > .elo-weeks { grid-row:3; }
+}

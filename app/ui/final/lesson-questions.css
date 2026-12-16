@@ -2,11 +2,5 @@
 
 .lesson-question-footer{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:20px}.lesson-private-questions{scroll-margin-top:96px}
 
-@media (pointer: coarse) {
-  .lesson-header > a[href="#lesson-questions"],
-  .lesson-question-footer > a {
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
-  }
-}
+.edu-front .lesson-header > a[href="#lesson-questions"],
+.edu-front .lesson-question-footer > a { display:inline-flex; align-items:center; min-height:44px; }

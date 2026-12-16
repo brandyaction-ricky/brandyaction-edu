@@ -57,3 +57,13 @@
   .edu-front .learning-footer .wrap { align-items: flex-start; flex-direction: column; }
   .edu-front .learning-footer-links { justify-content: flex-start; }
 }
+
+.edu-front .site-footer :is(.site-footer-description,.site-footer-copyright,.site-footer-ad-notice p) {
+  font-size:13px; line-height:1.65; color:#b3b3b3;
+}
+.edu-front :is(.site-footer dd,.learning-footer-links) a {
+  display:inline-flex; align-items:center; min-height:28px; max-width:100%; overflow-wrap:anywhere;
+}
+@media(max-width:900px){
+  .edu-front :is(.site-footer .site-footer-links,.site-footer dd,.learning-footer-links) a { min-height:44px; }
+}

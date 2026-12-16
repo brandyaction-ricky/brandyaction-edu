@@ -130,7 +130,7 @@ test('logging out on a PC leaves the independently signed-in app session active'
   await pcPage.goto('/public-data-test?publicScreen=my');await expect(pcPage.getByRole('heading',{name:'마이페이지'})).toBeVisible();
   await pcPage.getByRole('button',{name:'내 프로필 메뉴',exact:true}).click();
   await pcPage.getByRole('button',{name:'로그아웃',exact:true}).first().click();
-  expect(scopes).toEqual(['local']);expect(sessions.pc).toBe(false);expect(sessions.app).toBe(true);
+  await expect.poll(() => scopes).toEqual(['local']);expect(sessions.pc).toBe(false);expect(sessions.app).toBe(true);
   await appPage.reload();await expect(appPage.getByRole('heading',{name:'마이페이지'})).toBeVisible();
   sessions.pc=true;await pcPage.goto('/public-data-test?publicScreen=my');
   await appPage.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));

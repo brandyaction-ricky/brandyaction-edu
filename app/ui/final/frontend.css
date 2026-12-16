@@ -230,3 +230,5 @@
 .edu-front :focus-visible { outline: 2px solid #315f9a; outline-offset: 2px; }
 
 .edu-front #classroom-lesson-body{scroll-margin-top:calc(var(--header-height,64px) + 8px)}
+
+.edu-front .recruiting-section .section-head a.link { display:inline-flex; align-items:center; min-height:44px; }

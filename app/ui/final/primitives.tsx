@@ -88,7 +88,7 @@ export function courseType(c: Row) {
       ? "무료 클래스"
       : "유료 클래스";
 }
-export function Cover({ course, catalogSchedule }: { course: Row; catalogSchedule?: string }) {
+export function Cover({ course, catalogSchedule, defer = false }: { defer?: boolean; course: Row; catalogSchedule?: string }) {
   const type = courseType(course),
     meta = object(course, "metadata"),
     image = safeUrl(meta.thumbnailUrl || meta.thumbnail_url);
@@ -106,6 +106,7 @@ export function Cover({ course, catalogSchedule }: { course: Row; catalogSchedul
       {image ? (
         <img
           className="course-cover-image"
+          loading={defer ? "lazy" : "eager"} decoding="async"
           src={image}
           alt={t(course, "title")}
         />
@@ -129,13 +130,13 @@ export function Cover({ course, catalogSchedule }: { course: Row; catalogSchedul
     </div>
   );
 }
-export function CourseCard({ course, cohorts = [], now }: { course: Row; cohorts?: Row[]; now?: number }) {
+export function CourseCard({ course, cohorts = [], now, defer = false }: { defer?: boolean; course: Row; cohorts?: Row[]; now?: number }) {
   const availability = courseAvailability(course, cohorts, now);
   const schedule = courseSchedule(course, cohorts, now);
   const closed = availability.state === 'closed';
   return (
     <Link className={`course-card ${catalogStyles.card} ${closed ? catalogStyles.closed : ''}`} href={"/classes/" + t(course, "slug")}>
-      <Cover course={course} catalogSchedule={schedule} />
+      <Cover course={course} catalogSchedule={schedule} defer={defer} />
       <div className="card-body">
         <div className="flex gap8" style={{flexWrap: 'wrap'}}>
           <span className={`${catalogStyles.status} ${availability.state === 'open' ? catalogStyles.open : ''}`}>{availability.label}</span>
@@ -159,7 +160,7 @@ export function CourseCard({ course, cohorts = [], now }: { course: Row; cohorts
     </Link>
   );
 }
-export function ArticleCard({ article }: { article: Row }) {
+export function ArticleCard({ article, defer = false }: { article: Row; defer?: boolean }) {
   const thumbnail = safeUrl(
     article.cover_image_url ||
       article.cover_image_path ||
@@ -169,7 +170,7 @@ export function ArticleCard({ article }: { article: Row }) {
     <Link className="article-card" href={"/articles/" + t(article, "slug")}>
       <div className="article-thumbnail">
         {thumbnail ? (
-          <img src={thumbnail} alt={t(article, "cover_image_alt") || t(article, "title")} />
+          <img src={thumbnail} loading={defer ? "lazy" : "eager"} decoding="async" alt={t(article, "cover_image_alt") || t(article, "title")} />
         ) : (
           <span>BRANDYACTION EDU</span>
         )}

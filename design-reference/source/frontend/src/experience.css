@@ -96,3 +96,5 @@
 :focus-visible { outline: 2px solid #315f9a; outline-offset: 2px; }
 
 #classroom-lesson-body{scroll-margin-top:calc(var(--header-height,64px) + 8px)}
+
+.recruiting-section .section-head a.link { display:inline-flex; align-items:center; min-height:44px; }
