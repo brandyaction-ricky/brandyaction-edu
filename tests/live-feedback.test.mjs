@@ -32,7 +32,11 @@ function enrollmentReader(rows) {
     './supabase/admin': { createAdminClient: () => ({ from: table => {
       assert.equal(table, 'enrollments');
       return {
-        select(columns) { assert.match(columns, /courses!inner/); return this; },
+        select(columns) {
+          assert.match(columns, /courses!enrollments_course_id_fkey!inner\(id,category\)/);
+          assert.match(columns, /cohorts!enrollments_cohort_id_fkey!inner\(id,course_id,status,/);
+          return this;
+        },
         eq(key, value) { if (key === 'user_id') assert.equal(value, member.id); return this; },
         is() { return { data: rows, error: null }; },
       };
