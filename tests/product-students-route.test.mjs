@@ -18,3 +18,15 @@ test('cohort belongs to product and filters the original question enrollment',as
 test('missing products, read failures and deletion readiness fail closed',async()=>{assert.equal((await harness({product:false}).read()).status,404);for(const failure of ['scope','records','deletion']){const r=await harness({failure}).read('&view=questions');assert.equal(r.status,503);assert.doesNotMatch(await r.text(),/private detail/);}});
 
 test('enrollment member joins disambiguate learner and granting operator even for empty scopes',async()=>{for(const view of ['students','missions','blocks']){const h=harness();const r=await h.read('&view='+view);assert.equal(r.status,200);assert.match(h.calls.at(-1).columns,/profiles:profiles!user_id!inner/);}});
+
+test('student and submission views use the enrollment cohort, never preserved lesson access', async () => {
+  for (const view of ['students', 'missions', 'blocks']) {
+    for (const scope of ['', '&cohort=' + id(3)]) {
+      const h = harness();
+      assert.equal((await h.read('&view=' + view + scope)).status, 200);
+      const { columns } = h.calls.at(-1);
+      assert.match(columns, /cohorts!enrollments_cohort_id_fkey\(id,name\)/);
+      assert.doesNotMatch(columns, /cohorts\(|edu_preserved_lesson_access/);
+    }
+  }
+});

@@ -175,6 +175,7 @@ test('submission deep links and member scope use inner joins with unambiguous pr
     assert.deepEqual(data.data.mission_submissions.map(row => row.id), [id(501)]);
   }
   assert.match(rules.adminSelectColumns('reviews', 'mission_submissions'), /enrollments!inner.*profiles!enrollments_user_id_fkey/);
+  assert.match(rules.adminSelectColumns('reviews', 'mission_submissions'), /cohorts!enrollments_cohort_id_fkey\(id,name\)/);
   assert.equal(api.writes.length, 0);
 });
 
