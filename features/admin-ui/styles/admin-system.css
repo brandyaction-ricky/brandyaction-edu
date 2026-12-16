@@ -962,6 +962,8 @@
 
 /* Standalone operator screens share the Admin contract without changing their navigation. */
 .adm.edu-admin.admin-standalone {
+  --adm-control:44px;
+  --adm-control-sm:44px;
   display:block;width:100%;max-width:calc(var(--adm-page-max) + 64px);min-width:0;
   margin:0 auto;padding:24px 32px 64px;background:var(--adm-bg);color:var(--adm-text);
   font-family:var(--font-sans);font-size:var(--adm-font-14);line-height:1.6;
@@ -1145,12 +1147,12 @@
 }
 
 .adm.edu-admin .adm-main .adm-page :is(summary,.admin-crm-settings a,.question-inbox-detail a),
-.adm.edu-admin .adm-main .care-tabs button,
 .adm.edu-admin .adm-main button.title-btn,
 .adm.edu-admin .adm-main .participant-row-action,
 .adm.edu-admin .adm-main .care-stats a {
   min-height:44px;
 }
+.adm.edu-admin .adm-main button.title-btn { min-width:44px; }
 .adm.edu-admin .adm-main .care-stats a { display:inline-flex; align-items:center; }
 .edu-admin .tracking-admin .tracking-context-row > .admin-button {flex-shrink:0;}
 

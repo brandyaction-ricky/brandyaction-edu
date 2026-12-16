@@ -184,3 +184,12 @@ for (const [menu, table, field] of catalogCases) {
     expect(errors).toEqual([]);
   });
 }
+
+test('short mission title retains its editing target', async ({ page }) => {
+  await page.goto('/admin-ux-audit-test?menu=missions');
+  const title = page.locator('.mission-copy .title-btn').first();
+  await expect(title).toBeVisible();
+  await title.locator('strong').evaluate(el => { el.textContent = '봄'; });
+  const rect = await title.boundingBox();
+  expect(Math.min(rect!.width, rect!.height)).toBeGreaterThanOrEqual(44);
+});

@@ -99,7 +99,19 @@
 .workspace.workspace :global(.care-personal h2) { font-size: var(--type-h4); line-height: 1.5; }
 .workspace.workspace :global(.member-task) { padding: var(--space-6); border-color: var(--border-default); }
 
+.workspace.workspace :global(.account-main .member-classes .section-head > .link),
+.workspace.workspace :global(.account-main .page-actions > button.btn) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.workspace.workspace :global(.account-main .status-tabs > .tab) {
+  min-width: 44px;
+}
 .workspace.workspace :global(.member-notification-settings > summary) {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 10px;
   cursor: pointer;
   font-size: var(--type-body);
   font-weight: var(--weight-semibold);

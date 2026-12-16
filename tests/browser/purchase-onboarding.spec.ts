@@ -489,7 +489,8 @@ test('standalone purchase admin keeps shared styles and guide layout without wri
   const save=page.locator('#completion-settings').getByRole('button',{name:'설정 저장'});
   await expect(save).toHaveCSS('background-color','rgb(201, 35, 45)');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
-  if(isMobile)expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.locator('.purchase-onboarding-admin > .wrap > a').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({path:test.info().outputPath('purchase-settings-'+width+'.png'),fullPage:true});
  }
  expect(writes).toBe(0);
