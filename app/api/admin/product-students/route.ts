@@ -27,10 +27,10 @@ export async function GET(request: Request) {
       if (!linked.data) return reply({ error: '이 상품에 연결된 기수가 아닙니다.' }, 404);
     }
     const member = 'profiles:profiles!user_id!inner(id,full_name,status)';
-    const enrollment = `enrollments!inner(id,user_id,course_id,cohort_id,${member},cohorts(id,name))`;
+    const enrollment = `enrollments!inner(id,user_id,course_id,cohort_id,${member},cohorts!enrollments_cohort_id_fkey(id,name))`;
     let query;
     if (view === 'students') {
-      query = db.from('enrollments').select(`id,user_id,course_id,cohort_id,status,created_at,${member},cohorts(id,name)`, { count: 'exact' }).eq('course_id', course).neq('profiles.status', 'withdrawn');
+      query = db.from('enrollments').select(`id,user_id,course_id,cohort_id,status,created_at,${member},cohorts!enrollments_cohort_id_fkey(id,name)`, { count: 'exact' }).eq('course_id', course).neq('profiles.status', 'withdrawn');
       if (cohort) query = query.eq('cohort_id', cohort);
       query = query.order('created_at', { ascending: false });
     } else if (view === 'questions') {

@@ -1,5 +1,4 @@
 "use client";
-import { StaffCurriculumReview } from './final/staff-curriculum-review';
 import { MOONSHOT_SUPPORT_URL } from '@/lib/purchase-onboarding';
 import { rememberAccountHint } from '@/lib/recent-account-hint';
 import { readJson } from '@/lib/read-json';
@@ -65,7 +64,7 @@ import { BlocksField, UploadField } from "./editor-fields";
 import { clearAdminCare, prefetchAdminCare } from '@/lib/learning-care-client';
 import type { MissionScope } from "./final/admin-catalog";
 import { MissionTargetFields, type MissionContext } from "./final/mission-target-fields";
-import { useAdminDialog, useRouteDialog } from "@/features/admin-ui";
+import { useAdminDialog, useRouteDialog, useUnsavedWarning } from "@/features/admin-ui";
 import { ArticleBannerEditor } from "./final/article-banner-editor";
 import { ArticleCategoryManager } from "./final/article-category-manager";
 import {
@@ -75,7 +74,7 @@ import {
   finalAdminTitles,
   sectionDescription,
 } from "./final/admin-shell";
-import { MemberViews, enrollmentLessons } from "./final/member-views";
+import { enrollmentLessons } from "./final/enrollment-lessons";
 import { FloatingLearningQuestion } from './final/floating-learning-question';
 import { MentorReplyBell } from './final/mentor-reply-bell';
 import { MemberVisitRecorder } from "./final/member-visit-recorder";
@@ -99,7 +98,6 @@ import { SiteFooter } from "./final/site-footer";
 import { PrivacyPolicy } from "./privacy-policy";
 import { HomeHero } from "./final/home-hero";
 import { MarketingWorkspaceNav } from "./marketing-workspace-nav";
-import { ConversionReview, prefetchConversionReview } from "./conversion-review";
 import {
   AdminButton,
   AdminEmptyState,
@@ -114,6 +112,9 @@ import {
 } from "@/features/admin-ui";
 // Keep authoring code out of the initial bundle for unrelated admin menus.
 const editorLoading = () => <AdminLoadingState title="편집기를 준비하고 있습니다." />;
+const StaffCurriculumReview = dynamic(() => import('./final/staff-curriculum-review').then(m => m.StaffCurriculumReview), { loading: () => <p role="status">검수할 수업을 열고 있어요.</p> });
+const MemberViews = dynamic(() => import('./final/member-views').then(m => m.MemberViews), { loading: () => <p role="status">내 학습 정보를 열고 있어요.</p> });
+const ConversionReview = dynamic(() => import('./conversion-review').then(m => m.ConversionReview), { loading: () => <AdminLoadingState /> });
 const AdminCatalog = dynamic(() => import('./final/admin-catalog').then(module => module.AdminCatalog), { loading: () => <AdminLoadingState /> });
 const CustomerWorkspace = dynamic(() => import('./final/customer-workspace').then(module => module.CustomerWorkspace), { loading: () => <AdminLoadingState /> });
 const Checkout = dynamic(() => import('./final/checkout').then(module => module.Checkout), { loading: () => <p role="status">결제 정보를 준비하고 있습니다.</p> });
@@ -228,8 +229,10 @@ export function Platform({
   const account = path[0] === "my";
   const learning = path[0] === "learn";
   useEffect(() => {
+    // Load only the route's UI in parallel with its own authorized data read.
+    if (account) void import('./final/member-views').catch(() => {});
     if (learning) void import('./final/classroom').catch(() => {});
-  }, [learning]);
+  }, [account, learning]);
   const [support, setSupport] = useState({ email: "", url: "" });
   const [loadedData, setData] = useState<Data>({});
   const [user, setUser] = useState(() =>
@@ -312,6 +315,14 @@ export function Platform({
   const data = admin ? (hasCurrentAdminRead ? loadedData : {}) : (loadedReadKey === publicReadKey ? loadedData : {});
   const catalogNow = useCatalogClock(data.cohorts || [], classList || path.length === 0 || path[0] === 'stories');
   const staffCurriculumReview = learning && !!user && ['admin', 'staff'].includes(user.role) && path.length <= 3;
+  useEffect(() => {
+    if (staffCurriculumReview) void import('./final/staff-curriculum-review').catch(() => {});
+    if (!admin) return;
+    if (adminSection === 'conversion') void import('./conversion-review').catch(() => {});
+    else if (adminSection === 'learning') void import('./final/curriculum-editor').catch(() => {});
+    else if (adminSection === 'learning-care') void import('./final/learning-care').catch(() => {});
+    else if (standaloneAdmin.includes(adminSection)) void import('./admin-workflows').catch(() => {});
+  }, [admin, adminSection, staffCurriculumReview]);
   const questionEnrollment = learning ? (data.enrollments || []).find(row => row.id === path[1] && hasLearningAccess(row)) : undefined;
   const questionLessons = questionEnrollment ? enrollmentLessons(data, questionEnrollment) : [];
   const questionLesson = questionLessons.find(row => row.id === path[2]) || questionLessons[0];
@@ -427,7 +438,7 @@ export function Platform({
       const page =
         adminPaging.section === section ? adminPaging.page : 1;
       void readAdminSection(user.id, section, page, '', false, section === 'learning' ? 'part=picker' : '');
-      if (section === "conversion") prefetchConversionReview(user.id);
+      if (section === "conversion") void import('./conversion-review').then(m => m.prefetchConversionReview(user.id)).catch(() => {});
     },
     [admin, adminPaging, adminSection, user],
   );
@@ -799,7 +810,7 @@ export function Platform({
             {closedCourses.length > 0 && <>
               <h3 className={catalogStyles.sectionTitle}>모집이 끝난 클래스</h3>
               <div className="grid3 course-grid">{closedCourses.slice(0, 3).map(course =>
-                <CourseCard key={course.id} course={course} cohorts={rows('cohorts')} now={catalogNow}/>)}</div>
+                <CourseCard defer key={course.id} course={course} cohorts={rows('cohorts')} now={catalogNow}/>)}</div>
             </>}
           </section>
           {contentVisibility(data).articles && rows('articles').length > 0 && <section className="section">
@@ -817,7 +828,7 @@ export function Platform({
               {rows("articles")
                 .slice(0, 3)
                 .map((a) => (
-                  <ArticleCard key={a.id} article={a} />
+                  <ArticleCard defer key={a.id} article={a} />
                 ))}
             </div>
           </section>}
@@ -871,11 +882,11 @@ export function Platform({
           </label>
         </div>
         {availableCourses.length > 0 && <div className={'grid3 course-grid ' + catalogStyles.group}>
-          {availableCourses.map(course => <CourseCard key={course.id} course={course} cohorts={rows('cohorts')} now={catalogNow}/>)}
+          {availableCourses.map((course, index) => <CourseCard defer={index >= 3} key={course.id} course={course} cohorts={rows('cohorts')} now={catalogNow}/>)}
         </div>}
         {closedCourses.length > 0 && <section className={catalogStyles.group} aria-label="모집이 끝난 클래스">
           <h2 className={catalogStyles.sectionTitle}>모집이 끝난 클래스</h2>
-          <div className="grid3 course-grid">{closedCourses.map(course => <CourseCard key={course.id} course={course} cohorts={rows('cohorts')} now={catalogNow}/>)}</div>
+          <div className="grid3 course-grid">{closedCourses.map(course => <CourseCard defer key={course.id} course={course} cohorts={rows('cohorts')} now={catalogNow}/>)}</div>
         </section>}
         {!loading && !error && loadedReadKey === publicReadKey && catalogLocation.input === catalogLocation.query && !courses.length && (
           catalogLocation.query || catalogLocation.type ? (
@@ -1284,6 +1295,13 @@ function LegacyEditor({
   canManagePartners?: boolean;
 }) {
   const ref = useAdminDialog();
+  const [edited, setEdited] = useState(false);
+  const leaveWarning = "저장하지 않은 내용이 있습니다. 변경을 버리고 닫을까요?";
+  useUnsavedWarning(edited, "저장하지 않은 내용이 있습니다. 변경을 버리고 이동할까요?");
+  function requestClose() {
+    if (pending || (edited && !window.confirm(leaveWarning))) return;
+    close();
+  }
   const requestId = useRef(crypto.randomUUID());
   const [memberTab, setMemberTab] = useState("profile");
   const [error, setError] = useState("");
@@ -1380,6 +1398,7 @@ function LegacyEditor({
       if (!response.ok || !result.draft)
         throw new Error(result.error || "AI 답변 초안을 생성하지 못했습니다.");
       setQuestionAnswer(result.draft);
+      setEdited(true);
       setQuestionAiMessage("AI 초안을 작성했습니다. 내용을 확인하고 수정한 뒤 답변을 저장해 주세요.");
     } catch (cause) {
       setQuestionAiMessage(cause instanceof Error ? cause.message : "AI 답변 초안을 생성하지 못했습니다.");
@@ -1501,11 +1520,15 @@ function LegacyEditor({
       aria-label={section.key === "customers" ? "회원 관리 상세" : section.key === "tags" ? "고객 태그 설정" : section.key === "coupons" ? "쿠폰 등록·설정" : section.title}
       ref={ref}
       onCancel={(e) => {
-        if (pending) e.preventDefault();
-        else close();
+        e.preventDefault();
+        requestClose();
       }}
     >
-      <form onSubmit={submit}>
+      <form onSubmit={submit} onChangeCapture={event => {
+        // Member history and access tools save separately from the profile.
+        if (section.readOnly || (section.key === "customers" && row && memberTab !== "profile")) return;
+        if (event.target instanceof Element && (section.key !== "customers" || event.target.closest(".editor-fields"))) setEdited(true);
+      }}>
         <header className="dialog-head">
           <div>
             <span className="eyebrow">{section.group}</span>
@@ -1519,7 +1542,7 @@ function LegacyEditor({
                 : `${section.title} · ${row ? "상세" : "등록"}`}
             </h2>
           </div>
-          <AdminIconButton label="닫기" disabled={pending} onClick={close}><X size={18}/></AdminIconButton>
+          <AdminIconButton label="닫기" disabled={pending} onClick={requestClose}><X size={18}/></AdminIconButton>
         </header>
         <div className="dialog-body">
           {section.readOnly ? (
@@ -1658,7 +1681,7 @@ function LegacyEditor({
           {archive && (
             <AdminButton variant="outline" disabled={pending} onClick={archive}>{section.key === "coupons" ? "비활성화" : "보관·숨김"}</AdminButton>
           )}
-          <AdminButton variant="outline" disabled={pending} onClick={close}>닫기</AdminButton>
+          <AdminButton variant="outline" disabled={pending} onClick={requestClose}>닫기</AdminButton>
           {!section.readOnly && !(section.key === "customers" && row && memberTab !== "profile") && (
             <AdminButton variant="primary" type="submit" loading={pending}>
               {section.key === "questions" ? row?.answer ? "답변 수정" : "답변 등록" : section.key === "tags" ? "입력 내용 확인" : "저장하기"}

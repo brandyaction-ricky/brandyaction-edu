@@ -93,3 +93,10 @@
  .scopeGroups .scopeCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .scopeGroups .scopeCards>section,.scopeGroups .scopeCards>div{padding:12px;min-width:0}
 }
+@media (max-width:720px) {
+  .datePresets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .datePresets.datePresets > button {
+    min-height:44px; width:100%; padding-inline:4px; white-space:normal;
+    font-size:14px; line-height:1.4; overflow-wrap:anywhere;
+  }
+}

@@ -33,7 +33,7 @@ import {
   type Data,
   type WorkflowSend,
 } from "../learning-workflows";
-import { enrollmentLessons, missionEntries } from "./member-views";
+import { enrollmentLessons, missionEntries } from "./enrollment-lessons";
 import { LessonQuestions } from "./lesson-questions";
 import { LessonText } from "./lesson-text";
 import { LessonBlockSession } from './lesson-block-session';

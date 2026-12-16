@@ -451,7 +451,12 @@ test('templates returns to the same purchase product and cohort, then back to th
   });
   await page.route('**/api/admin/purchase-onboarding/delivery*', route => route.fulfill({ json: { buyers: [], templates: [], channels: {}, history: [] } }));
   await page.goto(`/admin/product-editor?id=${product}&navigationFixture=1&careNavigationFixture=1&returnNavigationFixture=1`);
-  await page.getByRole('link', { name: '결제 후 안내 설정' }).click();
+  if ((page.viewportSize()?.width || 0) > 1024) {
+    await expect(page.getByRole('link', {name:'상품별 결제 안내'})).toHaveAttribute('href','/admin/purchase-onboarding');
+  }
+  const currentProduct = page.getByRole('link', { name: '결제 후 안내 설정' });
+  await expect(currentProduct).toHaveAttribute('href', '/admin/purchase-onboarding?product=' + product + '#completion-settings');
+  await currentProduct.click();
   await page.getByLabel('안내할 기수').selectOption(cohort);
   await page.getByRole('link', { name: '메시지 템플릿 관리' }).click();
   const back = page.getByRole('link', { name: /구매자 공지로 돌아가기/ });
@@ -484,7 +489,8 @@ test('standalone purchase admin keeps shared styles and guide layout without wri
   const save=page.locator('#completion-settings').getByRole('button',{name:'설정 저장'});
   await expect(save).toHaveCSS('background-color','rgb(201, 35, 45)');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
-  if(isMobile)expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.locator('.purchase-onboarding-admin > .wrap > a').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({path:test.info().outputPath('purchase-settings-'+width+'.png'),fullPage:true});
  }
  expect(writes).toBe(0);

@@ -28,6 +28,9 @@ export function DiagnosisExperience({ userId, readyPushEnabled = false, initialC
   const saveAnswers = useCallback((revision: number, answers: DiagnosisAnswer[]) => request({ action: 'save', revision, answers, ...(attemptId ? { attemptId } : {}) }), [attemptId]);
   const loadVersion = useRef(0), starting = useRef(false);
   function accept(data: DiagnosisSession) {
+    if (!data || (data.state !== 'submitted' && (data.state !== 'in_progress' || !Array.isArray(data.survey?.questions) || !data.survey.questions.length || !Array.isArray(data.answers)))) {
+      throw new Error('검사 문항을 불러오지 못했어요. 다시 시도해 주세요.');
+    }
     setSession(data); setError(''); setGeneration(n => n + 1);
     setPhase(data.state === 'submitted' ? 'submitted' : 'questions');
   }

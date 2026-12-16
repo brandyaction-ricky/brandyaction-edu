@@ -4,22 +4,22 @@ test('mobile member navigation keeps admin entry visible only for operators', as
   test.skip(info.project.name !== 'mobile', 'mobile navigation');
   await page.goto('/learning-overview-test?view=profile&role=admin');
   const adminTab = page.getByRole('navigation', { name: '마이페이지' }).getByRole('link', { name: '운영 관리자' });
-  await page.getByRole('button', {name:'마이페이지 메뉴'}).click();
+  await expect(page.getByRole('navigation', {name:'마이페이지',exact:true})).toBeVisible();
   await expect(adminTab).toBeVisible();
   await expect(adminTab).toHaveAttribute('href', '/admin');
   await page.goto('/learning-overview-test?view=profile&role=staff');
-  await page.getByRole('button', {name:'마이페이지 메뉴'}).click();
+  await expect(page.getByRole('navigation', {name:'마이페이지',exact:true})).toBeVisible();
   await expect(adminTab).toBeVisible();
   await page.goto('/learning-overview-test?view=profile');
-  await page.getByRole('button', {name:'마이페이지 메뉴'}).click();
+  await expect(page.getByRole('navigation', {name:'마이페이지',exact:true})).toBeVisible();
   await expect(adminTab).toHaveCount(0);
 });
 
 test('dashboard separates 30-day tracks and offers review while the next week is locked', async ({ page }, info) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/learning-overview-test');
-  await page.getByRole('button', { name: '주차별 진도·학습 목록' }).click();
-  const overview = page.locator('.member-learning-intro');
+  await page.getByRole('link', { name: '주차별 진도와 수업 보기' }).click();
+  const overview = page.locator('.member-learning-details');
   const daily = overview.getByRole('region', { name: '데일리 미션', exact: true }), learning = overview.getByRole('region', { name: '학습 & 시험', exact: true });
   await expect(daily).toContainText('현재 공개된 학습 5 / 30개 완료'); await expect(learning).toContainText('현재 공개된 학습 1 / 30개 완료');
   await expect(daily.getByRole('progressbar', { name: '데일리 미션 현재 공개된 학습 진도', exact: true })).toHaveAttribute('aria-valuenow', '17');
@@ -52,9 +52,11 @@ test('dashboard separates 30-day tracks and offers review while the next week is
   }
   if ((page.viewportSize()?.width || 0) > 650) expect(Math.abs(reviewButton.y - resumeButton.y)).toBeLessThan(1);
   else expect(Math.abs(reviewButton.x - resumeButton.x)).toBeLessThan(1);
-  await daily.getByText('주차별 학습 보기', { exact: true }).click();
+  await expect(daily.getByRole('combobox')).toHaveValue('1');
   await expect(daily.getByRole('heading', { name: '1주차', exact: true })).toBeVisible();
   await expect(daily.getByRole('progressbar', { name: '데일리 미션 1주차 진도', exact: true })).toHaveAttribute('aria-valuenow', '100');
+  await daily.getByRole('combobox').selectOption('2');
+  await expect(daily.getByRole('heading', {name:'2주차',exact:true})).toBeVisible();
   await expect(daily.locator('.elo-locked').first()).toContainText('데일리 6일차');
   await expect(daily.locator('a[href$="daily-6"]')).toHaveCount(0);
   await expect(overview.getByRole('region', { name: '지속 챌린지', exact: true }).getByRole('progressbar')).toHaveCount(0);
@@ -65,16 +67,16 @@ test('dashboard separates 30-day tracks and offers review while the next week is
 
 test('completed and fully locked tracks have accurate actions; ordinary onboarding remains available', async ({ page }) => {
   await page.goto('/learning-overview-test?scenario=complete');
-  await page.getByRole('button', { name: '주차별 진도·학습 목록' }).click();
-  const overview = page.locator('.member-learning-intro'), daily = overview.getByRole('region', { name: '데일리 미션', exact: true });
+  await page.getByRole('link', { name: '주차별 진도와 수업 보기' }).click();
+  const overview = page.locator('.member-learning-details'), daily = overview.getByRole('region', { name: '데일리 미션', exact: true });
   await expect(daily).toContainText('현재 공개된 학습 30 / 30개 완료'); await expect(daily).toContainText('현재 공개된 학습을 완료했습니다.');
-  await expect(daily.getByRole('link')).toHaveAttribute('href', '/learn/sample-enrollment/daily-30');
+  await expect(daily.getByRole('link',{name:'데일리 미션 복습하기'})).toHaveAttribute('href', '/learn/sample-enrollment/daily-30');
   const ordinary = overview.getByRole('region', { name: '일반 학습', exact: true });
-  await ordinary.getByText('주차별 학습 보기', { exact: true }).click();
-  await expect(ordinary.getByRole('heading', { name: '온보딩', exact: true })).toBeVisible();
+  await expect(ordinary.getByRole('combobox')).toHaveCount(0);
+  await expect(ordinary.getByRole('heading', { name: '시작 전 안내', exact: true })).toBeVisible();
   await expect(ordinary.locator('li a')).toHaveAttribute('href', '/learn/sample-enrollment/intro');
   await page.goto('/learning-overview-test?scenario=locked');
-  await page.getByRole('button', { name: '주차별 진도·학습 목록' }).click();
+  await page.getByRole('link', { name: '주차별 진도와 수업 보기' }).click();
   await expect(daily).toContainText('현재 공개된 학습 0 / 30개 완료'); await expect(daily.getByRole('link')).toHaveCount(0);
 });
 
@@ -101,9 +103,8 @@ test('class cards keep enrollment progress separate and revoked classes cannot o
   const edition = cards.first().getByRole('link', {name:'새 커리큘럼 · 달라진 내용 보기'});
   await expect(edition).toHaveAttribute('href', '/my/curriculum-editions?enrollment=sample-enrollment');
   await expect(cards.nth(1).getByRole('link', {name:/새 커리큘럼/})).toHaveCount(0);
-  await expect(cards.nth(2)).toBeHidden();
+  await expect(page.getByRole('heading', {name:'종료된 수강권 (1)'})).toBeVisible();
   await page.screenshot({path:info.outputPath('class-list-with-edition.png'), fullPage:true});
-  await page.getByText('종료된 수강권 (1)', {exact:true}).click();
   await expect(cards.nth(2)).toBeVisible();
   const cover = cards.first().locator('img');
   await expect.poll(() => cover.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -112,7 +113,7 @@ test('class cards keep enrollment progress separate and revoked classes cannot o
   expect(coverBox.width / coverBox.height).toBeCloseTo(16 / 9, 1);
   await expect(cards.nth(1).locator('img')).toHaveCount(0);
   await expect(cards.first().getByRole('link', {name:'이어서 학습하기', exact:true})).toHaveCount(1);
-  await cards.first().getByText('학습 종류별 진도 보기', {exact:true}).click();
+  await expect(cards.first().getByRole('progressbar').first()).toBeVisible();
   await expect(cards.nth(0)).toContainText('현재 공개된 학습 5 / 30개 완료');
   await expect(cards.nth(1)).toContainText('현재 공개된 학습 0 / 1개 완료');
   await expect(cards.nth(1).getByRole('link', { name: '이어서 학습하기', exact: true })).toHaveAttribute('href', '/learn/second/second-lesson');
@@ -134,16 +135,22 @@ test('an empty learning plan communicates preparation only once on my page', asy
   await expect(overview.getByText('공개된 학습을 준비하고 있습니다.', { exact: true })).toHaveCount(1);
 });
 
-test('scrolling over the class menu moves the page without trapping the wheel', async ({page}) => {
+test('scrolling on the class menu moves the document without trapping input', async ({page, browserName}, info) => {
   const viewport = page.viewportSize()!;
   await page.setViewportSize({width:viewport.width, height:540});
   await page.goto('/learning-overview-test?scenario=multiple&view=classes&role=admin');
-  const toggle = page.getByRole('button', {name:'마이페이지 메뉴'});
-  if (await toggle.isVisible()) await toggle.click();
+  await expect(page.getByRole('navigation', {name:'마이페이지',exact:true})).toBeVisible();
+
   const menu = page.getByRole('navigation', {name:'마이페이지', exact:true});
-  await menu.getByRole('link', {name:'내 클래스', exact:true}).hover();
+  const link = menu.getByRole('link', {name:'내 클래스', exact:true});
+  // Mobile WebKit has no mouse.wheel implementation. Check keyboard scrolling
+  // from the focused menu there and preserve the wheel test on Chromium.
+  const keyboard = browserName === 'webkit' && info.project.use.isMobile;
+  if (keyboard) await link.focus();
+  else await link.hover();
   const before = await page.evaluate(() => scrollY);
-  await page.mouse.wheel(0, 200);
+  if (keyboard) await page.keyboard.press('PageDown');
+  else await page.mouse.wheel(0, 200);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
   for (const element of [menu, page.locator('.account-aside')]) {
     expect(await element.evaluate(el => el.scrollTop)).toBe(0);

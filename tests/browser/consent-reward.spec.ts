@@ -20,6 +20,18 @@ async function backend(page: Page, opts: { lost?: boolean; conflict?: boolean; u
 }
 const all = (page: Page) => page.getByRole('checkbox', { name: /선택 항목 모두 동의하기/ });
 const kakao = (page: Page) => page.getByRole('checkbox', { name: /카카오톡 혜택 소식/ });
+test('reward details and profile link have touch space without granting consent', async ({page}) => {
+  const writes = await backend(page);
+  const details = page.locator('summary[aria-label$="자세히"]');
+  await expect(details).toHaveCount(3);
+  for (const target of [...await details.all(),page.getByRole('link',{name:'회원 정보',exact:true})]) {
+    const box = await target.boundingBox();
+    expect.soft(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+  }
+  await details.first().click();
+  await expect(all(page)).not.toBeChecked();
+  expect(writes).toHaveLength(0);
+});
 test('expanded optional choices require selection and confirmation, without preselection or overflow', async ({ page }, info) => {
   const writes = await backend(page);
   await expect(all(page)).toBeVisible();

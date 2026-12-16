@@ -7,7 +7,7 @@
   .mobile .panel { position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; background: white; padding: 20px max(20px, calc((100vw - 720px) / 2)); border-bottom: 1px solid var(--line); box-shadow: 0 12px 20px #1b1c2010; }
   .group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; padding-bottom: 16px; }
   .group + .group { padding-top: 16px; border-top: 1px solid var(--line); }
-  .label { grid-column: 1 / -1; font-size: 11px; color: var(--muted); padding: 0 12px 8px; }
+  .label { grid-column: 1 / -1; font-size: 13px; color: #515965; font-weight: 650; padding: 0 12px 8px; }
   .mobile .group a { display: flex; align-items: center; min-height: 44px; padding: 10px 12px; font-size: 14px; border-radius: 6px; }
   .group a:hover { background: var(--surface-subtle, #f6f7f8); }
   .utilities { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; }

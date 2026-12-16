@@ -99,7 +99,9 @@ test('admin feature owns navigation visibility without becoming an authorization
 test('responsive shell includes every class tool and traps the tablet/mobile navigation', () => {
   const system = load('features/admin-ui.ts');
   const classKeys = system.adminNavigationGroups.find(([label]) => label === '클래스 관리')[1];
-  for (const key of ['products', 'cohorts', 'contents', 'missions', 'members', 'reviews', 'questions']) assert.ok(classKeys.includes(key), key);
+  const support = system.adminNavigationGroups.find(([label]) => label === '수강생 지원')[1];
+  for (const key of ['members','reviews','questions','learning-care','customers','live-feedback']) assert.ok(support.includes(key),key);
+  for (const key of ['products', 'cohorts', 'contents', 'missions']) assert.ok(classKeys.includes(key), key);
   assert.equal(classKeys.includes('weeks'), false);
   assert.equal(classKeys.includes('learning'), true);
   assert.equal(system.adminNavigationTitles.products, '상품·판매 설정');

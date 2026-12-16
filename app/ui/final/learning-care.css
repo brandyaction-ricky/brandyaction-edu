@@ -46,7 +46,7 @@
 .care-day-tiles button:disabled{cursor:default}
 .care-day-actions{display:grid;grid-template-rows:1fr auto;align-content:start;gap:6px;padding:6px 0 0;min-width:0}
 .care-day-statuses{display:flex;align-items:start;flex-wrap:wrap;gap:6px;min-height:40px}
-.care-day-actions button{border:1px solid #dfe6e0;background:#fafcf9;border-radius:6px;font-size:11px;color:#455b4b;padding:7px 9px;min-height:40px}
+.care-day-actions button{border:1px solid #dfe6e0;background:#fafcf9;border-radius:6px;font-size:11px;color:#455b4b;padding:7px 9px;min-height:44px}
 .learning-care .care-day-actions small{font-size:10px;color:#737f75;width:100%;padding-top:3px;line-height:1.5}
 @supports not (grid-template-rows:subgrid){.care-day-tiles article{display:flex;flex-direction:column}.care-day-tiles article>button{display:flex;flex-direction:column}.care-day-tiles .care-day-title{min-height:4.8em}.care-day-actions{margin-top:auto}}
 @media(max-width:760px){.care-tabs{flex-wrap:wrap}.care-tabs button{padding:12px;font-size:12px}.care-board-heading{align-items:start;flex-wrap:wrap}.care-board-heading h2{font-size:21px}.care-board-heading p{font-size:12px}.care-band-filters{display:grid;grid-template-columns:1fr 1fr}.care-band-filters button{padding:10px;gap:5px}.care-band-filters button:first-child{grid-column:1/-1;min-height:42px}.care-band-filter span{font-size:12px}.care-board-tools>small{margin:0}.care-student-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.care-student-tile{padding:13px;border-radius:12px}.care-tile-number{font-size:32px;margin-top:17px}.care-tile-top{font-size:13px}.care-tile-next{font-size:11px}.care-day-tiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px}.care-day-tiles article{padding:12px}.care-day-statuses{min-height:44px}.care-day-actions button{font-size:11px;min-height:44px}}
@@ -158,7 +158,7 @@
 .adm.edu-admin .learning-care .care-header-actions>.btn { flex:none;align-self:center; }
 .adm.edu-admin .learning-care .care-cohort-context { margin:12px 0; }
 .adm.edu-admin .learning-care .care-tabs { margin:16px 0;gap:2px; }
-.adm.edu-admin .learning-care .care-tabs button { min-height:40px;padding:8px 14px;font-size:13px;line-height:20px; }
+.adm.edu-admin .learning-care .care-tabs button { min-height:44px;padding:8px 14px;font-size:13px;line-height:20px; }
 .adm.edu-admin .learning-care .care-board-heading { margin:24px 0 16px;align-items:start; }
 .adm.edu-admin .learning-care .care-board-heading h2 { font-size:16px;line-height:24px;margin:4px 0; }
 .adm.edu-admin .learning-care .care-band-filters { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px; }

@@ -5,8 +5,6 @@ import { MobileRefresh } from '@/app/ui/final/mobile-refresh';
 import { LearningNoticeBar } from '@/app/ui/final/learning-notice';
 import {
   ArrowRight,
-  Compass,
-  Gift,
   LogOut,
   Menu,
   MessageCircle,
@@ -32,6 +30,16 @@ export type AdminShellUser = {
   id?: string;
   full_name?: string | null;
   role: string;
+};
+
+const directPaths: Record<string, string> = {
+  'campus-enter': '/campus/workspace',
+  'campus-webinars': '/admin/campus/webinars',
+  'campus-events': '/admin/campus/events',
+  'diagnosis-management': '/admin/diagnosis/manage',
+  diagnosis: '/admin/diagnosis',
+  'live-feedback': '/admin/live-feedback',
+  'purchase-onboarding': '/admin/purchase-onboarding',
 };
 
 export function AdminShell({
@@ -60,19 +68,44 @@ export function AdminShell({
   const selected = normalizeAdminSectionKey(current);
   const byKey = new Map(available.map(item => [item.key, item]));
   const visibility = createAdminMenuVisibility(available);
-  const groups = visibility.groups(adminNavigationGroups);
+  const canShow = (key: string) => {
+    if (key === 'campus-enter') return true;
+    if (key === 'campus-webinars' || key === 'campus-events') return visibility.has('campaigns');
+    if (key === 'diagnosis' || key === 'diagnosis-management') return user.role === 'admin';
+    if (key === 'live-feedback') return visibility.has('customers');
+    if (key === 'purchase-onboarding') return visibility.has('products') && visibility.has('orders');
+    return visibility.has(key);
+  };
+  const groups = adminNavigationGroups.map(([label, keys]) => [label, keys.filter(canShow)] as const)
+    .filter(([, keys]) => keys.length > 0);
   const groupTitle = groups.find(([, keys]) => keys.some(key => key === selected))?.[0];
   const contentWidth = adminContentWidth(selected);
   const sidebarRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuSearchRef = useRef<HTMLInputElement>(null);
   const [menuQuery, setMenuQuery] = useState('');
-  const query = menuQuery.trim().replace(/\s+/g, '').toLocaleLowerCase();
-  const matchesMenu = (key: string, fallback?: string) => !query || `${adminNavigationTitles[key] || byKey.get(key)?.title || fallback || key} ${adminNavigationSearchTerms[key] || ''}`.replace(/\s+/g, '').toLocaleLowerCase().includes(query);
-  const matchingGroups = groups.map(([title, keys]) => [title, keys.filter(key => matchesMenu(key))] as const).filter(([, keys]) => keys.length > 0);
-  const [openGroups, setOpenGroups] = useState(() => new Set(
-    groups.filter(([, keys]) => selected === 'overview' || keys.some(key => key === selected)).map(([title]) => title),
-  ));
+  const terms = menuQuery.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+  const labelFor = (key: string) => key === 'overview' ? '운영 홈' : adminNavigationTitles[key] || byKey.get(key)?.title || '';
+  const normalized = (text: string) => text.replace(/\s+/g, '').toLocaleLowerCase();
+  const exact = terms.length ? ['overview', ...groups.flatMap(([, keys]) => keys)]
+    .filter(key => normalized(labelFor(key)) === terms.join('')) : [];
+  const matchesMenu = (key: string, group = '') => {
+    // Exact accessible labels win over a partial match in a different group's keywords.
+    if (exact.length) return exact.includes(key);
+    const text = [labelFor(key), byKey.get(key)?.title, adminNavigationSearchTerms[key], group]
+      .map(value => normalized(value || '')).join(' ');
+    return terms.every(term => text.includes(term));
+  };
+  const matchingGroups = groups.map(([title, keys]) => [title, keys.filter(key => matchesMenu(key, title))] as const)
+    .filter(([, keys]) => keys.length > 0);
+  const showHome = matchesMenu('overview');
+  const count = matchingGroups.reduce((total, [, keys]) => total + keys.length, Number(showHome));
+  const [hovered, setHovered] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hovered || !prefetchSection) return;
+    const timer = setTimeout(() => prefetchSection(hovered), 120);
+    return () => clearTimeout(timer);
+  }, [hovered, prefetchSection]);
   useEffect(() => {
     const tablet = window.matchMedia('(max-width: 1024px)');
     const closePersistentSidebar = (event: MediaQueryListEvent) => {
@@ -84,30 +117,31 @@ export function AdminShell({
   useEffect(() => {
     const sidebar = sidebarRef.current;
     if (!sidebar) return;
-    const active = sidebar.querySelector<HTMLElement>('.nav-link[aria-current="page"]');
-    if (!active) return;
-    const group = active.closest('details');
-    const groupTitle = group?.querySelector('summary')?.textContent?.replace(/\d+$/, '').trim();
-    if (groupTitle) setOpenGroups(current => current.has(groupTitle) ? current : new Set([...current, groupTitle]));
+    const nav = sidebar.querySelector('nav');
+    if (!nav) return;
     const frame = requestAnimationFrame(() => {
-      const top = active.offsetTop;
-      const bottom = top + active.offsetHeight;
-      if (top < sidebar.scrollTop) sidebar.scrollTop = Math.max(0, top - 12);
-      else if (bottom > sidebar.scrollTop + sidebar.clientHeight) sidebar.scrollTop = bottom - sidebar.clientHeight + 12;
+      const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!active || menuQuery) { nav.scrollTop = 0; return; }
+      const bounds = nav.getBoundingClientRect();
+      const row = active.getBoundingClientRect();
+      if (row.top < bounds.top || row.bottom > bounds.bottom) {
+        nav.scrollTop += row.top - bounds.top - (bounds.height - row.height) / 2;
+      }
     });
     return () => cancelAnimationFrame(frame);
-  }, [selected]);
+  }, [selected, menuQuery, mobile]);
   useEffect(() => {
     if (!mobile) return;
     const sidebar = sidebarRef.current;
     if (!sidebar) return;
-    const restoreFocus = document.activeElement as HTMLElement | null;
+    // Touch activation in WebKit can leave focus on the document body.
+    const restoreFocus = menuButtonRef.current;
     const previousOverflow = document.body.style.overflow;
     const focusable = () => Array.from(sidebar.querySelectorAll<HTMLElement>('a[href],button,input,summary,[tabindex]:not([tabindex="-1"])')).filter(element => !element.hasAttribute('disabled') && element.getClientRects().length > 0);
     document.body.style.overflow = 'hidden';
     focusable()[0]?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.isComposing) {
         event.preventDefault();
         setMobile(false);
         return;
@@ -127,35 +161,35 @@ export function AdminShell({
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
       document.body.style.overflow = previousOverflow;
-      if (restoreFocus?.isConnected) restoreFocus.focus();
+      if (restoreFocus?.isConnected) restoreFocus.focus({ preventScroll: true });
     };
   }, [mobile, setMobile]);
   const navLink = (key: string) => {
     const item = byKey.get(key);
-    if (!visibility.has(key)) return null;
+    const direct = directPaths[key];
+    const warm = () => { if (!direct) prefetchSection?.(key === 'overview' ? 'home' : key); };
     const Icon = adminNavigationIcon(key);
     return (
       <Link
         key={key}
-        href={key === 'overview' ? '/admin' : `/admin/${key}`}
+        href={direct || (key === 'overview' ? '/admin' : `/admin/${key}`)}
+        prefetch={false}
         className={`nav-link ${selected === key ? 'active' : ''}`}
         aria-current={selected === key ? 'page' : undefined}
-        onPointerEnter={() => prefetchSection?.(key === 'overview' ? 'home' : key)}
-        onFocus={() => prefetchSection?.(key === 'overview' ? 'home' : key)}
-        onClick={() => setMobile(false)}
+        onPointerEnter={event => {
+          if (!direct && event.pointerType === 'mouse') setHovered(key === 'overview' ? 'home' : key);
+        }}
+        onPointerLeave={() => setHovered(null)}
+        onFocus={() => { setHovered(null); warm(); }}
+        onClick={() => { setHovered(null); setMenuQuery(''); setMobile(false); }}
       >
         <Icon aria-hidden="true" />
-        {item ? adminNavigationTitles[key] || item.title : '운영 홈'}
+        {adminNavigationTitles[key] || item?.title || '운영 홈'}
         {key === 'reviews' && pendingReviews > 0 && <span className="nav-count">{pendingReviews}</span>}
         {key === 'questions' && openQuestions > 0 && <span className="nav-count" aria-label={`미답변 ${openQuestions}건`}>{openQuestions}</span>}
       </Link>
     );
   };
-  const extra = ['staff'].filter(key => byKey.has(key) && matchesMenu(key));
-  const showWebinars = visibility.has('campaigns') && matchesMenu('campus-webinars', '웨비나·캠퍼스 관리 입장 링크 자료실');
-  const showCampus = matchesMenu('campus-enter', '캠퍼스 입장 공부방 AI 사무실 문샷');
-  const showEvents = visibility.has('campaigns') && matchesMenu('campus-events', '당첨자 이벤트 존 전용 자료 초대 링크 중복 쿠폰');
-  const matchingDirect = Number(showCampus) + Number(showEvents) + Number(showWebinars) + (matchesMenu('overview', '운영 홈') ? 1 : 0) + (user.role === 'admin' ? Number(matchesMenu('diagnosis-management')) + Number(matchesMenu('diagnosis', 'N6 진단 받기')) : 0);
   return (
     <>
       <a className="skip" href="#admin-content">본문으로 이동</a>
@@ -176,52 +210,26 @@ export function AdminShell({
         </Link>
         <div className="admin-menu-search">
           <Search aria-hidden="true" />
-          <input ref={menuSearchRef} type="search" aria-label="관리자 메뉴 찾기" placeholder="메뉴 찾기" value={menuQuery} onChange={event => setMenuQuery(event.target.value)} />
+          <input ref={menuSearchRef} type="search" aria-label="관리자 메뉴 찾기" placeholder="메뉴 찾기 · 예) 환불" enterKeyHint="search" value={menuQuery} onChange={event => setMenuQuery(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing && count === 1 && terms.length) {
+                event.preventDefault();
+                sidebarRef.current?.querySelector<HTMLAnchorElement>('nav a.nav-link')?.click();
+              }
+            }} />
           {menuQuery && <button type="button" aria-label="메뉴 검색 지우기" onClick={() => { setMenuQuery(''); menuSearchRef.current?.focus(); }}><X aria-hidden="true" /></button>}
         </div>
         <nav aria-label="관리자 카테고리">
-          {matchesMenu('overview', '운영 홈') && navLink('overview')}
-          {showCampus&&<Link className="nav-link" href="/campus/workspace" onClick={()=>setMobile(false)}><Compass aria-hidden="true"/><span>캠퍼스 입장</span></Link>}
-          {showWebinars&&<Link className="nav-link" href="/admin/campus/webinars" onClick={()=>setMobile(false)}><Compass aria-hidden="true"/><span>웨비나·캠퍼스 관리</span></Link>}
-          {showEvents&&<Link className="nav-link" href="/admin/campus/events" onClick={()=>setMobile(false)}><Gift aria-hidden="true"/><span>당첨자 이벤트 존</span></Link>}
-          {user.role === 'admin' && matchesMenu('diagnosis-management') && <Link href="/admin/diagnosis/manage" className={`nav-link${selected === 'diagnosis-management' ? ' active' : ''}`} aria-current={selected === 'diagnosis-management' ? 'page' : undefined} onClick={() => setMobile(false)}><Compass aria-hidden="true"/>N6 진단 관리</Link>}
-          {user.role === 'admin' && matchesMenu('diagnosis', 'N6 진단 받기') && <Link href="/admin/diagnosis" className="nav-link" onClick={() => setMobile(false)}><Compass aria-hidden="true"/>N6 진단 받기</Link>}
-          {query && <p className="admin-menu-search-result" role="status">{matchingGroups.reduce((count, [, keys]) => count + keys.length, extra.length + matchingDirect)}개 메뉴 · 검색어를 지우면 전체 메뉴가 보입니다.</p>}
+          {terms.length > 0 && <p className="admin-menu-search-result" role="status">
+            {count}개 메뉴{!count && ' · 다른 단어로 검색해 주세요.'}
+          </p>}
+          {showHome && navLink('overview')}
           {matchingGroups.map(([title, keys]) => (
-            <details
-              className="nav-group"
-              key={title}
-              open={!!query || openGroups.has(title)}
-              onToggle={event => {
-                if (query) return;
-                const isOpen = event.currentTarget.open;
-                setOpenGroups(current => {
-                  if (current.has(title) === isOpen) return current;
-                  const next = new Set(current);
-                  if (isOpen) next.add(title); else next.delete(title);
-                  return next;
-                });
-              }}
-            >
-              <summary>{title}</summary>
+            <div className="nav-group" key={title} role="group" aria-label={title}>
+              <div className="admin-task-label">{title}</div>
               {keys.map(navLink)}
-            </details>
+            </div>
           ))}
-          {extra.length > 0 && (
-            <details className="nav-group" open={!!query || openGroups.has('추가 운영 도구')} onToggle={event => {
-              if (query) return;
-              const isOpen = event.currentTarget.open;
-              setOpenGroups(current => {
-                if (current.has('추가 운영 도구') === isOpen) return current;
-                const next = new Set(current);
-                if (isOpen) next.add('추가 운영 도구'); else next.delete('추가 운영 도구');
-                return next;
-              });
-            }}>
-              <summary>추가 운영 도구</summary>
-              {extra.map(navLink)}
-            </details>
-          )}
         </nav>
         <div className="side-footer">
           <Link className="btn ghost full" href="/">
@@ -256,7 +264,7 @@ export function AdminShell({
           </div>
           <div className="topright">
             <MobileRefresh />
-            {byKey.has('questions') && (
+            {selected !== 'questions' && byKey.has('questions') && (
               <Link className="btn ghost small" href="/admin/questions">
                 <MessageCircle aria-hidden="true" />
                 질문함

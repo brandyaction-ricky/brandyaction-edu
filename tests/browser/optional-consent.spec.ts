@@ -21,6 +21,16 @@ async function backend(page:Page,options:{failure?:boolean;lost?:boolean;existin
  return{writes,auth,setFailure:(v:boolean)=>{failure=v;}};
 }
 async function required(page:Page){await page.getByRole('checkbox',{name:'[필수] 이용약관 동의',exact:true}).check();await page.getByRole('checkbox',{name:'[필수] 개인정보처리방침 동의',exact:true}).check();}
+test('optional privacy summaries have touch space and do not toggle consent',async({page})=>{
+ await backend(page);await page.goto('/optional-signup-test');
+ const disclosure=page.locator('summary').filter({hasText:/내 정보를 어떻게 사용하나요|어떤 소식을 보내나요/});
+ await expect(disclosure).toHaveCount(2);
+ for(const link of await disclosure.all()){
+   expect.soft((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+   await link.click();
+ }
+ for(const box of await page.getByRole('checkbox').all())await expect(box).not.toBeChecked();
+});
 test('signup is unchecked, skippable, contains no SMS choice and does not trust Auth marketing metadata',async({page})=>{
  const b=await backend(page);await page.goto('/optional-signup-test');
  await expect(page.getByText('새 AI 마케팅 무료 자료, 나올 때마다 받아보세요',{exact:true})).toBeVisible();
@@ -77,4 +87,30 @@ test('legacy news remains visible and can be withdrawn before the scheduled cuto
  await expect(cancel).toBeVisible();await cancel.click();
  expect(b.writes).toHaveLength(1);expect(b.writes[0].choices).toEqual(no);
  await expect(cancel).toHaveCount(0);await expect(page.getByRole('status')).toBeVisible();
+});
+
+test('profile link lands on notification settings after late content without trapping scroll',async({page})=>{
+ const b=await backend(page);
+ await page.goto('/optional-consent-test');
+ await expect(page.locator('#consent-settings')).toBeVisible();
+ await page.addStyleTag({content:'main > h1 {margin-bottom:1800px} main {padding-bottom:1400px!important}'});
+ await page.evaluate(()=>{
+   history.pushState(null,'','/my');
+   window.dispatchEvent(new PopStateEvent('popstate'));
+ });
+ await expect(page.locator('#consent-settings')).toHaveCount(0);
+ await page.evaluate(()=>{
+   history.pushState(null,'','/optional-consent-test#consent-settings');
+   window.dispatchEvent(new PopStateEvent('popstate'));
+ });
+ const panel=page.locator('#consent-settings');
+ await expect(panel).toBeFocused();
+ await expect(panel.locator('h2')).toBeInViewport();
+ await page.addStyleTag({content:'main > h1 {margin-bottom:3200px}'});
+ await expect(panel.locator('h2')).toBeInViewport();
+ await page.keyboard.press('Home');
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);
+ await page.addStyleTag({content:'main > h1 {margin-bottom:4400px}'});
+ await expect(page.locator('h1')).toBeInViewport();
+ expect(b.writes).toEqual([]);
 });

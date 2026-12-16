@@ -109,7 +109,7 @@ test('diagnosis management retains admin navigation and mobile menu without chan
  const sidebar=page.locator('#admin-sidebar');
  if(info.project.name!=='desktop')await page.getByRole('button',{name:'관리자 메뉴 열기'}).click();
  await expect(sidebar).toBeVisible();await expect(sidebar.getByRole('link',{name:'N6 진단 관리',exact:true})).toHaveAttribute('aria-current','page');
- await sidebar.locator('summary').filter({hasText:'고객 관리'}).click();await expect(sidebar.getByRole('link',{name:'회원 관리',exact:true})).toHaveAttribute('href','/admin/customers');
+ await expect(sidebar.getByRole('group',{name:'수강생 지원'})).toBeVisible();await expect(sidebar.getByRole('link',{name:'회원 관리',exact:true})).toHaveAttribute('href','/admin/customers');
  await sidebar.getByRole('link',{name:'회원 관리',exact:true}).click();await expect(page).toHaveURL(/\/admin\/customers$/);
  await page.goBack();await expect(page.getByRole('heading',{name:'N6 진단 관리',exact:true})).toBeVisible();
  if(info.project.name!=='desktop'){const opener=page.getByRole('button',{name:'관리자 메뉴 열기'});await opener.click();await page.keyboard.press('Escape');await expect(sidebar).not.toBeVisible();await expect(opener).toBeFocused();}
@@ -205,4 +205,15 @@ test('revoked learner has a clear restricted state while peers remain readable a
  await openRowActions(page,'학생 A');await expect(row.getByRole('button',{name:'보고서 재발급'})).toBeDisabled();
  await page.getByRole('group',{name:'현재 페이지 진단 상태 필터'}).getByRole('button',{name:'상태 확인 중 1'}).click();
  await expect(row).toBeVisible();await expect(page.getByRole('row',{name:/학생 C/})).toHaveCount(0);
+});
+
+test('short learner names keep a full touch target in the N6 list',async({page})=>{
+ const rows=[{...data.rows[0],name:'김'}];
+ await page.route('**/api/admin/diagnosis**',route=>route.fulfill({json:{...data,rows}}));
+ await page.goto('/diagnosis-test?manage');
+ const link=page.getByRole('link',{name:'김',exact:true});
+ await expect(link).toBeVisible();
+ await expect(link).toHaveAttribute('href','/admin/customers?member='+id(1));
+ const box=await link.boundingBox();
+ expect(Math.min(box!.width,box!.height)).toBeGreaterThanOrEqual(44);
 });

@@ -7,13 +7,12 @@ test.beforeEach(async ({ page }) => {
 
 for (const view of ['dashboard', 'classes']) test(`single learning card fills its parent on ${view} without changing the learning link`, async ({ page }, info) => {
   await page.goto(`/learning-overview-test?scenario=single&view=${view}`);
-  if (view === 'dashboard') await page.getByRole('button', { name: '주차별 진도·학습 목록' }).click();
-  if (view === 'classes') await page.getByText('학습 종류별 진도 보기', {exact:true}).first().click();
+  if (view === 'dashboard') await page.getByRole('link', { name: '주차별 진도와 수업 보기' }).click();
   const overview = page.locator('.enrollment-learning-overview').first(), track = overview.locator(':scope > .elo-track');
   await expect(track).toHaveCount(1);
   const parent = (await overview.boundingBox())!, child = (await track.boundingBox())!;
   expect(Math.abs(parent.width - child.width)).toBeLessThan(2);
-  await expect(track.getByRole('link')).toHaveAttribute('href', '/learn/sample-enrollment/intro');
+  await expect(view === 'classes' ? page.locator('.class-enrolled a[href^="/learn/"]') : track.locator(':scope > a.btn')).toHaveAttribute('href', '/learn/sample-enrollment/intro');
   await expect(page.getByRole('heading', { name: '다가오는 일정' })).toHaveCount(0);
   if (view === 'classes') {
     const cta = page.getByRole('navigation', { name: '수강 관리' });
@@ -22,14 +21,13 @@ for (const view of ['dashboard', 'classes']) test(`single learning card fills it
     await expect(cta.getByRole('link', { name: /수강 자료/ })).toBeVisible();
     expect(parseFloat(await cta.evaluate(el => getComputedStyle(el).marginTop))).toBeGreaterThanOrEqual(16);
   } else {
-    if (info.project.name !== 'desktop') await page.getByRole('button', {name:'마이페이지 메뉴'}).click();
+  await expect(page.getByRole('navigation', {name:'마이페이지',exact:true})).toBeVisible();
     await expect(page.getByRole('navigation', { name: '마이페이지', exact: true }).getByRole('link', { name: /신청·주문 내역/ })).toHaveAttribute('href', '/my/orders');
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath(`${view}-full-width.png`), fullPage: true });
   await page.goto(`/learning-overview-test?view=${view}`);
-  if (view === 'dashboard') await page.getByRole('button', { name: '주차별 진도·학습 목록' }).click();
-  if (view === 'classes') await page.getByText('학습 종류별 진도 보기', {exact:true}).first().click();
+  if (view === 'dashboard') await page.getByRole('link', { name: '주차별 진도와 수업 보기' }).click();
   const mixed = page.locator('.enrollment-learning-overview').first();
   const normal = mixed.getByRole('region', { name: '일반 학습', exact: true });
   expect(Math.abs((await mixed.boundingBox())!.width - (await normal.boundingBox())!.width)).toBeLessThan(2);

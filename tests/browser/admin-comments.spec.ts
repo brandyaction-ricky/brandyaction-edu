@@ -97,17 +97,14 @@ test('staff search never changes selection or permissions and Enter never saves'
   await page.screenshot({ path: info.outputPath('staff-search.png') });
 });
 
-test('marketing navigation keeps all destinations, help and active state in a readable grid', async ({ page }, info) => {
+test('marketing navigation keeps related destinations, help and active state in a readable grid', async ({ page }, info) => {
   await page.route('**/api/conversion', route => route.fulfill({ json: { cases: [], evidence: [], questions: [], courses: [], cohorts: [], runs: [], reviews: [], capabilities: { can_manage_evidence: false, can_mock: false } } }));
   await page.goto(visit('conversion'));
   const nav = page.getByRole('navigation', { name: '마케팅 작업 빠른 이동' });
-  if (info.project.use.viewport!.width <= 720) {
-    await page.getByRole('button', { name: '관련 메뉴 펼치기' }).click();
-  }
-  await expect(nav.getByRole('link')).toHaveCount(9);
+  await expect(nav.getByRole('link')).toHaveCount(4);
   await expect(nav.getByRole('link', { name: '모집·문의 검토' })).toHaveAttribute('aria-current', 'page');
   const groups = page.locator('.marketing-task-group');
-  await expect(groups).toHaveCount(3);
+  await expect(groups).toHaveCount(1);
   await expect(page.getByText('전환 관리 정보를 불러오지 못했습니다.')).toHaveCount(0);
   await page.locator('.marketing-workspace-help>summary').click();
   await expect(page.locator('.marketing-workspace-guide')).toBeVisible();

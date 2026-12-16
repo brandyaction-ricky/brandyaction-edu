@@ -124,8 +124,8 @@ export function AuthView({
             </button>
           )}
         </div>
-        <BrowserLoginHelp key={`${embedded}-${browserHelp}`} next={next} embedded={embedded} requested={browserHelp}/>
         <EmailAuth key={signup ? 'signup' : 'login'} signup={signup} next={next} disabled={pending} supportUrl={supportUrl} />
+        <BrowserLoginHelp key={`${embedded}-${browserHelp}`} next={next} embedded={embedded} requested={browserHelp}/>
         <p className="meta">
           처음 방문하셨다면 가입 후 필수 약관을 확인합니다.
         </p>
@@ -690,8 +690,8 @@ export function ArticlesView({
         </label>
       </div>
       <div className="grid3 article-card-grid pb64">
-        {filtered.map((a) => (
-          <ArticleCard key={a.id} article={a} />
+        {filtered.map((a, index) => (
+          <ArticleCard defer={index >= 3} key={a.id} article={a} />
         ))}
         {!loading && !error && !filtered.length && (
           <Empty title="조회된 아티클이 없습니다.">

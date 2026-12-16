@@ -36,6 +36,9 @@ test('status select preserves every single-filter choice, clears recipients, and
  await backend(page);await page.goto('/learning-care-test');await page.locator('main.edu-admin').evaluate(el=>el.classList.add('adm'));
  expect(await page.evaluate(()=>document.querySelector('.care-overview > .care-note')!.getBoundingClientRect().top-document.querySelector('#care-student-list')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(20);
  await expect(page.getByRole('link',{name:'일차별 현황 바로 보기 ↓'})).toHaveAttribute('href','#care-day-overview');
+ for (const control of await page.locator('.care-tabs button, .care-day-statuses button:visible').all()) {
+  expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ }
  await page.getByRole('tab',{name:'일차별',exact:true}).click();
  const filter=page.getByRole('combobox',{name:'상태 선택'});
  await expect(filter.locator('option')).toHaveText(['전체','완료','미완료','검토 대기','보완 요청','앞 단계 대기','공개 예정','3일 이상 방문 기록 없음','24시간 내 안내']);

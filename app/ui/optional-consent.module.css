@@ -6,10 +6,13 @@
 .options { border-top: 1px solid #eceef1; padding-top: 14px; display: grid; gap: 12px; }
 .channels { display: flex; flex-wrap: wrap; gap: 14px 24px; }
 .details { font-size: 13px; line-height: 1.75; color: #626974; }
-.details summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.details summary { box-sizing: border-box; min-height: 44px; padding-block: 11px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .details p { margin: 10px 0 0; }
 .date { display: block; font-size: 12px; color: #626974; font-weight: normal; }
 .status { border-left: 3px solid #219369; background: #f3f9f6; padding: 14px; line-height: 1.75; overflow-wrap: anywhere; }
 .error { border-left-color: #c91c2d; background: #fff5f5; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 480px) { .block { padding: 16px; } .channels { gap: 12px 18px; } }
+
+.settings { scroll-margin-top: 100px; }
+.settings:focus-visible { outline: 2px solid var(--ba-red, #c91c2d); outline-offset: 3px; }

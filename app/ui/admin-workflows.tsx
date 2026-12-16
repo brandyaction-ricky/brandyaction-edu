@@ -178,8 +178,13 @@ export function AdminWorkflows(props: Props) {
   const send: WorkflowSend = (body, success) =>
     props.send({ ...body, workflow: true }, success);
   const p = { ...props, send };
-  if (props.section === "cohorts") return <><CohortTools {...p} /><AdControlSettings cohorts={props.data.cohorts || []} />{process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' && <LessonProgressionSettings cohorts={props.data.cohorts || []} />}</>;
-  if (props.section === "missions") return <QuizManager {...p} />;
+  if (props.section === "cohorts") return <>
+    <div id="cohort-tools" tabIndex={-1}><CohortTools {...p} /></div>
+    <div id="cohort-ad-controls" tabIndex={-1}><AdControlSettings cohorts={props.data.cohorts || []} /></div>
+    {process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' &&
+      <div id="cohort-progression" tabIndex={-1}><LessonProgressionSettings cohorts={props.data.cohorts || []} /></div>}
+  </>;
+  if (props.section === "missions") return <div id="mission-quiz" tabIndex={-1}><QuizManager {...p} /></div>;
   if (props.section === "members") return <Participants />;
   if (props.section === "reviews") return <SubmissionReviewWorkspace {...p} />;
   if (props.section === "customers")

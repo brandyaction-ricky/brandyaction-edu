@@ -23,6 +23,9 @@ test('member dashboard uses shared neutral cards and red actions without writes'
   await expect(care.getByRole('link', { name: '피드백 확인하기' })).toHaveAttribute('href', /\/learn\/enrollment-2\//);
   await expect(care.getByRole('link', { name: '막혔나요? 질문하기' })).toHaveCount(0);
   await expect(page.locator('.member-stats .member-stat')).toHaveCount(4);
+  const allClasses = page.locator('.member-classes .section-head > .link');
+  await expect(allClasses).toBeVisible();
+  expect((await allClasses.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   for (const button of await care.locator('.btn').all()) {
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
@@ -35,8 +38,13 @@ for (const section of ['classes', 'missions', 'orders', 'coupons', 'reviews', 'p
   test(`member shared shell retains navigation and fits ${section}`, async ({ page }, info) => {
     await page.goto(`/learning-overview-test?view=${section}`);
     const nav = page.getByRole('navigation', { name: '마이페이지', exact: true });
-    if (info.project.name !== 'desktop') await page.getByRole('button', {name:'마이페이지 메뉴'}).click();
+  await expect(page.getByRole('navigation', {name:'마이페이지',exact:true})).toBeVisible();
     await expect(nav).toBeVisible();
+    if (section === 'coupons') {
+      const tabs = page.locator('.account-main .status-tabs > .tab');
+      await expect(tabs.first()).toBeVisible();
+      for (const tab of await tabs.all()) expect((await tab.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    }
     if (section === 'missions') {
       await expect(nav.getByRole('link', {name:'내 미션'})).toHaveCount(0);
       await expect(page.getByRole('heading', {name:'내 미션',exact:true})).toBeVisible();
@@ -70,6 +78,10 @@ test('notification disclosure stays keyboard accessible and never opts in on ope
   await page.goto('/learning-overview-test?view=questions');
   const disclosure = page.locator('.member-notification-settings');
   await expect(disclosure).not.toHaveAttribute('open');
+  expect((await disclosure.locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const button of await page.locator('.account-main .page-actions > button.btn:visible').all()) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
   await disclosure.locator('summary').focus();
   await page.keyboard.press('Enter');
   await expect(disclosure).toHaveAttribute('open', '');
