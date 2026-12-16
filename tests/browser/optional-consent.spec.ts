@@ -88,3 +88,29 @@ test('legacy news remains visible and can be withdrawn before the scheduled cuto
  expect(b.writes).toHaveLength(1);expect(b.writes[0].choices).toEqual(no);
  await expect(cancel).toHaveCount(0);await expect(page.getByRole('status')).toBeVisible();
 });
+
+test('profile link lands on notification settings after late content without trapping scroll',async({page})=>{
+ const b=await backend(page);
+ await page.goto('/optional-consent-test');
+ await expect(page.locator('#consent-settings')).toBeVisible();
+ await page.addStyleTag({content:'main > h1 {margin-bottom:1800px} main {padding-bottom:1400px!important}'});
+ await page.evaluate(()=>{
+   history.pushState(null,'','/my');
+   window.dispatchEvent(new PopStateEvent('popstate'));
+ });
+ await expect(page.locator('#consent-settings')).toHaveCount(0);
+ await page.evaluate(()=>{
+   history.pushState(null,'','/optional-consent-test#consent-settings');
+   window.dispatchEvent(new PopStateEvent('popstate'));
+ });
+ const panel=page.locator('#consent-settings');
+ await expect(panel).toBeFocused();
+ await expect(panel.locator('h2')).toBeInViewport();
+ await page.addStyleTag({content:'main > h1 {margin-bottom:3200px}'});
+ await expect(panel.locator('h2')).toBeInViewport();
+ await page.keyboard.press('Home');
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(0);
+ await page.addStyleTag({content:'main > h1 {margin-bottom:4400px}'});
+ await expect(page.locator('h1')).toBeInViewport();
+ expect(b.writes).toEqual([]);
+});
