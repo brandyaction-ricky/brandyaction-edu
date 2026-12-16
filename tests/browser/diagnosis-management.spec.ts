@@ -206,3 +206,14 @@ test('revoked learner has a clear restricted state while peers remain readable a
  await page.getByRole('group',{name:'현재 페이지 진단 상태 필터'}).getByRole('button',{name:'상태 확인 중 1'}).click();
  await expect(row).toBeVisible();await expect(page.getByRole('row',{name:/학생 C/})).toHaveCount(0);
 });
+
+test('short learner names keep a full touch target in the N6 list',async({page})=>{
+ const rows=[{...data.rows[0],name:'김'}];
+ await page.route('**/api/admin/diagnosis**',route=>route.fulfill({json:{...data,rows}}));
+ await page.goto('/diagnosis-test?manage');
+ const link=page.getByRole('link',{name:'김',exact:true});
+ await expect(link).toBeVisible();
+ await expect(link).toHaveAttribute('href','/admin/customers?member='+id(1));
+ const box=await link.boundingBox();
+ expect(Math.min(box!.width,box!.height)).toBeGreaterThanOrEqual(44);
+});

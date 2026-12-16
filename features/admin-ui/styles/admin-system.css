@@ -1152,6 +1152,7 @@
 .adm.edu-admin .adm-main .care-stats a {
   min-height:44px;
 }
+.adm.edu-admin .adm-main .diagnosis-management tbody th > a,
 .adm.edu-admin .adm-main button.title-btn { min-width:44px; }
 .adm.edu-admin .adm-main .care-stats a { display:inline-flex; align-items:center; }
 .edu-admin .tracking-admin .tracking-context-row > .admin-button {flex-shrink:0;}
