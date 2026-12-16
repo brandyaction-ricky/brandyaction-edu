@@ -37,6 +37,28 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "codex/edu-live-feedback-1215" ]; then
+            expected_main=6c8119c5f902901e0d2670c2ff29a8431eb4fe1c
+            feedback_payload=2846ad2a4250fb7bd1a43864dfc6b07b232cab1d
+            editor_payload=5d7153641fe925f2f65a4249c196eb84831d210f
+            first_pr=2be71eb76bc9a737ebf8911043d86ab32b9c5399
+            reviewed_payload=851c1d789a764586a5ce34048132add26dc104cd
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$first_pr"
+            test "$(git show -s --format=%P "$first_pr")" = "$editor_payload"
+            test "$(git show -s --format=%P "$editor_payload")" = "$feedback_payload"
+            test "$(git show -s --format=%P "$feedback_payload")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$first_pr" "$reviewed_payload")" = "$(printf '%s\n' lib/live-feedback-server.ts tests/live-feedback.test.mjs)"
+            test "$(git diff --name-only "$editor_payload" "$first_pr")" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$feedback_payload" "$editor_payload")" = "$(printf '%s\n' app/ui/final/outline-arrangement.css tests/browser/notice-toolbar.spec.ts)"
+            git diff --exit-code "$expected_main" "$editor_payload" -- .github tools/release-guard vercel.json .vercelignore package.json package-lock.json
+            test "$(git diff --name-only "$expected_main" "$reviewed_payload" -- supabase)" = "supabase/migrations/20261215112557_live_feedback_applications.sql"
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/edu-progress-1215" ]; then
             expected_main=28820b7d5065cf1e0a23ad6366fbe9b8e40491e4
             reviewed_payload=133f6e7e2026116e19955136a8f2b043cca3f62f

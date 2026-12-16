@@ -22,7 +22,7 @@
 
 .edu-admin dialog.outline-placement-editor {
   box-sizing: border-box;
-  width: min(48rem, calc(100% - 2rem));
+  width: min(75rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 0;
   overflow: hidden;
@@ -82,4 +82,41 @@
   .edu-admin .outline-placement-editor footer.notice-compose-actions:has(.notice-delete) { grid-template-columns: auto 1fr 1fr; }
   .notice-compose-actions [role="status"] { grid-column: 1 / -1; }
   .notice-compose-actions .btn { width: 100%; min-width: 0; }
+}
+
+/* This dialog scrolls inside its header and footer, without the page navigation. */
+.outline-placement-editor .notice-compose-fields {
+  padding-block-start: 0;
+  scroll-padding-block-start: 11rem;
+}
+.notice-compose-fields > :first-child { margin-block-start: 1.25rem; }
+.notice-compose-fields .ldc-sticky-toolbar {
+  top: 0;
+  border-radius: 0 0 10px 10px;
+  box-shadow: 0 3px 8px #17223812;
+}
+.notice-compose-fields .ldc-sticky-toolbar .lesson-format-controls { border-radius: 0; }
+.edu-admin .notice-compose-fields .ldc-sticky-toolbar .lesson-format-controls > select { min-width: 7rem; }
+.notice-compose-fields .ldc-sticky-toolbar .ldc-insert-menu { max-height: min(32dvh, 18rem); }
+@media (max-width: 720px) {
+  .notice-compose-fields > :first-child { margin-block-start: .85rem; }
+  .notice-compose-fields .ldc-sticky-toolbar { max-height: 50dvh; overflow-y: auto; }
+  .edu-admin .notice-compose-fields .ldc-sticky-toolbar .lesson-format-controls > select { width: 7rem; min-height: 44px; }
+  .edu-admin .notice-compose-fields .lesson-format-controls button.lesson-notice-add { padding-inline: 6px; }
+  .notice-compose-fields .lesson-notice-add svg { display: none; }
+  .notice-compose-fields .ldc-sticky-toolbar :is(.lesson-format-controls, .ldc-tools) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 6px;
+    gap: 6px;
+  }
+  .notice-compose-fields .ldc-sticky-toolbar :is(.lesson-format-controls, .ldc-tools) > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+@media (max-height: 540px) {
+  .notice-compose-fields .ldc-sticky-toolbar { max-height: 28dvh; overflow-y: auto; }
+  .edu-admin .outline-placement-editor :is(.notice-compose-head, footer.notice-compose-actions) { padding-block: .35rem; }
 }
