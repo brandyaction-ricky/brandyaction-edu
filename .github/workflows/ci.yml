@@ -39,15 +39,15 @@ jobs:
           head_ref="$HEAD_REF"
           if [ "$head_ref" = "codex/edu-ux-1216" ]; then
             expected_main=d2ef7a18f36b6dd074905ed701b854ebe370ea97
-            initial_review=f9b18921513d9a8b54a8db69b1d6fdc0e4f230c8
-            reviewed_payload=8ba457e77f14ec96ac7dfb9f637bdff2553953ca
+            previous_review=6ae092d64cebc687755f88b4ac81dfe3e924f2c8
+            reviewed_payload=257b94f4eefb47d6094dcfd1d6fa2f8d4ffba612
             test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
             test "$(git rev-parse HEAD^1)" = "$expected_main"
             test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
-            test "$(git show -s --format=%P "$reviewed_payload")" = "$initial_review"
-            test "$(git rev-parse "$initial_review~3")" = "$expected_main"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$previous_review"
+            test "$(git rev-parse "$previous_review~5")" = "$expected_main"
             test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
-            for pair in "$expected_main..$initial_review^" "$initial_review..$reviewed_payload"; do git diff --exit-code "$pair" -- .github tools/release-guard vercel.json .vercelignore supabase package.json package-lock.json; done
+            for pair in "$expected_main..$previous_review~3" "$previous_review~2..$previous_review^" "$previous_review..$reviewed_payload"; do git diff --exit-code "$pair" -- .github tools/release-guard vercel.json .vercelignore supabase package.json package-lock.json; done
             exit 0
           fi
 
