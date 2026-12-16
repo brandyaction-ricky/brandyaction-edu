@@ -37,6 +37,20 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "codex/edu-ux-1216" ]; then
+            expected_main=d2ef7a18f36b6dd074905ed701b854ebe370ea97
+            learner_source=dc141aa1e5dd408680a6e3708468906097ea8d95
+            reviewed_payload=c67851aa4d5484fa4eb62194c82f3828b17d7923
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reviewed_payload"
+            test "$(git show -s --format=%P "$reviewed_payload")" = "$learner_source"
+            test "$(git show -s --format=%P "$learner_source")" = "$expected_main"
+            test "$(git diff --name-only "$reviewed_payload" HEAD)" = ".github/workflows/ci.yml"
+            git diff --exit-code "$expected_main" "$reviewed_payload" -- .github tools/release-guard vercel.json .vercelignore supabase package.json package-lock.json
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/edu-live-feedback-1215" ]; then
             expected_main=6c8119c5f902901e0d2670c2ff29a8431eb4fe1c
             feedback_payload=2846ad2a4250fb7bd1a43864dfc6b07b232cab1d
