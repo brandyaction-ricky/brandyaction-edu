@@ -103,7 +103,10 @@ export function FeedbackInbox({ entries: items, page, hasNext = false }: { entri
   return <main className="edu-admin">
     <div className={styles.inbox}>
       <AdminPageHeader className={styles.header} title="피드백 라이브 신청 내역" compactActions
-        actions={<AdminLinkButton href="/admin/customers"><ArrowLeft size={16} aria-hidden />회원 관리</AdminLinkButton>} />
+        actions={<>
+          <AdminLinkButton href="/admin/customers"><ArrowLeft size={16} aria-hidden />회원 관리</AdminLinkButton>
+          <AdminLinkButton href="/live-feedback" target="_blank" rel="noopener noreferrer">신청서 미리보기 <ExternalLink size={16} aria-hidden /></AdminLinkButton>
+        </>} />
       {!items ? <p role="alert">신청 내역을 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.</p> :
         !active ? <p>이 페이지에 신청 내역이 없습니다.</p> :
         <div className={styles.split} data-open={selected === entryKey(active)}>

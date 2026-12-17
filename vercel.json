@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/edu-feedback-access-1217": false,
       "codex/release-guard-20261117": false,
       "codex/welcome-experience-20261117": false,
       "codex/campus-admin-session": false,

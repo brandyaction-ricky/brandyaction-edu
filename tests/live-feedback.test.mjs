@@ -38,7 +38,16 @@ function enrollmentReader(rows) {
           return this;
         },
         eq(key, value) { if (key === 'user_id') assert.equal(value, member.id); return this; },
-        is() { return { data: rows, error: null }; },
+        in(key, values) {
+          assert.equal(key, 'status');
+          assert.deepEqual(values, ['active', 'expired']);
+          return this;
+        },
+        is(key, value) {
+          assert.equal(key, 'revoked_at');
+          assert.equal(value, null);
+          return { data: rows, error: null };
+        },
       };
     } }) },
   });
@@ -95,6 +104,40 @@ test('the server rechecks enrollment even when a client claims to be a student',
   assert.equal(await enrollmentReader([graduate, enrollment]).readFeedbackAudience(member), 'student');
 });
 
+const expired = { ...enrollment, status: 'expired', cohorts: { ...enrollment.cohorts, status: 'completed' } };
+
+test('expired graduates can apply without regaining learning access', async () => {
+  for (const row of [expired,
+    { ...expired, status: 'active', access_ends_at: '2020-01-01' },
+    { ...expired, cohorts: { ...enrollment.cohorts, operation_end_at: '2020-01-01' } },
+    { ...expired, cohorts: { ...enrollment.cohorts, alumni_access_on_enroll: true } },
+  ]) {
+    assert.equal(platform.hasLearningAccess(row), false);
+    assert.equal(await enrollmentReader([row]).readFeedbackAudience(member), 'graduate');
+  }
+  for (const change of [
+    { status: 'refunded' }, { status: 'revoked' }, { revoked_at: '2020-01-01' },
+    { cohorts: { ...expired.cohorts, status: 'cancelled', operation_end_at: '2020-01-01' } },
+    { cohorts: enrollment.cohorts }, { user_id: randomUUID() },
+    { access_starts_at: '2099-01-01' }, { courses: { id: 'paid', category: 'free' } },
+  ]) assert.equal((await send(member, null, form, undefined, [{ ...expired, ...change }])).status, 403);
+});
+
+test('preview is server-selected and staff cannot submit even with enrollment', async () => {
+  for (const [role, expected] of [['admin','preview'],['staff','preview'],['student','graduate'],['other','denied']]) {
+    const user = { ...member, role };
+    const page = load('app/live-feedback/page.tsx', {
+      'react/jsx-runtime': { jsx: (_, props) => props },
+      './feedback-view': {},
+      '@/lib/server-auth': { getAuthenticatedUser: async () => user },
+      '@/lib/live-feedback-access': access,
+      '@/lib/live-feedback-server': enrollmentReader([expired]),
+    }).default;
+    assert.equal((await page()).access, expected);
+    if (role !== 'student') assert.equal((await send(user, null, { ...form, preview: false })).status, 403);
+  }
+});
+
 test('only members operators can query the inbox', async () => {
   for (const allowed of [false, true]) {
     let reads = 0;
@@ -148,6 +191,10 @@ test('route saves choices once, rejects direct client reads and deletes on auth 
     const minimalRow = (await db.query(sql + ' where request_id = $1', [minimal.request_id])).rows[0];
     assert.deepEqual(minimalRow.creative_urls, []);
     for (const field of ['question', 'landing_url', 'product_package']) assert.equal(minimalRow[field], '');
+    const alumniForm = { ...form, request_id: randomUUID(), audience: 'student' };
+    assert.equal((await send(member, client, alumniForm, undefined, [expired])).status, 200);
+    const saved = await db.query(sql + ' where request_id = $1', [alumniForm.request_id]);
+    assert.equal(saved.rows[0].audience, 'graduate');
     for (const role of ['anon','authenticated']) {
       await db.exec('set role ' + role);
       await assert.rejects(db.query(sql), /permission denied/);

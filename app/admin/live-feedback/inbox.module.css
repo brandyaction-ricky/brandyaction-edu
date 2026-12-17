@@ -89,7 +89,7 @@
 .permissions .clips { padding: 16px 0 0; font-weight: 650; }
 @media (max-width: 800px) {
   .inbox { padding: 14px; }
-  .inbox .header { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+  .inbox .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .inbox .header h1 { font-size: 19px; }
   .inbox .header a { padding: 0 10px; white-space: nowrap; }
   .split { display: block; margin-top: 16px; }

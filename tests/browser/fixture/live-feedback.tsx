@@ -24,12 +24,15 @@ export function LiveFixture() {
     }));
     return <FeedbackInbox entries={params.has('error') ? null : params.has('empty') ? [] : entries} page={1}/>;
   }
+  if (params.has('preview')) return <FeedbackView access="preview" />;
   if (params.has('member')) {
-    const user = { id: 'member', full_name: '검수 수강생', role: 'student', email: 'test@example.test', phone: null };
+    const type = params.get('member');
+    const role = type === 'admin' || type === 'staff' ? type : 'student';
+    const user = { id: 'member', full_name: '검수 수강생', role, email: 'test@example.test', phone: null };
     const data = {
       courses: [{ id: 'course', title: '검수 과정', category: params.get('member') === 'free' ? 'free' : 'paid_class' }],
-      cohorts: [{ id: 'cohort', course_id: 'course', status: params.get('member') === 'graduate' ? 'completed' : 'active' }],
-      enrollments: [{ id: 'enrollment', user_id: user.id, course_id: 'course', cohort_id: 'cohort', status: 'active' }],
+      cohorts: [{ id: 'cohort', course_id: 'course', status: type === 'graduate' || type === 'expired' ? 'completed' : 'active' }],
+      enrollments: role !== 'student' ? [] : [{ id: 'enrollment', user_id: user.id, course_id: 'course', cohort_id: 'cohort', status: type === 'expired' ? 'expired' : 'active' }],
     };
     return <div className="edu-front"><MemberViews user={user} section={params.get('section') || 'dashboard'}
       data={data} pending={false} send={async () => ({})} logout={async () => {}} /></div>;
