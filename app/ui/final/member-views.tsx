@@ -132,11 +132,13 @@ function EnrolledCard({
   data,
   enrollment: e,
   blockLearningEnabled,
+  reviewSave,
   heading: Heading = 'h3',
 }: {
   data: Data;
   enrollment: Row;
   blockLearningEnabled: boolean;
+  reviewSave?: WorkflowSend;
   heading?: 'h2' | 'h3';
 }) {
   const c = rows(data, "courses").find((c) => c.id === e.course_id),
@@ -190,6 +192,10 @@ function EnrolledCard({
         </>}
       </div>
       {allowed && <CurriculumEditionLink enrollment={e.id}/>}
+      {allowed && reviewSave && c && <div className="mt16">
+        <CourseReviewButton courseId={String(e.course_id)} courseTitle={t(c, 'title')} save={reviewSave}
+          label={rows(data, 'my_reviews').some(r => r.course_id === e.course_id) ? '후기 고치기' : '후기 쓰기'}/>
+      </div>}
     </article>
   );
 }
@@ -1285,7 +1291,7 @@ export function MemberViews({
           <div className={memberTheme.classList}>
             {active.map(e => (
               <div key={e.id}>
-                <EnrolledCard data={data} enrollment={e} blockLearningEnabled={blockLearningEnabled} heading="h2" />
+                <EnrolledCard data={data} enrollment={e} blockLearningEnabled={blockLearningEnabled} heading="h2" reviewSave={send} />
                 {!isGraduate(e, rows(data, 'courses').find(course => course.id === e.course_id), rows(data, 'cohorts').find(cohort => cohort.id === e.cohort_id)) && (
                   <LiveSchedule data={data} cohortId={t(e, "cohort_id")} />
                 )}

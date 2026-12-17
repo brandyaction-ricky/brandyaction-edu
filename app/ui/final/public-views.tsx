@@ -34,6 +34,7 @@ import { GoogleIdSignIn } from "../google-id-signin";
 import { BrowserLoginHelp } from '../browser-login-help';
 import { isEmbeddedLoginBrowser } from '@/lib/embedded-browser';
 import { ProductDetailHtml } from './product-detail-html';
+import { FeaturedPreviousReviews } from './previous-reviews';
 import { useProductReviews, ProductReviewRating, ProductReviews } from './product-reviews';
 import { RecruitmentCountdown } from './product-countdown';
 import { productDocument, storedProductDocumentPath } from '@/lib/product-html-document';
@@ -336,8 +337,9 @@ function StandardProductDetail({
               <nav className="subnav" aria-label="상품 상세 영역">
                 <a href="#class-detail">소개</a>
                 <a href="#curriculum">{digital ? "구성 자료" : "커리큘럼"}</a>
-                <a href="#product-reviews">리뷰{reviewState.data ? ` (${reviewState.data.summary.count})` : ""}</a>
+                <a href="#product-reviews">리뷰{reviewState.data && (reviewState.data.summary.count || !reviewState.previous.rows.length) ? ` (${reviewState.data.summary.count})` : ""}</a>
               </nav>
+              <FeaturedPreviousReviews rows={reviewState.previous.rows}/>
               <section className="detail-section" id="class-detail">
                 {countdown}
                 {digital && <h2>반복 업무를 줄이는 작은 도구.</h2>}

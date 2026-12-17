@@ -1,3 +1,4 @@
+import { maskReviewContacts } from './previous-reviews';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hasLearningAccess } from './platform-rules';
 import { PRODUCT_REVIEW_PAGE_SIZE, reviewAuthor, type ReviewPage, type ReviewContext } from './product-reviews';
@@ -22,7 +23,7 @@ export async function readPublishedProductReviews(db: SupabaseClient, courseId: 
     for (const review of ratings) { count++; sum += Number(review.rating); }
     if (ratings.length < 1000) break;
   }
-  return { rows: (list.data || []).map((review: Row) => ({ id: review.id, rating: review.rating, body: review.body, author: reviewAuthor(review), published_at: review.published_at })),
+  return { rows: (list.data || []).map((review: Row) => ({ id: review.id, rating: review.rating, body: maskReviewContacts(String(review.body || '')), author: reviewAuthor(review), published_at: review.published_at })),
     summary: { count, average: count ? sum / count : null }, page, hasMore: page * PRODUCT_REVIEW_PAGE_SIZE < count };
 }
 
