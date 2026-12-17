@@ -37,7 +37,7 @@ import {
   type User,
 } from "@/lib/platform";
 import { hasLearningAccess } from "@/lib/platform-rules";
-import { feedbackAudienceFor } from '@/lib/live-feedback-access';
+import { canPreviewFeedback, feedbackAudienceFor } from '@/lib/live-feedback-access';
 import liveBannerStyles from './next-class-banner.module.css';
 import { isGraduate } from '@/lib/alumni-access';
 import { enrollmentLessons, missionEntries } from './enrollment-lessons';
@@ -224,7 +224,7 @@ function ArticleShortcut({ data }: { data: Data }) {
 }
 
 function hasFeedbackAccess(user: User, data: Data) {
-  return Boolean(feedbackAudienceFor(user, rows(data, 'enrollments'), rows(data, 'courses'), rows(data, 'cohorts')));
+  return canPreviewFeedback(user.role) || Boolean(feedbackAudienceFor(user, rows(data, 'enrollments'), rows(data, 'courses'), rows(data, 'cohorts')));
 }
 
 function Dashboard({
@@ -375,7 +375,7 @@ function Dashboard({
           <h2>수강생 피드백 라이브</h2>
           <p>수강생 전용 라이브에서 내 사업의 퍼널과 광고 소재, 랜딩페이지를 함께 살펴봐요.</p>
         </div>
-        <Link className="btn primary" href="/live-feedback">피드백 신청하기 <ArrowRight /></Link>
+        <Link className="btn primary" href="/live-feedback">{canPreviewFeedback(user.role) ? '신청서 미리보기' : '피드백 신청하기'} <ArrowRight /></Link>
       </section>}
       <DiagnosisEntry key={user.id}/>
       <section className={memberTheme.statsDetails} aria-label="학습 현황과 혜택"><h2>학습 현황과 혜택</h2>
@@ -1276,6 +1276,7 @@ export function MemberViews({
       content = <><Dashboard data={data} user={user} active={active} blockLearningEnabled={blockLearningEnabled} /><AppInstallCard/></>;
       break;
     case "classes": {
+      const showFeedback = hasFeedbackAccess(user, data);
       const ended = enrollments.filter(enrollment => !hasLearningAccess(enrollment));
       content = (
         <>
@@ -1295,8 +1296,8 @@ export function MemberViews({
               {ended.map(e => <EnrolledCard key={e.id} data={data} enrollment={e} blockLearningEnabled={blockLearningEnabled} heading="h2" />)}
             </section>}
           </div>
-          {(active.length > 0 || hasMemberResources(data)) && <nav className={memberTheme.classTools} aria-label="수강 관리">
-            {hasFeedbackAccess(user, data) && <Link href="/live-feedback">수강생 피드백 라이브 신청</Link>}
+          {(showFeedback || active.length > 0 || hasMemberResources(data)) && <nav className={memberTheme.classTools} aria-label="수강 관리">
+            {showFeedback && <Link href="/live-feedback">{canPreviewFeedback(user.role) ? '피드백 라이브 신청서 미리보기' : '수강생 피드백 라이브 신청'}</Link>}
             {hasMemberResources(data) && <Link href="/my/resources">수강 자료·구매 파일 받기</Link>}
             {active.length > 0 && <Link href="/my/missions">내 미션 확인</Link>}
             {user.role === 'student' && active.some(enrollment => rows(data, 'courses').some(course =>

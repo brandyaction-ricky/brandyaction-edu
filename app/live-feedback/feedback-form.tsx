@@ -55,7 +55,7 @@ function validateLinks(input: HTMLTextAreaElement) {
     invalid >= 0 ? (invalid + 1) + '번째 링크를 확인해 주세요. 구글 드라이브 파일 또는 폴더 공유 링크를 한 줄에 하나씩 넣어 주세요.' : '');
 }
 
-export function FeedbackForm() {
+export function FeedbackForm({ preview = false }: { preview?: boolean }) {
   const last = useRef<{ payload: string; id: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [received, setReceived] = useState(false);
@@ -63,7 +63,7 @@ export function FeedbackForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (preview || pending) return;
     const data = new FormData(event.currentTarget);
     const values = {
       funnel_status: data.get('funnel_status'), funnel_metrics: data.get('funnel_metrics'),
@@ -101,6 +101,9 @@ export function FeedbackForm() {
   </section>;
 
   return <form onSubmit={submit} className={styles.form}>
+    {preview && <div className={styles.preview} role="note">
+      <strong>신청서 미리보기</strong> 입력한 내용은 저장되거나 접수되지 않아요.
+    </div>}
     <div className={styles.intro}>
       <h2>AARRR 구조 내 비즈니스에 대입하기 (전체 커리큘럼 이해하기) + 개별 피드백</h2>
       <p>내 비즈니스를 AARRR 구조에 대입해 보고, 퍼널·소재·랜딩페이지를 개별 피드백해 드려요. 라이브는 수강생만 들어오고, 편집한 영상만 유튜브에 올라가요.</p>
@@ -175,9 +178,10 @@ export function FeedbackForm() {
       </fieldset>
       <p>선정되면 등록된 이메일로 일정을 알려드려요.</p>
       {error && <p role="alert">{error}</p>}
-      <button className={styles.primary} type="submit" disabled={pending}>
-        {pending ? '접수 중…' : '피드백 신청하기'} <ArrowRight size={19} aria-hidden />
-      </button>
+      {preview ? <button className={styles.primary} type="button" disabled>미리보기에서는 신청할 수 없어요</button> :
+        <button className={styles.primary} type="submit" disabled={pending}>
+          {pending ? '접수 중…' : '피드백 신청하기'} <ArrowRight size={19} aria-hidden />
+        </button>}
     </div>
   </form>;
 }

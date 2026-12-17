@@ -15,6 +15,8 @@
 .page h2, .page legend { margin: 0; padding: 0; font-size: 20px; font-weight: 750; letter-spacing: -.035em; }
 .page p { margin: 6px 0 0; font-size: 14px; color: #596373; }
 .form { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(326px, 1fr); gap: 20px; align-items: start; }
+.preview { grid-column: 1/-1; margin-top: 8px; padding: 12px 16px; border: 1px solid #ccdef4; border-radius: 10px; background: #edf5ff; color: #214c80; font-size: 15px; }
+.preview strong { display: inline-block; margin-right: 6px; }
 .form .intro { grid-column: 1/-1; margin: 0 0 6px; }
 .card {
   padding: clamp(20px, 2.3vw, 30px);

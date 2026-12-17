@@ -6,12 +6,17 @@ async function noOverflow(page: Page) {
 
 test('student and graduate entry is limited to members with a paid course', async ({ page }) => {
   for (const section of ['classes', 'dashboard']) {
-    for (const member of ['student', 'graduate', 'free']) {
+    for (const member of ['student', 'graduate', 'expired', 'free', 'admin', 'staff']) {
       await page.goto('/live-feedback-test?member=' + member + '&section=' + section);
       await expect(page.getByRole('heading', { name: section === 'classes' ? '내 클래스' : '마이페이지', exact: true })).toBeVisible();
       const entry = page.locator('a[href="/live-feedback"]');
       if (member === 'free') await expect(entry).toHaveCount(0);
-      else await expect(entry).toBeVisible();
+      else {
+        await expect(entry).toBeVisible();
+        if (member === 'admin' || member === 'staff') await expect(entry).toContainText('미리보기');
+        else await expect(entry).toContainText('신청');
+        await noOverflow(page);
+      }
     }
   }
 });
@@ -21,8 +26,35 @@ test('direct links deny both guests and ineligible accounts', async ({ page }) =
   await expect(page.getByRole('link', { name: '로그인하고 수강권 확인하기' })).toHaveAttribute('href', '/login?next=%2Flive-feedback');
   await expect(page.locator('form')).toHaveCount(0);
   await page.goto('/live-feedback-test?denied=1');
-  await expect(page.getByText(/수강권이 유효한/)).toBeVisible();
+  await expect(page.getByText(/졸업생은 수강 기간이 끝나도/)).toBeVisible();
   await expect(page.locator('form')).toHaveCount(0);
+  await noOverflow(page);
+});
+
+test('inbox opens an interactive preview with no application request', async ({ page }) => {
+  const posts: string[] = [];
+  await page.route('**/api/live-feedback', async route => {
+    posts.push(route.request().method());
+    await route.abort();
+  });
+  await page.goto('/live-feedback-test?admin=1');
+  const link = page.getByRole('link', { name: '신청서 미리보기' });
+  await expect(link).toHaveAttribute('href', '/live-feedback');
+  expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await noOverflow(page);
+  await page.goto('/live-feedback-test?preview=1');
+  await expect(page.getByRole('note')).toContainText('미리보기');
+  await page.getByLabel('현재 퍼널 상태').fill('테스트');
+  await page.locator('[name=funnel_metrics]').fill('3명');
+  await page.locator('[name=edit_consent]').check();
+  await page.locator('[name=privacy_consent]').check();
+  await page.getByRole('button', { name: '방법 보기' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: '안내 닫기' }).click();
+  await expect(page.getByRole('button', { name: /미리보기에서는/ })).toBeDisabled();
+  await page.locator('form').evaluate(form => (form as HTMLFormElement).requestSubmit());
+  await expect(page.locator('form')).toBeVisible();
+  expect(posts).toHaveLength(0);
   await noOverflow(page);
 });
 

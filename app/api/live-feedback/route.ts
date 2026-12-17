@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const values = feedbackInput(body);
     if (!values) return reply(400, '퍼널 상태와 숫자, 자료 링크, 필수 동의를 확인해 주세요.');
     const audience = await readFeedbackAudience(user);
-    if (!audience) return reply(403, '유료 과정 수강권이 있는 수강생과 졸업생만 신청할 수 있어요.');
+    if (!audience) return reply(403, '유료 과정 수강생과 졸업생만 신청할 수 있어요.');
     const { error } = await createAdminClient().from('edu_live_feedback_applications')
       .upsert({ ...values, audience, user_id: user.id }, { onConflict: 'user_id,request_id', ignoreDuplicates: true });
     if (error) throw error;
