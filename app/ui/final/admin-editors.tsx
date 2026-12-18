@@ -400,7 +400,11 @@ export function ProductEditor({ data, row, pending, send, back, actorId, canMana
             <AdminInput label="모집 마감 · KST" aria-label="모집 마감 · KST" error={fieldError("recruitment_end_at")} key={cohortId + "-end"} name="recruitment_end_at" type="datetime-local" value={cohortDrafts[cohortId]?.recruitment_end_at ?? kstInput(cohort?.recruitment_end_at)} onChange={event => setCohortDrafts(current => ({ ...current, [cohortId]: { ...current[cohortId], recruitment_end_at: event.target.value } }))} disabled={pending} />
           </div></PageSection>
           <p className="meta product-cohort-hint">{cohort ? `현재 ${t(cohort, "name")}의 모집 일정입니다. 수강·권한 탭에서 기수를 선택할 수 있으며 변경한 기수 일정은 함께 저장됩니다.` : "연결 기수가 없는 무료 클래스는 모집 일정을 비워 두면 기수를 만들지 않습니다. 그 외에는 상품을 저장하면 기본 기수가 생성되고 입력한 모집 일정이 함께 적용됩니다."}</p>
-          <h3>상품 썸네일</h3><div className="upload-box product-upload"><Download aria-hidden="true" /><p>썸네일 이미지를 선택하세요.</p><UploadField name="thumbnail_url" value={String(metadata.thumbnail_url || metadata.thumbnailUrl || "")} image disabled={pending} onChange={() => setDirty(true)} /><p className="meta">권장 비율 16:9 · PNG/JPG/WebP</p></div>
+          <PageSection title="상세페이지 미리보기"><div className="form-grid">
+            {field("intro_video_url", "소개 영상 URL", false, "YouTube, Vimeo, MP4 또는 WebM 주소를 넣어 주세요. 비워 두면 대표 이미지만 보입니다.")}
+            {field("completion_criteria", "완주 조건", false, "커리큘럼 아래 표시할 조건을 300자 이내로 적어 주세요.")}
+          </div></PageSection>
+          <h3>상품 썸네일 · 대표 이미지</h3><div className="upload-box product-upload"><Download aria-hidden="true" /><p>썸네일 이미지를 선택하세요.</p><UploadField name="thumbnail_url" value={String(metadata.thumbnail_url || metadata.thumbnailUrl || "")} image disabled={pending} onChange={() => setDirty(true)} /><p className="meta">권장 비율 16:9 · PNG/JPG/WebP</p></div>
           <div className="notice mt16">썸네일과 상세페이지 이미지는 별도로 관리합니다. 디지털 자료도 상품 정보와 제공 자료를 각각 등록해 주세요.</div>
           <details className="product-extra mt24"><summary>추가 상품 정보</summary><div className="form-grid mt16">{field("instructor_name", "강사명")}{field("schedule_label", "일정 안내")}</div></details>
         </div>

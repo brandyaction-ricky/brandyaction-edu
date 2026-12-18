@@ -17,7 +17,6 @@ import { cohortPeriod } from "@/lib/qa-rules";
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   MessageCircle,
   Play,
   Search,
@@ -34,7 +33,8 @@ import { GoogleIdSignIn } from "../google-id-signin";
 import { BrowserLoginHelp } from '../browser-login-help';
 import { isEmbeddedLoginBrowser } from '@/lib/embedded-browser';
 import { ProductDetailHtml } from './product-detail-html';
-import { FeaturedPreviousReviews } from './previous-reviews';
+import { BestReviews, hasReviews } from './product-reviews';
+import { CourseVideo, CourseOutline } from './course-preview';
 import { useProductReviews, ProductReviewRating, ProductReviews } from './product-reviews';
 import { RecruitmentCountdown } from './product-countdown';
 import { productDocument, storedProductDocumentPath } from '@/lib/product-html-document';
@@ -158,14 +158,22 @@ export function ProductDetail({ course, data, user }: { course: Row; data: Data;
     const frozen = object(config, "course_snapshot");
     const currentMetadata = object(course, "metadata");
     const campaignCourse = { ...course, ...frozen, metadata: { ...object(frozen as Row, "metadata"), ...currentMetadata } } as Row;
-    return <CampaignProductDetail course={campaignCourse} config={config as unknown as LandingConfig} resources={productResources(currentMetadata)} signedIn={Boolean(user)}/>;
+    return <CampaignProductDetail course={campaignCourse} data={data} config={config as unknown as LandingConfig} resources={productResources(currentMetadata)} signedIn={Boolean(user)}/>;
   }
   return <><EventBenefitBanner signedIn={Boolean(user)} cohortIds={(data.cohorts||[]).filter(c=>c.course_id===course.id).map(c=>String(c.id))}/><StandardProductDetail course={course} data={data} signedIn={Boolean(user)} /></>;
 }
 
-function CampaignProductDetail({ course, config, resources, signedIn }: React.ComponentProps<typeof CampaignFreeClass> & { signedIn: boolean }) {
+function CampaignProductDetail({ course, config, resources, signedIn, data }: React.ComponentProps<typeof CampaignFreeClass> & { signedIn: boolean; data: Data }) {
   const reviewState = useProductReviews(String(course.id));
-  return <><CampaignFreeClass course={course} config={config} resources={resources}/><div className="wrap"><ProductReviews courseId={String(course.id)} courseTitle={t(course, "title")} signedIn={signedIn} state={reviewState}/></div></>;
+  const meta = object(course, 'metadata');
+  const weeks = (data.curriculum_weeks || []).filter(w => w.course_id === course.id);
+  return <>{Boolean(meta.intro_video_url) && <div className="wrap"><CourseVideo url={meta.intro_video_url}><Cover course={course}/></CourseVideo></div>}<CampaignFreeClass course={course} config={config} resources={resources}/><div className="wrap">
+    <BestReviews state={reviewState}/>
+    {weeks.length > 0 && <section id="curriculum" className="detail-section"><h2>커리큘럼</h2>
+      <CourseOutline course={course.id} weeks={weeks} lessons={data.curriculum_lessons || []} resources={resources?.length || 0}
+        cohort={data.cohorts?.find(g => g.course_id === course.id)?.id} criteria={String(meta.completion_criteria || '')}/>
+    </section>}
+    <ProductReviews courseId={String(course.id)} courseTitle={t(course, "title")} signedIn={signedIn} state={reviewState}/></div></>;
 }
 
 function StandardProductDetail({
@@ -223,6 +231,8 @@ function StandardProductDetail({
     digitalSections = productDigitalSections(meta, false),
     detailImages = productDetailImages(meta).map(image => ({ ...image, path: safeUrl(image.path) })).filter(image => image.path),
     detailImage = detailImages[0]?.path || '';
+  const outline = <CourseOutline course={c.id} weeks={weeks} lessons={lessons} cohort={countdownCohort?.id}
+    resources={directResources.length} criteria={String(meta.completion_criteria || '')}/>;
   const detailHtml = typeof meta.detail_html === 'string' ? meta.detail_html : '';
   const documentSource = productDocument(meta);
   const mismatchedFreeContent = !free && containsFreeClassCampaign(storedProductDocumentPath(documentSource) ? detailHtml : documentSource || detailHtml);
@@ -299,6 +309,8 @@ function StandardProductDetail({
           <div className="free-body">
             <div className="free-sheet">
               {countdown}
+              {(documentSource || detailHtml || detailImage) && Boolean(meta.intro_video_url) && <CourseVideo url={meta.intro_video_url}><Cover course={c}/></CourseVideo>}
+              <BestReviews state={reviewState}/>
               {documentSource || detailHtml ? <ProductDetailHtml html={detailHtml} documentSource={documentSource} ctaUrl={detailCtaUrl} ctaDeadline={detailCtaDeadline} /> : detailImage ? (
                 <div className="detail-image-stack">{detailImages.map((image, index) => <img
                   className="detail-image"
@@ -308,12 +320,13 @@ function StandardProductDetail({
                 />)}</div>
               ) : (
                 <section className="panel-body">
-                  <Cover course={c} />
+                  <CourseVideo url={meta.intro_video_url}><Cover course={c} /></CourseVideo>
                   <h2 className="mt24">{t(c, "title")}</h2>
                   <p className="lead mt16">{t(c, "summary")}</p>
                   {detailHtml ? <ProductDetailHtml html={detailHtml} className="product-detail-html reading-copy mt24" /> : <div className="reading-copy mt24">{t(c, "description")}</div>}
                 </section>
               )}
+              {weeks.length > 0 && <section className="detail-section" id="curriculum"><h2>커리큘럼</h2>{outline}</section>}
               {hasResources && downloadSection}
               <ProductReviews courseId={String(c.id)} courseTitle={t(c, "title")} signedIn={signedIn} state={reviewState}/>
             </div>
@@ -330,16 +343,16 @@ function StandardProductDetail({
           </div>
           <div className="product-layout">
             <div className="product-main">
-              <Cover course={c} />
+              <CourseVideo url={meta.intro_video_url}><Cover course={c} /></CourseVideo>
               <h1>{t(c, "title")}</h1>
               <ProductReviewRating state={reviewState}/>
               <p className="lead">{t(c, "summary")}</p>
               <nav className="subnav" aria-label="상품 상세 영역">
                 <a href="#class-detail">소개</a>
                 <a href="#curriculum">{digital ? "구성 자료" : "커리큘럼"}</a>
-                <a href="#product-reviews">리뷰{reviewState.data && (reviewState.data.summary.count || !reviewState.previous.rows.length) ? ` (${reviewState.data.summary.count})` : ""}</a>
+                {hasReviews(reviewState) && <a href="#product-reviews">리뷰{reviewState.data?.summary.count ? " (" + reviewState.data.summary.count + ")" : ""}</a>}
               </nav>
-              <FeaturedPreviousReviews rows={reviewState.previous.rows}/>
+              <BestReviews state={reviewState}/>
               <section className="detail-section" id="class-detail">
                 {countdown}
                 {digital && <h2>반복 업무를 줄이는 작은 도구.</h2>}
@@ -361,24 +374,7 @@ function StandardProductDetail({
                 <h2>{digital ? "구성 자료" : "학습 방식과 커리큘럼"}</h2>
                 {digital
                   ? digitalSections.length ? <DigitalContentOutline sections={digitalSections} courseId={c.id} accessible={Boolean(enrolled)} /> : downloadSection
-                  : weeks.map((w) => (
-                      <details className="accordion" key={w.id}>
-                        <summary>
-                          {num(w, "week_number")}주차 · {t(w, "title")}
-                        </summary>
-                        <div className="inside">{t(w, "goal")}</div>
-                        {lessons
-                          .filter((l) => l.week_id === w.id)
-                          .map((l) => (
-                            <div className="lesson-line" key={l.id}>
-                              <BookOpen />
-                              <span>{t(l, "title")}</span>
-                              <span className="spacer" />
-                              <small>{t(l, "duration_label")}</small>
-                            </div>
-                          ))}
-                      </details>
-                    ))}
+                  : outline}
                 {!digital && !weeks.length && (
                   <p className="muted">커리큘럼 공개를 준비하고 있습니다.</p>
                 )}

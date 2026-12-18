@@ -168,16 +168,14 @@ export async function readPublicPlatformDataUncached(view: PublicView, slug: str
     data.courses = rows(courseResult).map(safeCourse);
     const course = data.courses[0];
     if (course) {
-      const [cohorts, weeks, reviews] = await Promise.all([
+      const [cohorts, weeks] = await Promise.all([
         db.from('cohorts').select('id,course_id,name,price,capacity,status,recruitment_start_at,recruitment_end_at,operation_start_at,operation_end_at').is('archived_at', null).eq('course_id', course.id).order('created_at', { ascending: false }).limit(50),
-        db.from('curriculum_weeks').select('id,course_id,week_number,title,goal,display_order,is_published').eq('course_id', course.id).is('curriculum_track_id',null).eq('is_published', true).order('week_number').limit(100),
-        db.from('reviews').select('id,course_id,author_name,author_nickname,rating,body,is_featured,display_order,published_at').eq('course_id', course.id).eq('status', 'published').order('display_order').limit(30),
+        db.from('curriculum_weeks').select('id,course_id,week_number,title,goal,display_order,is_published').eq('course_id', course.id).is('curriculum_track_id',null).is('archived_at',null).eq('is_published', true).order('week_number').limit(100),
       ]);
       data.cohorts = rows(cohorts);
       data.curriculum_weeks = rows(weeks);
-      data.reviews = rows(reviews);
       const weekIds = data.curriculum_weeks.map(week => week.id);
-      if (weekIds.length) data.curriculum_lessons = rows(await db.from('curriculum_lessons').select('id,week_id,day_number,title,description,content_type,duration_label,is_preview,is_published,display_order').in('week_id', weekIds).eq('is_published', true).order('display_order').limit(200));
+      if (weekIds.length) data.curriculum_lessons = rows(await db.from('curriculum_lessons').select('id,week_id,day_number,title,description,content_type,duration_label,is_preview,is_published,display_order').in('week_id', weekIds).is('archived_at',null).eq('is_published', true).order('display_order').limit(200));
       if (Number(course.list_price) === 0) {
         const admin = createAdminClient();
         const configs = await admin.from('landing_configs').select('id,enabled,kakao_url,cta_label,pixel_enabled,pixel_id,layout_ver,revision,campaign_start,campaign_end,sections,custom_sections,thresholds').eq('id', course.id).limit(1);

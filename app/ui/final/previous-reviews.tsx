@@ -47,6 +47,12 @@ function ReviewList({ rows, controls }: { rows: PreviousReview[]; controls?: (ro
       <h3>{title}</h3>
       <span><Star aria-hidden="true"/><b>{visible.length ? average.toFixed(free ? 2 : 1) : '–'}</b> · {visible.length}건</span>
     </div>
+    {!controls && visible.length > 0 && <div className="cp-stars" aria-label="이전 후기 별점 분포">
+      {[5,4,3,2,1].map(score => {
+        const count = visible.filter(row => Math.round(Number(row.rating)) === score).length;
+        return <div key={score}><span>{score}점</span><meter aria-label={score+'점'} min="0" max={visible.length} value={count}/><span>{count}건</span></div>;
+      })}
+    </div>}
     <p className="pr-origin">{free ? '라이브클래스에서 작성된 이전 무료 강의 후기를 옮겼습니다.' : '라이브클래스에서 작성된 이전 과정의 후기를 옮겼습니다.'}</p>
     {controls && <p className="pr-origin">전체 {rows.length}건 · 숨김 {rows.length - visible.length}건 · 대표 {rows.filter(r => r.featured_slot).length}/3건</p>}
     {rows.slice(0, limit).map(row => <article key={row.source_id}>
@@ -72,8 +78,8 @@ export function PreviousReviews({ state }: { state: ReturnType<typeof usePreviou
   return state.rows.length ? <ReviewList rows={state.rows}/> : null;
 }
 
-export function FeaturedPreviousReviews({ rows }: { rows: PreviousReview[] }) {
-  const featured = rows.filter(r => r.featured_slot);
+export function FeaturedPreviousReviews({ rows, limit=3 }: { rows: PreviousReview[]; limit?: number }) {
+  const featured = rows.filter(r => r.featured_slot).sort((a,b) => Number(a.featured_slot)-Number(b.featured_slot)).slice(0,limit);
   return featured.length ? <aside className="previous-reviews pr-featured" aria-label="이전 과정 대표 후기">
     <h3>이전 과정 베스트 후기</h3>
     {featured.map(r => <a href="#product-reviews" key={r.source_id}>

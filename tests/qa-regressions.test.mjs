@@ -165,7 +165,10 @@ test('article category fields and server actions use the shared category table',
 });
 test('F-14 public product review projection excludes member and order identifiers', () => {
   const source = fs.readFileSync(new URL('../lib/public-platform-data.ts', import.meta.url), 'utf8');
-  const projection = source.match(/from\('reviews'\)\.select\('([^']+)'\)/)?.[1];
+  assert.ok(!source.includes("from('reviews')"));
+  const api = fs.readFileSync(new URL('../lib/product-reviews-server.ts', import.meta.url), 'utf8');
+  const projection = api.match(/const publicColumns = '([^']+)'/)?.[1];
+  assert.ok(api.includes('maskReviewContacts(String(review.body'));
   assert.ok(projection?.includes('author_name'));
   for (const key of ['user_id', 'order_id', 'cohort_id', '*']) assert.equal(projection.includes(key), false);
 });

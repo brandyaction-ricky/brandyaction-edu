@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Star, X, PencilLine } from 'lucide-react';
 import type { ReviewContext, ReviewPage } from '@/lib/product-reviews';
 import type { WorkflowSend } from '../learning-workflows';
-import { PreviousReviews, usePreviousReviews } from './previous-reviews';
+import { FeaturedPreviousReviews, PreviousReviews, usePreviousReviews } from './previous-reviews';
 import './product-reviews.css';
 
 async function readReviews<T>(courseId: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
@@ -47,24 +47,47 @@ export function useProductReviews(courseId: string) {
 }
 type ReviewState = ReturnType<typeof useProductReviews>;
 
+export function hasReviews(state: ReviewState) {
+  return Boolean(state.data?.summary.count || state.previous.rows.length);
+}
+
+function ReviewFacts({ review }: { review: ReviewPage['rows'][number] }) {
+  return <>{!!review.cohort && <span>{String(review.cohort)}</span>}{typeof review.progress === 'number' && <span>작성 당시 진도 {review.progress}%</span>}</>;
+}
+
+export function BestReviews({ state }: { state: ReviewState }) {
+  const featured = state.data?.featured || [];
+  return <>{featured.length > 0 && <aside className="cp-best" aria-label="베스트 후기">
+    <h2>베스트 후기</h2>
+    <div>{featured.map(review => <a href="#product-reviews" key={review.id}>
+      <b><Star size={16} fill="currentColor"/>{Number(review.rating).toFixed(1)}</b>
+      <p>{String(review.body)}</p><small>{String(review.author)}<ReviewFacts review={review}/></small>
+    </a>)}</div>
+  </aside>}<FeaturedPreviousReviews rows={state.previous.rows} limit={3-featured.length}/></>;
+}
+
 export function ProductReviewRating({ state }: { state: ReviewState }) {
+  if (!hasReviews(state)) return null;
   return <a className="product-review-rating" href="#product-reviews"><Star aria-hidden="true"/>{state.data?.summary.count
     ? <><b>{state.data.summary.average?.toFixed(1)}</b><span>수강 후기 {state.data.summary.count}개</span></>
     : <span>{state.busy ? '수강 후기 확인 중' : '수강 후기 보기'}</span>}</a>;
 }
 
 export function ProductReviews({ courseId, courseTitle, signedIn, state }: { courseId: string; courseTitle: string; signedIn: boolean; state: ReviewState }) {
+  if (!hasReviews(state) && !state.error && !state.previous.failed) return null;
   return <section className="product-reviews detail-section" id="product-reviews" aria-label="수강 후기">
     <div className="product-reviews-heading"><div><h2>수강 후기{state.data && (state.data.summary.count > 0 || !state.previous.rows.length) ? <span>{state.data.summary.count}</span> : null}</h2><p>직접 수강한 분들의 경험을 만나보세요.</p></div>
       <CourseReviewButton courseId={courseId} courseTitle={courseTitle} signedIn={signedIn} onSaved={state.reload}/></div>
-    {state.data && state.data.summary.count > 0 && <div className="product-reviews-score"><Star aria-hidden="true"/><strong>{state.data.summary.average?.toFixed(1)}</strong><span>5점 만점 · 공개 후기 {state.data.summary.count}개</span></div>}
+    {state.data && state.data.summary.count > 0 && <div className="cp-score"><div className="product-reviews-score"><Star aria-hidden="true"/><strong>{state.data.summary.average?.toFixed(1)}</strong><span>5점 만점 · 공개 후기 {state.data.summary.count}개</span></div>
+      <div className="cp-stars" aria-label="별점 분포">{state.data.summary.distribution?.map((count,i) =>
+        <div key={i}><span>{i+1}점</span><meter aria-label={i+1+'점'} min="0" max={state.data!.summary.count} value={count}/><span>{count}건</span></div>).reverse()}</div></div>}
     <p className="product-reviews-policy">수강권이 있는 회원이 작성한 후기입니다. 작성·수정한 후기는 운영자 검토 후 공개됩니다.</p>
     {state.data?.rows.map(review => <article className="product-review" key={review.id}>
-      <div className="product-review-meta"><b>{String(review.author)}</b><time dateTime={String(review.published_at || '')}>{review.published_at ? new Date(String(review.published_at)).toLocaleDateString('ko-KR') : ''}</time></div>
+      <div className="product-review-meta"><b>{String(review.author)}</b><ReviewFacts review={review}/><time dateTime={String(review.published_at || '')}>{review.published_at ? new Date(String(review.published_at)).toLocaleDateString('ko-KR') : ''}</time></div>
       <div className="product-review-stars" aria-label={`5점 만점에 ${review.rating}점`}>{[1,2,3,4,5].map(n => <Star key={n} aria-hidden="true" className={Number(review.rating) >= n ? 'is-filled' : ''}/>)}</div>
       <p>{String(review.body || '')}</p>
     </article>)}
-    {state.data?.summary.count === 0 && <div className="product-reviews-empty">{state.previous.rows.length ? '이 과정의 첫 후기를 남겨 주세요.' : '아직 공개된 후기가 없어요. 첫 수강 경험을 남겨 주세요.'}</div>}
+
     {state.busy && <p role="status">후기를 불러오고 있어요.</p>}
     {state.error && <div role="alert"><p>{state.error}</p><button className="btn small" type="button" onClick={state.data?.hasMore ? state.more : state.reload}>다시 불러오기</button></div>}
     {state.data?.hasMore && !state.error && <button className="btn product-reviews-more" type="button" disabled={state.busy} onClick={() => void state.more()}>후기 더 보기</button>}

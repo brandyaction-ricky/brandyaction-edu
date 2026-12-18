@@ -2,6 +2,24 @@ import { safeUrl } from './platform';
 import { conversionUrl } from './product-conversion';
 import { validateProductDocument, validProductDocumentPath } from './product-html-document';
 
+export function introVideo(value: unknown) {
+  if (typeof value !== 'string' || !value || value.length > 2048) return null;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
+    if (/\.(mp4|webm)$/i.test(u.pathname)) return { src: u.href, embed: false };
+    const host = u.hostname.replace(/^(www\.|m\.)/, '');
+    const id = host === 'youtu.be' ? u.pathname.slice(1) :
+      ['youtube.com','youtube-nocookie.com'].includes(host)
+        ? u.pathname === '/watch' ? u.searchParams.get('v') : u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1]
+        : null;
+    if (id && /^[\w-]{11}$/.test(id)) return { src: 'https://www.youtube-nocookie.com/embed/' + id, embed: true };
+    if (['vimeo.com','player.vimeo.com'].includes(host) && /^\/(?:video\/)?\d+$/.test(u.pathname))
+      return { src: 'https://player.vimeo.com/video/' + u.pathname.split('/').pop(), embed: true };
+  } catch { return null; }
+  return null;
+}
+
 function validProductImage(value: unknown) {
   if (typeof value !== 'string' || !value || value.length > 2048 || value.includes('..')) return false;
   if (/^https:\/\//i.test(value)) {
@@ -13,7 +31,7 @@ function validProductImage(value: unknown) {
   return /^(?:\/?(?:edu|site|images|assets|courses)\/)[a-z0-9/_\-.]+\.(?:png|jpe?g|webp|gif|avif)(?:\?[^#]*)?$/i.test(value);
 }
 
-export const productMetadataFields = ['thumbnail_url', 'detail_image_url', 'detail_images', 'regular_price', 'seo_title', 'seo_description', 'detail_html', 'detail_html_document', 'detail_html_file', 'cta_price_label', 'cta_label', 'cta_url', 'cta_color', 'meta_pixel_id', 'is_listed', 'recruitment_countdown_enabled'] as const;
+export const productMetadataFields = ['intro_video_url', 'completion_criteria', 'thumbnail_url', 'detail_image_url', 'detail_images', 'regular_price', 'seo_title', 'seo_description', 'detail_html', 'detail_html_document', 'detail_html_file', 'cta_price_label', 'cta_label', 'cta_url', 'cta_color', 'meta_pixel_id', 'is_listed', 'recruitment_countdown_enabled'] as const;
 export type ProductDetailImage = { path: string; name: string; alt: string };
 export const productResourceScopes = ['public', 'authenticated', 'enrolled', 'purchaser'] as const;
 export type ProductResourceScope = (typeof productResourceScopes)[number];
@@ -215,6 +233,11 @@ export function mergeProductMetadata(previous: unknown, values: Record<string, u
     } else if (field === 'detail_html') {
       if (value !== null && typeof value !== 'string') throw new Error('상세페이지 HTML 형식을 확인해 주세요.');
       metadata[field] = sanitizeProductHtml(value || '');
+    } else if (field === 'intro_video_url' || field === 'completion_criteria') {
+      const text = String(value || '').trim();
+      if (field === 'intro_video_url' && text && !introVideo(text)) throw new Error('소개 영상은 YouTube, Vimeo 또는 HTTPS MP4·WebM 주소를 사용해 주세요.');
+      if (field === 'completion_criteria' && text.length > 300) throw new Error('완주 조건은 300자 이하로 입력해 주세요.');
+      metadata[field] = text;
     } else if (field === 'seo_title' || field === 'seo_description') {
       if (value !== null && typeof value !== 'string') throw new Error('검색 정보를 확인해 주세요.');
       const content = String(value || '').trim(), maximum = field === 'seo_title' ? 200 : 500;
