@@ -1,4 +1,6 @@
 "use client";
+import { NextCohortDialog } from './next-cohort';
+import { canRequestNext } from '@/lib/next-cohort';
 import {EventBenefitBanner} from '@/features/campus/event/benefit-banner';
 import { contentVisibility } from '@/lib/content-visibility';
 import { MOONSHOT_SUPPORT_URL } from '@/lib/purchase-onboarding';
@@ -160,7 +162,7 @@ export function ProductDetail({ course, data, user }: { course: Row; data: Data;
     const campaignCourse = { ...course, ...frozen, metadata: { ...object(frozen as Row, "metadata"), ...currentMetadata } } as Row;
     return <CampaignProductDetail course={campaignCourse} data={data} config={config as unknown as LandingConfig} resources={productResources(currentMetadata)} signedIn={Boolean(user)}/>;
   }
-  return <><EventBenefitBanner signedIn={Boolean(user)} cohortIds={(data.cohorts||[]).filter(c=>c.course_id===course.id).map(c=>String(c.id))}/><StandardProductDetail course={course} data={data} signedIn={Boolean(user)} /></>;
+  return <><EventBenefitBanner signedIn={Boolean(user)} cohortIds={(data.cohorts||[]).filter(c=>c.course_id===course.id).map(c=>String(c.id))}/><StandardProductDetail course={course} data={data} user={user} /></>;
 }
 
 function CampaignProductDetail({ course, config, resources, signedIn, data }: React.ComponentProps<typeof CampaignFreeClass> & { signedIn: boolean; data: Data }) {
@@ -179,12 +181,14 @@ function CampaignProductDetail({ course, config, resources, signedIn, data }: Re
 function StandardProductDetail({
   course: c,
   data,
-  signedIn,
+  user,
 }: {
   course: Row;
   data: Data;
-  signedIn: boolean;
+  user?: User | null;
 }) {
+  const signedIn = Boolean(user);
+  const [notify, setNotify] = useState(false);
   const reviewState = useProductReviews(String(c.id));
   const entrySource = parseEntrySource(useSearchParams().get('src'));
   const type = courseType(c),
@@ -267,12 +271,15 @@ function StandardProductDetail({
       : "다음 모집 준비 중";
   const detailCtaUrl = customCta ? conversion.url : !unavailableFree && (enrolled || available) ? href : '';
   const detailCtaDeadline = !customCta && !enrolled && available ? t(available, 'recruitment_end_at') : undefined;
-  const countdown = meta.recruitment_countdown_enabled === true
+  const showNext = !enrolled && !available && canRequestNext(c, cohorts, clock);
+  const hideEarlyDeadline = showNext && Date.parse(t(countdownCohort, 'recruitment_end_at')) > (clock ?? Date.now());
+  const countdown = meta.recruitment_countdown_enabled === true && !hideEarlyDeadline
     ? <RecruitmentCountdown endAt={countdownCohort?.recruitment_end_at} /> : null;
-  const offerCountdown = !free && !digital && countdownCohort
+  const offerCountdown = !showNext && !free && !digital && countdownCohort
     ? <RecruitmentCountdown endAt={countdownCohort.recruitment_end_at} compact />
     : null;
-  const button = customCta ? <ProductCtaLink conversion={conversion} courseId={c.id} position="sidebar_cta" className="btn primary full large" /> : unavailableFree ? <button className="btn primary full large" disabled>참여 링크 준비 중</button> : !enrolled && !available ? <button type="button" className="btn primary full large disabled" disabled>{cta}<ArrowRight /></button> : (
+  const nextButton = (full: boolean) => <button type="button" aria-haspopup="dialog" className={full ? "btn primary full large" : "btn primary large"} onClick={() => setNotify(true)}>다음 기수 알림 받기</button>;
+  const button = showNext ? nextButton(true) : customCta ? <ProductCtaLink conversion={conversion} courseId={c.id} position="sidebar_cta" className="btn primary full large" /> : unavailableFree ? <button className="btn primary full large" disabled>참여 링크 준비 중</button> : !enrolled && !available ? <button type="button" className="btn primary full large disabled" disabled>{cta}<ArrowRight /></button> : (
     <Link
       href={href}
       className="btn primary full large"
@@ -302,6 +309,8 @@ function StandardProductDetail({
   );
   return (
     <>
+      {showNext && notify && <NextCohortDialog course={c.id} title={t(c,'title')} user={user}
+        resources={directResources} preview={lessons.find(l => l.is_preview)?.id} close={() => setNotify(false)} />}
       <ProductPixel courseId={c.id} pixelId={conversion.pixelId} />
       {free ? (
         <>
@@ -420,8 +429,8 @@ function StandardProductDetail({
                     </dd>
                   </div>
                   <div>
-                    <dt>모집 마감</dt>
-                    <dd>{date(available?.recruitment_end_at)}</dd>
+                    <dt>{showNext ? '모집 상태' : '모집 마감'}</dt>
+                    <dd>{showNext ? '다음 모집 준비 중' : date(available?.recruitment_end_at)}</dd>
                   </div>
                 </dl>
                 {cohorts.filter(purchasable).length > 1 && (
@@ -456,7 +465,7 @@ function StandardProductDetail({
             </div>
             {offerCountdown}
           </div>}
-          {customCta ? <ProductCtaLink conversion={conversion} courseId={c.id} position="sticky_cta" /> : unavailableFree ? <button className="btn primary large" disabled>참여 링크 준비 중</button> : !enrolled && !available ? <button type="button" className="btn primary large disabled" disabled>{cta}<ArrowRight /></button> : <Link
+          {showNext ? nextButton(false) : customCta ? <ProductCtaLink conversion={conversion} courseId={c.id} position="sticky_cta" /> : unavailableFree ? <button className="btn primary large" disabled>참여 링크 준비 중</button> : !enrolled && !available ? <button type="button" className="btn primary large disabled" disabled>{cta}<ArrowRight /></button> : <Link
             href={href}
             className="btn primary large"
           >

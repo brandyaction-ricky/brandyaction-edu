@@ -1,5 +1,6 @@
 import type { AdminContentWidth } from '../components/admin-system';
 import {
+  Bell,
   CalendarDays,
   Compass,
   Gift,
@@ -45,6 +46,7 @@ const adminNavigationIcons: Record<string, LucideIcon> = {
   'campus-enter': Compass,
   'campus-events': Gift,
   'campus-webinars': MonitorPlay,
+  'next-cohort': Bell,
   'live-feedback': ClipboardList,
   'purchase-onboarding': MessagesSquare,
   'learning-care': ChartNoAxesCombined,
@@ -88,7 +90,7 @@ export const adminNavigationGroups = [
   ['클래스 관리', ['learning', 'cohorts', 'products', 'contents', 'missions']],
   ['캠퍼스와 진단', ['campus-enter', 'campus-webinars', 'campus-events', 'diagnosis-management', 'diagnosis']],
   ['홈페이지와 후기', ['banners', 'articles', 'testimonials', 'product-reviews']],
-  ['모집과 성과', ['conversion', 'landing', 'links', 'analytics']],
+  ['모집과 성과', ['conversion', 'landing', 'links', 'analytics', 'next-cohort']],
   ['메시지 발송', ['campaigns', 'templates', 'automations', 'tags']],
   ['사이트 설정', ['seo', 'settings', 'staff']],
 ] as const;
@@ -99,6 +101,7 @@ export const adminNavigationTitles: Record<string, string> = {
   'campus-enter': '캠퍼스 입장',
   'campus-webinars': '웨비나·캠퍼스 관리',
   'campus-events': '당첨자 이벤트 존',
+  'next-cohort': '다음 기수 알림 신청',
   'live-feedback': '피드백 라이브 신청 내역',
   'purchase-onboarding': '상품별 결제 안내',
   'learning-care': '수강생 현황',
@@ -130,6 +133,7 @@ export const adminNavigationSearchTerms: Record<string, string> = {
   'campus-enter': '공부방 AI 사무실 문샷',
   'campus-webinars': '입장 링크 자료실',
   'campus-events': '전용 자료 초대 링크 중복 쿠폰',
+  'next-cohort': '모집 대기 신청자 명단 CSV',
   'live-feedback': '신청서 접수 신청자',
   'purchase-onboarding': '구매자 안내 수강 시작 결제 후 안내 설정',
   staff: '직원 관리자 권한',

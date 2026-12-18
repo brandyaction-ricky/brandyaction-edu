@@ -38,6 +38,7 @@ const directPaths: Record<string, string> = {
   'campus-events': '/admin/campus/events',
   'diagnosis-management': '/admin/diagnosis/manage',
   diagnosis: '/admin/diagnosis',
+  'next-cohort': '/admin/next-cohort',
   'live-feedback': '/admin/live-feedback',
   'purchase-onboarding': '/admin/purchase-onboarding',
 };
@@ -72,7 +73,7 @@ export function AdminShell({
     if (key === 'campus-enter') return true;
     if (key === 'campus-webinars' || key === 'campus-events') return visibility.has('campaigns');
     if (key === 'diagnosis' || key === 'diagnosis-management') return user.role === 'admin';
-    if (key === 'live-feedback') return visibility.has('customers');
+    if (key === 'live-feedback' || key === 'next-cohort') return visibility.has('customers');
     if (key === 'purchase-onboarding') return visibility.has('products') && visibility.has('orders');
     return visibility.has(key);
   };
