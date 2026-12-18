@@ -1,4 +1,5 @@
 "use client";
+import { PreviewCount } from './course-preview';
 import { curriculumDay } from '@/lib/curriculum-days';
 import { outlineDraft, type OutlineDraft } from '@/lib/curriculum-outline-draft';
 
@@ -439,7 +440,9 @@ function LoadedLearningEditor({ publication, courseId, data, row, pending, send,
           <Field label="제목 *" wide><input value={basic.title} maxLength={300} required pattern={".*\\S.*"} onChange={event => changeBasic("title", event.target.value)} /></Field>
           {!blockState.active && <Field label="콘텐츠 유형"><select value={format} onChange={event => changeFormat(event.target.value as ContentType)}>{formats.map(item => <option value={item.key} key={item.key}>{item.label}</option>)}</select></Field>}
           <Field label="소요 시간" hint="예: 20분 · 영상 15분 + 실습 10분"><input value={basic.duration_label} onChange={event => changeBasic("duration_label", event.target.value)} /></Field>
-          <div className="field wide"><label className="review-switch"><input type="checkbox" checked={basic.is_preview} onChange={event => changeBasic("is_preview", event.target.checked)} /> 무료 미리보기</label></div>
+          <div className="field wide"><label className="review-switch"><input type="checkbox" checked={basic.is_preview} onChange={event => changeBasic("is_preview", event.target.checked)} /> 무료 미리보기</label>
+            <small>기본 커리큘럼의 주차와 수업이 공개된 상태에서 선택하면 누구나 본문과 영상을 볼 수 있습니다. 실습 제출과 파일 다운로드는 제외됩니다.</small>
+            {lessonId && <PreviewCount lesson={String(lessonId)}/>}</div>
         </fieldset>
       </section>
       </EditorSettings>

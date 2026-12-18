@@ -186,7 +186,7 @@ export async function GET(request: Request) {
         const directoryScope = adminMode && sectionKey === 'customers' ? memberDirectoryScope(params) : { query: '', status: '', course: '' };
         if (adminMode && sectionKey === 'customers' && (directoryScope.query.length > 100 || !['', 'active', 'suspended'].includes(directoryScope.status) || (directoryScope.course && !uid(directoryScope.course)))) return reply({ error: '회원 검색 조건을 확인해 주세요.' }, 400);
         const settings = getEduSettings();
-        let tables = productEditorRead ? ['courses', 'cohorts'] : adminMode ? adminTables[sectionKey] : ['courses', 'cohorts', 'curriculum_weeks', 'curriculum_lessons', 'articles', 'article_categories', 'review_videos', 'site_banners', 'reviews', 'cohort_sessions'];
+        let tables = productEditorRead ? ['courses', 'cohorts'] : adminMode ? adminTables[sectionKey] : ['courses', 'cohorts', 'curriculum_weeks', 'curriculum_lessons', 'articles', 'article_categories', 'review_videos', 'site_banners', 'cohort_sessions'];
         // The curriculum picker consumes only courses. Its workspace already
         // reads the chosen product and lesson through scoped author endpoints.
         // Preserve the legacy direct lesson editor's record read.

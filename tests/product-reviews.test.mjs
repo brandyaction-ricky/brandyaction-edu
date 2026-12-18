@@ -16,11 +16,15 @@ function database(fixtures = {}, failure = '') {
   } };
 }
 test('public reviews paginate, aggregate beyond row cap, exclude pending/other courses and mask identity', async () => {
-  const published = Array.from({length:1001},(_,i)=>({id:String(i),course_id:course,status:'published',rating:i===1000?1:5,body:'경험 '+i,author_name:'김실명',author_nickname:'별명',user_id:'private',order_id:'private',published_at:'2026-11-10T00:00:00Z'}));
+  const published = Array.from({length:1001},(_,i)=>({id:String(i),course_id:course,status:'published',rating:i===1000?1:5,body:'경험 '+i,author_name:'김실명',is_featured:i>995,progress_at_review:0,cohort_at_review:'6기',author_nickname:'별명',user_id:'private',order_id:'private',published_at:'2026-11-10T00:00:00Z'}));
   const db=database({courses:[{id:course,status:'published'}],reviews:[...published,{course_id:course,status:'pending',rating:1},{course_id:'other',status:'published',rating:1}]});
   const result=await readPublishedProductReviews(db,course,1);
   assert.equal(result.rows.length,10);assert.equal(result.summary.count,1001);assert.equal(result.summary.average,5001/1001);assert.equal(result.hasMore,true);
-  assert.deepEqual(Object.keys(result.rows[0]).sort(),['author','body','id','published_at','rating']);assert.equal(result.rows[0].author,'별**');
+  assert.deepEqual(Object.keys(result.rows[0]).sort(),['author','body','cohort','id','progress','published_at','rating']);assert.equal(result.rows[0].author,'별**');
+  assert.deepEqual(result.summary.distribution,[1,0,0,0,1000]);
+  assert.equal(result.featured.length,3);
+  assert.equal(result.featured[0].progress,0);
+  assert.equal(result.featured[0].cohort,'6기');
   assert.doesNotMatch(JSON.stringify(result),/김실명|private|user_id|order_id/);
   assert.deepEqual(db.calls.filter(c=>c.columns==='rating').map(c=>[c.start,c.end]),[[0,999],[1000,1999]]);
   assert.equal((await readPublishedProductReviews(db,course,101)).hasMore,false);
@@ -29,7 +33,7 @@ test('unpublished/archived products do not reveal reviews and database failures 
   for(const row of [{id:course,status:'draft'},{id:course,status:'published',archived_at:'2026-11-01'}]) await assert.rejects(readPublishedProductReviews(database({courses:[row]}),course,1),e=>e.status===404);
   await assert.rejects(readPublishedProductReviews(database({courses:[{id:course,status:'published'}]},'reviews'),course,1));
   const empty=await readPublishedProductReviews(database({courses:[{id:course,status:'published'}]}),course,1);
-  assert.deepEqual(empty.summary,{count:0,average:null});
+  assert.deepEqual(empty.summary,{count:0,average:null,distribution:[0,0,0,0,0]});
 });
 test('composer context uses only own course enrollment, excludes expired/revoked access and returns existing pending review',async()=>{
   const db=database({enrollments:[{id:'foreign',user_id:'other',course_id:course,status:'active'},{id:'expired',user_id:'me',course_id:course,status:'active',access_ends_at:'2020-01-01'},{id:'revoked',user_id:'me',course_id:course,status:'active',revoked_at:'2026-01-01'},{id:'valid',user_id:'me',course_id:course,status:'active'}],reviews:[{id:'mine',user_id:'me',course_id:course,status:'pending',body:'작성한 후기'}]});
@@ -39,7 +43,7 @@ test('composer context uses only own course enrollment, excludes expired/revoked
 });
 test('review GET validates inputs, requires login for own context and never caches personalized responses',async()=>{
   let user=null,reads=0;
-  const { GET }=loadTs('app/api/product-reviews/route.ts',{'@/lib/supabase/server':{createClient:async()=>({})},'@/lib/server-auth':{getAuthenticatedUser:async()=>user},'@/lib/product-reviews-server':{readProductReviewContext:async(_db,id)=>{reads++;return{id};},readPublishedProductReviews:async()=>({rows:[]})}});
+  const { GET }=loadTs('app/api/product-reviews/route.ts',{'@/lib/supabase/admin':{createAdminClient:()=>({})},'@/lib/supabase/server':{createClient:async()=>({})},'@/lib/server-auth':{getAuthenticatedUser:async()=>user},'@/lib/product-reviews-server':{readProductReviewContext:async(_db,id)=>{reads++;return{id};},readPublishedProductReviews:async()=>({rows:[]})}});
   const get=query=>GET(new Request('https://edu.example/api/product-reviews?'+query));
   assert.equal((await get('course=bad')).status,400);
   for(const page of ['0','1.5','100001','NaN'])assert.equal((await get('course='+course+'&page='+page)).status,400);

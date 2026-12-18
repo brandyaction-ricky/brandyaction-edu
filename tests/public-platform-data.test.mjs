@@ -105,7 +105,7 @@ test('home checks only banner target products and keeps unlisted targets out of 
 test('class detail reads only selected course and redacts private resource paths before sharing', async () => {
   const detail = harness({ courses: [{ id: 'course', slug: 'one', list_price: 10000, private_token: 'top-secret', metadata: { detail_html: '<p>소개</p>', private_note: 'secret', product_resources: [{ id: 'r', path: 'private/file.pdf' }], digital_content_sections: [{ items: [{ videoUrl: 'https://private.example' }] }] } }] });
   const result = await detail.read('class', 'one', '', 1, '', '');
-  assert.deepEqual(detail.calls.map(call => call.table), ['site_settings', 'articles', 'courses', 'cohorts', 'curriculum_weeks', 'reviews']);
+  assert.deepEqual(detail.calls.map(call => call.table), ['site_settings', 'articles', 'courses', 'cohorts', 'curriculum_weeks']);
   assert.ok(detail.calls[2].filters.some(([key, value]) => key === 'slug' && value === 'one'));
   assert.equal(result.data.courses[0].metadata.detail_html, '<p>소개</p>');
   assert.equal(JSON.stringify(result).includes('secret'), false);

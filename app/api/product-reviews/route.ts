@@ -1,3 +1,4 @@
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthenticatedUser } from '@/lib/server-auth';
 import { readProductReviewContext, readPublishedProductReviews } from '@/lib/product-reviews-server';
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
       if (!user) return reply({ error: '로그인 후 후기를 작성해 주세요.' }, 401);
       return reply(await readProductReviewContext(await createClient(), user.id, course));
     }
-    return reply(await readPublishedProductReviews(await createClient(), course, page));
+    return reply(await readPublishedProductReviews(createAdminClient(), course, page));
   } catch (error) {
     const status = (error as { status?: number }).status;
     return reply({ error: status === 404 ? '클래스를 찾을 수 없습니다.' : '후기를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' }, status === 404 ? 404 : 503);
