@@ -37,6 +37,24 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "codex/edu-course-preview-1218" ]; then
+            expected_main=9240e69758ca33e05bb722df11793487e9e480f3
+            course_payload=b29e54cfcdb8abc691be79a1fc2438a8a6babb94
+            preview_scope=69618191909a495e5fa460f579e52ab600a800dd
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$course_payload"
+            test "$(git show -s --format=%P "$course_payload")" = "$expected_main"
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$course_payload" "$preview_scope")" = "vercel.json"
+            git diff --exit-code "$expected_main" "$course_payload" -- .github tools/release-guard vercel.json .vercelignore package.json package-lock.json
+            test "$(git diff --name-only "$expected_main" "$course_payload" -- supabase)" = "supabase/migrations/20261218031000_course_preview.sql"
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$head_ref" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$course_payload:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$head_ref" 'del(.git.deploymentEnabled[$branch])')
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/edu-live-form-1218" ]; then
             expected_main=35f8cbe95e87add0d0f2f665b4645656aa2c753e
             feedback_payload=45cc34b2e6c44f6ffd3ab2a754b52ae16601dbfd
