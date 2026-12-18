@@ -37,6 +37,24 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "codex/edu-live-form-1218" ]; then
+            expected_main=35f8cbe95e87add0d0f2f665b4645656aa2c753e
+            feedback_payload=45cc34b2e6c44f6ffd3ab2a754b52ae16601dbfd
+            preview_scope=85408f9e74ea9c2d04a95f3c48119d13b819cc0d
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$feedback_payload"
+            test "$(git show -s --format=%P "$feedback_payload")" = "$expected_main"
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$feedback_payload" "$preview_scope")" = "vercel.json"
+            git diff --exit-code "$expected_main" "$feedback_payload" -- .github tools/release-guard vercel.json .vercelignore package.json package-lock.json
+            test "$(git diff --name-only "$expected_main" "$feedback_payload" -- supabase)" = "supabase/migrations/20261218011800_live_feedback_profile_consent.sql"
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$head_ref" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$feedback_payload:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$head_ref" 'del(.git.deploymentEnabled[$branch])')
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/edu-reviews-1217" ]; then
             expected_main=f26787c3484f4f68a76576b76cfe821cf22b0f83
             reviews_payload=b22df4beb2ad19bad68d105c8dd9a30cba106592

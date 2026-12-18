@@ -56,7 +56,7 @@ const form = {
   request_id: randomUUID(), funnel_status: '광고 → 상담', funnel_metrics: '광고 500 → 상담 모름',
   creative_urls: ['https://drive.google.com/file/d/demo/view?usp=sharing', 'https://drive.google.com/drive/folders/test'],
   product_package: '기본 3만원', question: '첫 문의를 늘리려면?', landing_url: 'https://example.test',
-  show_channel: false, show_brand: true, show_face: false, show_metrics: false, allow_clips: false,
+  show_channel: false, show_brand: true, show_profile: true, show_metrics: false,
   edit_consent: true, privacy_consent: true, consent_version: rules.feedbackConsentVersion,
 };
 function send(user, client, body = form, origin = 'https://edu.test', rows = [enrollment]) {
@@ -76,7 +76,10 @@ test('feedback rejects untrusted submissions before writing', async () => {
   assert.equal((await send(member, null, form, 'https://elsewhere.test')).status, 403);
   for (const change of [
     { funnel_status: '  ' }, { funnel_metrics: '\n' }, { funnel_metrics: 'x'.repeat(1501) },
-    { creative_urls: 'bad' }, { creative_urls: Array(11).fill(form.creative_urls[0]) },
+    { creative_urls: [] }, { creative_urls: ['   '] }, { creative_urls: ['없음', form.creative_urls[0]] },
+    { landing_url: '   ' }, { product_package: ' ' }, { question: ' ' },
+    { show_profile: undefined }, { show_profile: 'true' }, { show_face: true }, { allow_clips: false },
+    { consent_version: '2026-12-15' }, { creative_urls: 'bad' }, { creative_urls: Array(11).fill(form.creative_urls[0]) },
     ...['https://drive.google.com.evil.test/file/d/abc', 'https://drive.google.com/', 'https://drive.google.com@evil.test/file/d/abc',
       'https://drive.google.com/drive/home','http://drive.google.com/file/d/demo/view', null].map(url => ({ creative_urls: [...form.creative_urls, url] })),
     { product_package: {} }, { product_package: 'x'.repeat(1501) }, { question: 'a'.repeat(1501) }, { landing_url: 'javascript:void(0)' },
@@ -160,6 +163,27 @@ test('only members operators can query the inbox', async () => {
   }
 });
 
+test('migrating older consents never turns channel or face consent into nickname permission', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth; create table auth.users (id uuid primary key);
+      create table public.profiles (id uuid primary key);
+      insert into auth.users values ('${member.id}'); insert into public.profiles values ('${member.id}');`);
+    await db.exec(readFileSync('supabase/migrations/20261215112557_live_feedback_applications.sql', 'utf8'));
+    const insert = `insert into edu_live_feedback_applications
+      (user_id,request_id,audience,funnel_status,funnel_metrics,show_channel,show_face,allow_clips,
+       edit_consent,privacy_consent,consent_version) values ($1,$2,'graduate','상담','모름',true,true,false,true,true,$3)`;
+    await db.query(insert, [member.id, randomUUID(), '2026-12-15']);
+    const select = 'select * from edu_live_feedback_applications';
+    const original = (await db.query(select)).rows[0];
+    await db.exec(readFileSync('supabase/migrations/20261218011800_live_feedback_profile_consent.sql', 'utf8'));
+    assert.deepEqual((await db.query(select)).rows, [{...original, show_profile: false}]);
+    await assert.rejects(db.query(insert, [member.id, randomUUID(), rules.feedbackConsentVersion]),
+      /live_feedback_content_consent_check/);
+  } finally { await db.close(); }
+});
+
 test('route saves choices once, rejects direct client reads and deletes on auth erasure', async () => {
   const db = new PGlite();
   try {
@@ -168,6 +192,7 @@ test('route saves choices once, rejects direct client reads and deletes on auth 
       create table public.profiles (id uuid primary key);
       insert into auth.users values ('${member.id}'); insert into public.profiles values ('${member.id}');`);
     await db.exec(readFileSync('supabase/migrations/20261215112557_live_feedback_applications.sql', 'utf8'));
+    await db.exec(readFileSync('supabase/migrations/20261218011800_live_feedback_profile_consent.sql', 'utf8'));
     await db.exec('set role service_role');
     const client = { from(table) {
       assert.equal(table, 'edu_live_feedback_applications');
@@ -180,17 +205,23 @@ test('route saves choices once, rejects direct client reads and deletes on auth 
       } };
     } };
     assert.equal((await send(member, client, { ...form, audience: 'graduate', user_id: randomUUID() })).status, 200);
-    assert.equal((await send(member, client, { ...form, show_face: true })).status, 200);
+    assert.equal((await send(member, client, { ...form, show_profile: false })).status, 200);
     const sql = 'select * from edu_live_feedback_applications';
     const { rows } = await db.query(sql);
     assert.equal(rows.length, 1);
-    assert.deepEqual(rows[0], { ...form, audience: 'student', user_id: member.id, created_at: rows[0].created_at });
-    const minimal = { ...form, request_id: randomUUID(), question: undefined, product_package: undefined,
-      creative_urls: undefined, landing_url: undefined };
+    assert.deepEqual(rows[0], { ...form, show_face: false, allow_clips: true, audience: 'student', user_id: member.id, created_at: rows[0].created_at });
+    const minimal = { ...form, request_id: randomUUID(), question: '질문', product_package: '없음',
+      creative_urls: [' 없음 '], landing_url: ' 없음 ', show_profile: false, show_channel: true };
+    for (const key of ['funnel_status','funnel_metrics','question','product_package','creative_urls','landing_url']) {
+      assert.equal((await send(member, client, { ...minimal, [key]: undefined })).status, 400);
+    }
     assert.equal((await send(member, client, minimal)).status, 200);
     const minimalRow = (await db.query(sql + ' where request_id = $1', [minimal.request_id])).rows[0];
     assert.deepEqual(minimalRow.creative_urls, []);
-    for (const field of ['question', 'landing_url', 'product_package']) assert.equal(minimalRow[field], '');
+    assert.equal(minimalRow.landing_url, '');
+    assert.equal(minimalRow.product_package, '없음');
+    assert.equal(minimalRow.show_profile, false);
+    assert.equal(minimalRow.show_channel, true);
     const alumniForm = { ...form, request_id: randomUUID(), audience: 'student' };
     assert.equal((await send(member, client, alumniForm, undefined, [expired])).status, 200);
     const saved = await db.query(sql + ' where request_id = $1', [alumniForm.request_id]);

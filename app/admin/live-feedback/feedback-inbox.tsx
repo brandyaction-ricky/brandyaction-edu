@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, ExternalLink, Eye, EyeOff, Mail, ShieldCheck } from 'lucide-react';
 import { AdminPageHeader, AdminLinkButton } from '@/features/admin-ui';
-import { feedbackAudience, feedbackPermissions, validFeedbackLink } from '@/lib/live-feedback';
+import { feedbackAudience, feedbackConsentVersion, feedbackPermissions, legacyFeedbackPermissions, validFeedbackLink } from '@/lib/live-feedback';
 import styles from './inbox.module.css';
 
 export type FeedbackEntry = Record<(typeof feedbackPermissions)[number][0], boolean> & {
@@ -18,6 +18,8 @@ export type FeedbackEntry = Record<(typeof feedbackPermissions)[number][0], bool
   landing_url: string;
   product_package: string;
   question: string;
+  consent_version: string;
+  show_face: boolean;
   allow_clips: boolean;
 };
 
@@ -38,6 +40,8 @@ function Material({ url, label }: { url: string; label: string }) {
 
 function Application({ entry }: { entry: FeedbackEntry }) {
   const member = entry.profiles;
+  const legacy = entry.consent_version !== feedbackConsentVersion;
+  const permissions = legacy ? legacyFeedbackPermissions : feedbackPermissions;
   return <article className={styles.detail} aria-label="신청 상세">
     <div className={styles.identity}>
       <h2>{member.full_name || '회원'}</h2>
@@ -48,20 +52,24 @@ function Application({ entry }: { entry: FeedbackEntry }) {
     <p className={styles.question}>{entry.funnel_status}</p>
     <h3>퍼널별 숫자</h3>
     <p className={styles.question}>{entry.funnel_metrics}</p>
-    <h3>광고 소재와 랜딩페이지</h3>
+    <h3>{legacy ? '광고 소재와 랜딩페이지' : '광고 소재'}</h3>
+    {!legacy && !entry.creative_urls.length && <p>없음</p>}
     {entry.creative_urls.map((url, i) => <Material key={i} url={url} label={'광고 소재 ' + (i + 1)} />)}
+    {!legacy && <h3>랜딩페이지 링크</h3>}
+    {!legacy && !entry.landing_url && <p>없음</p>}
     {entry.landing_url && <Material url={entry.landing_url} label="랜딩페이지" />}
-    {!entry.creative_urls.length && !entry.landing_url && <p>제출한 링크 없음</p>}
+    {legacy && !entry.creative_urls.length && !entry.landing_url && <p>제출한 링크 없음</p>}
     <h3>상품 패키지 (메뉴판)</h3>
     {validFeedbackLink(entry.product_package)
       ? <Material url={entry.product_package} label="메뉴판" />
       : <p className={styles.question}>{entry.product_package || '미입력'}</p>}
     <h3>피드백 받고 싶은 내용</h3>
     <p className={styles.question}>{entry.question || '미입력'}</p>
-    <h3>유튜브 편집 영상 공개 범위</h3>
+    <h3>{legacy ? '유튜브 편집 영상 공개 범위 (이전 신청서)' : '콘텐츠 활용 시 공개해도 되는 항목'}</h3>
+    {!legacy && <p>유튜브·인스타그램 콘텐츠 활용 동의</p>}
     <div className={styles.note}><ShieldCheck size={18} aria-hidden />편집할 때 ‘가림’ 항목을 모자이크하거나 화면에서 빼 주세요.</div>
     <dl className={styles.permissions}>
-      {feedbackPermissions.map(([key, label]) => {
+      {permissions.map(([key, label]) => {
         const allowed = entry[key] === true;
         const Icon = allowed ? Eye : EyeOff;
         return <div key={key}>
@@ -69,10 +77,10 @@ function Application({ entry }: { entry: FeedbackEntry }) {
           <dd className={allowed ? styles.allowed : styles.hidden}><Icon size={15} aria-hidden />{allowed ? '공개 허용' : '가림'}</dd>
         </div>;
       })}
-      <div className={styles.clips}>
+      {legacy && <div className={styles.clips}>
         <dt>쇼츠·인스타그램 편집 영상</dt>
         <dd className={entry.allow_clips ? styles.allowed : styles.hidden}>{entry.allow_clips ? '같은 범위로 허용' : '재사용 불가'}</dd>
-      </div>
+      </div>}
     </dl>
   </article>;
 }

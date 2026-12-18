@@ -1,5 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 
+async function fillAbsent(page: Page) {
+  for (const key of ['creative_urls', 'landing_url', 'product_package']) {
+    await page.locator('[name=' + key + ']').fill('없음');
+  }
+}
+
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
@@ -46,6 +52,8 @@ test('inbox opens an interactive preview with no application request', async ({ 
   await expect(page.getByRole('note')).toContainText('미리보기');
   await page.getByLabel('현재 퍼널 상태').fill('테스트');
   await page.locator('[name=funnel_metrics]').fill('3명');
+  await page.getByLabel(/피드백 받고 싶은 내용/).fill('신청 질문');
+  await fillAbsent(page);
   await page.locator('[name=edit_consent]').check();
   await page.locator('[name=privacy_consent]').check();
   await page.getByRole('button', { name: '방법 보기' }).click();
@@ -76,6 +84,7 @@ test('consents start off, an unchanged retry keeps the same request key', async 
   await page.getByLabel('현재 퍼널 상태').fill('광고 → 상담');
   await page.getByLabel('퍼널별 숫자').fill('광고 500 → 상담 모름');
   await page.getByLabel('피드백 받고 싶은 내용').fill('문의가 적어요.');
+  await fillAbsent(page);
   const submit = page.getByRole('button', { name: '피드백 신청하기' });
   await submit.click();
   expect(requests).toHaveLength(0);
@@ -89,8 +98,12 @@ test('consents start off, an unchanged retry keeps the same request key', async 
   await expect(page.getByRole('status')).toContainText('피드백 신청을 받았어요');
   expect(requests).toHaveLength(2);
   expect(requests[0]).toEqual(requests[1]);
-  expect(requests[0]).toMatchObject({ show_brand: true, show_channel: false, show_face: false,
-    show_metrics: false, allow_clips: false, request_id: expect.any(String) });
+  expect(requests[0]).toMatchObject({ show_brand: true, show_channel: false, show_profile: false,
+    show_metrics: false, request_id: expect.any(String) });
+  expect(requests[0]).not.toHaveProperty('show_face');
+  expect(requests[0]).not.toHaveProperty('allow_clips');
+  await expect(page.getByRole('status')).toContainText('라이브에서 피드백해 드릴게요.');
+  await expect(page.getByRole('status')).not.toContainText(/선정|이메일/);
 });
 
 test('operator can distinguish masking requests from publication permissions', async ({ page }, info) => {
@@ -100,13 +113,15 @@ test('operator can distinguish masking requests from publication permissions', a
   const first = page.getByRole('button', { name: /김하린/ });
   expect((await first.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await first.click();
-  await expect(detail.getByText('채널 이름·주소·프로필 사진').locator('..')).toContainText('가림');
+  await expect(detail.getByText('채널 이름·주소', { exact: true }).locator('..')).toContainText('가림');
   await expect(detail.getByText('상호·브랜드명·로고').locator('..')).toContainText('공개 허용');
   await expect(detail.getByText('광고 → 상담 → 방문')).toBeVisible();
   await expect(detail.getByText(/광고 클릭 100/)).toBeVisible();
   await expect(detail.getByRole('link', { name: /광고 소재/ })).toHaveCount(2);
   await expect(detail.getByRole('link', { name: /메뉴판/ })).toHaveAttribute('href', 'https://drive.google.com/file/d/menu/view');
-  await expect(detail.getByText('재사용 불가')).toBeVisible();
+  await expect(detail.getByText('닉네임·프로필 사진').locator('..')).toContainText('공개 허용');
+  await expect(detail).not.toContainText(/얼굴·실명|쇼츠/);
+  await expect(detail).toContainText('유튜브·인스타그램 콘텐츠 활용 동의');
   await noOverflow(page);
   const back = page.getByRole('button', { name: '신청 목록' });
   if (await back.isVisible()) {
@@ -117,6 +132,8 @@ test('operator can distinguish masking requests from publication permissions', a
   await expect(detail.getByText('졸업생')).toBeVisible();
   await expect(detail.getByText('상호·브랜드명·로고').locator('..')).toContainText('가림');
   await expect(detail.getByText('같은 범위로 허용')).toBeVisible();
+  await expect(detail.getByText('채널 이름·주소·프로필 사진').locator('..')).toContainText('공개 허용');
+  await expect(detail).not.toContainText('닉네임·프로필 사진');
   await expect(detail.getByRole('link', { name: /랜딩페이지/ })).toHaveAttribute('href', 'https://example.test/1');
   await expect(detail).not.toContainText('harin@example.test');
   await noOverflow(page);
@@ -133,7 +150,7 @@ test('inbox handles long submissions, no entries and failed reads', async ({ pag
   await expect(page.getByRole('alert')).toContainText('불러오지 못했습니다');
 });
 
-test('only two answers required, Drive help returns to the form without losing input', async ({ page }) => {
+test('all six answers required, Drive help returns to the form without losing input', async ({ page }) => {
   const sent: Record<string, unknown>[] = [];
   await page.route('**/api/live-feedback', route => {
     sent.push(route.request().postDataJSON());
@@ -141,8 +158,12 @@ test('only two answers required, Drive help returns to the form without losing i
   });
   await page.goto('/live-feedback-test');
   await expect(page.getByText(/라이브는 수강생만/)).toBeVisible();
-  await expect(page.locator('textarea, input[type=url]')).toHaveCount(6);
-  await expect(page.locator('textarea:required')).toHaveCount(2);
+  await expect(page.locator('textarea:required, input[type=text]:required')).toHaveCount(6);
+  await expect(page.locator('input[type=checkbox]:required')).toHaveCount(2);
+  await expect(page.locator('input[type=checkbox]:not(:required)')).toHaveCount(4);
+  await expect(page.locator('main')).not.toContainText(/선정|이메일|필수|상세페이지|얼굴·실명|피드백 자료와 질문|쇼츠/);
+  await expect(page.locator('main')).toContainText('참여가 어려우시면 녹화본으로 확인하실 수 있어요.');
+  await expect(page.locator('textarea:required')).toHaveCount(5);
   await expect(page.locator('input[type=file], [name=channel_url]')).toHaveCount(0);
   await page.getByLabel('현재 퍼널 상태').fill('광고 → 결제');
   const help = page.getByRole('button', { name: '방법 보기' });
@@ -163,17 +184,27 @@ test('only two answers required, Drive help returns to the form without losing i
   await expect(guide).toBeHidden();
   await expect(page.getByLabel('현재 퍼널 상태')).toHaveValue('광고 → 결제');
   await page.locator('[name=privacy_consent]').check();
-  await page.getByLabel(/선택한 공개 범위에 따라 라이브 내용을 편집해/).check();
+  await page.getByLabel(/선택한 공개 범위로 라이브 내용을 편집해/).check();
   const submit = page.getByRole('button', { name: '피드백 신청하기' });
   await page.getByLabel('퍼널별 숫자').fill('   ');
   await submit.click();
   await expect(page.getByLabel('퍼널별 숫자')).toBeFocused();
   expect(sent).toHaveLength(0);
   await page.getByLabel('퍼널별 숫자').fill('모름');
+  for (const key of ['creative_urls', 'landing_url', 'product_package', 'question']) {
+    const field = page.locator('[name=' + key + ']');
+    for (const blank of ['', '   ']) {
+      await field.fill(blank);
+      await submit.click();
+      await expect(field).toBeFocused();
+      expect(sent).toHaveLength(0);
+    }
+    await field.fill(key === 'question' ? '무엇을 개선할까요?' : '없음');
+  }
   await submit.click();
   await expect(page.getByRole('status')).toBeVisible();
   expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatchObject({ creative_urls: [], landing_url: '', product_package: '', question: '', edit_consent: true });
+  expect(sent[0]).toMatchObject({ creative_urls: ['없음'], landing_url: '없음', product_package: '없음', question: '무엇을 개선할까요?', edit_consent: true });
 });
 
 test('multiple creatives retain order, invalid links block sending and allow correction', async ({ page }) => {
@@ -220,8 +251,20 @@ test('small screens show the complete examples and applications without optional
   await page.goto('/live-feedback-test?admin=1');
   await page.getByRole('button', { name: /박서윤/ }).click();
   const detail = page.getByRole('article');
+  await expect(detail.getByText('재사용 불가')).toBeVisible();
   await expect(detail.getByText('제출한 링크 없음')).toBeVisible();
   await expect(detail.getByText('미입력')).toHaveCount(2);
+  await expect(detail.getByRole('link')).toHaveCount(0);
+  await noOverflow(page);
+});
+
+test('profile and channel are independent, and explicit absence is visible to staff', async ({page}) => {
+  await page.goto('/live-feedback-test?admin=1');
+  await page.getByRole('button', {name: /정지호/}).click();
+  const detail = page.getByRole('article', {name:'신청 상세'});
+  await expect(detail.getByText('없음', {exact:true})).toHaveCount(3);
+  await expect(detail.getByText('닉네임·프로필 사진').locator('..')).toContainText('가림');
+  await expect(detail.getByText('채널 이름·주소', {exact:true}).locator('..')).toContainText('공개 허용');
   await expect(detail.getByRole('link')).toHaveCount(0);
   await noOverflow(page);
 });
