@@ -19,8 +19,11 @@ export async function POST(request: Request) {
     if (raw.length > 40000) return reply(413, '신청 내용을 줄여 주세요.');
     let body: unknown;
     try { body = JSON.parse(raw); } catch { return reply(400, '신청 내용을 확인해 주세요.'); }
+    if (body && typeof body === 'object' && 'consent_version' in body && body.consent_version === '2026-12-15') {
+      return reply(400, '신청서가 변경됐어요. 입력한 내용을 복사한 뒤 새로고침해 주세요.');
+    }
     const values = feedbackInput(body);
-    if (!values) return reply(400, '퍼널 상태와 숫자, 자료 링크, 필수 동의를 확인해 주세요.');
+    if (!values) return reply(400, '입력한 여섯 항목과 신청 동의를 확인해 주세요.');
     const audience = await readFeedbackAudience(user);
     if (!audience) return reply(403, '유료 과정 수강생과 졸업생만 신청할 수 있어요.');
     const { error } = await createAdminClient().from('edu_live_feedback_applications')

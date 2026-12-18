@@ -50,8 +50,13 @@ function creativeLinks(text: string) {
 
 function validateLinks(input: HTMLTextAreaElement) {
   const links = creativeLinks(input.value);
+  if (links.length === 1 && links[0] === '없음') {
+    input.setCustomValidity('');
+    return;
+  }
   const invalid = links.findIndex(link => !validFeedbackLink(link, true));
-  input.setCustomValidity(links.length > maxCreativeLinks ? '광고 소재 링크는 최대 ' + maxCreativeLinks + '개까지 입력해 주세요.' :
+  input.setCustomValidity(!links.length ? '광고 소재 링크를 입력하거나 ‘없음’이라고 적어 주세요.' :
+    links.length > maxCreativeLinks ? '광고 소재 링크는 최대 ' + maxCreativeLinks + '개까지 입력해 주세요.' :
     invalid >= 0 ? (invalid + 1) + '번째 링크를 확인해 주세요. 구글 드라이브 파일 또는 폴더 공유 링크를 한 줄에 하나씩 넣어 주세요.' : '');
 }
 
@@ -71,7 +76,7 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
       product_package: data.get('product_package'), question: data.get('question'),
       ...Object.fromEntries(feedbackPermissions.map(([field]) => [field, data.has(field)])),
       edit_consent: data.has('edit_consent'), privacy_consent: data.has('privacy_consent'),
-      allow_clips: data.has('allow_clips'), consent_version: feedbackConsentVersion,
+      consent_version: feedbackConsentVersion,
     };
     const payload = JSON.stringify(values);
     if (last.current?.payload !== payload) last.current = { payload, id: crypto.randomUUID() };
@@ -96,7 +101,7 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
 
   if (received) return <section className={styles.card} role="status">
     <h2>피드백 신청을 받았어요</h2>
-    <p>선정되면 등록된 이메일로 연락드려요. 방송 전 공개 범위를 바꾸거나 신청을 취소하려면 <Link href="/my/questions">질문·답변</Link>에 남겨 주세요.</p>
+    <p>라이브에서 피드백해 드릴게요. 공개 범위를 바꾸거나 신청을 취소하려면 <Link href="/my/questions">질문·답변</Link>에 남겨 주세요.</p>
     <Link className={styles.primary} href="/my">마이페이지로 돌아가기</Link>
   </section>;
 
@@ -106,11 +111,12 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
     </div>}
     <div className={styles.intro}>
       <h2>AARRR 구조 내 비즈니스에 대입하기 (전체 커리큘럼 이해하기) + 개별 피드백</h2>
-      <p>내 비즈니스를 AARRR 구조에 대입해 보고, 퍼널·소재·랜딩페이지를 개별 피드백해 드려요. 라이브는 수강생만 들어오고, 편집한 영상만 유튜브에 올라가요.</p>
+      <p>내 비즈니스를 AARRR 구조에 대입해 보고, 퍼널·소재·랜딩페이지를 개별 피드백해 드려요. 라이브는 수강생만 참여할 수 있어요.</p>
     </div>
     <div className={styles.card}>
       <fieldset disabled={pending}>
-        <legend>고객이 구매하기까지의 과정 <b>필수</b></legend>
+        <legend>고객이 구매하기까지의 과정</legend>
+        <p>여섯 칸을 모두 채워 주세요. 광고 소재, 랜딩페이지, 상품 패키지가 아직 없다면 해당 칸에 ‘없음’이라고 적어 주세요.</p>
         <label>현재 퍼널 상태
           <textarea name="funnel_status" rows={2} required maxLength={1500}
             onChange={({ target }) => target.setCustomValidity(target.value.trim() ? '' : '현재 퍼널 상태를 입력해 주세요.')}
@@ -121,26 +127,25 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
             onChange={({ target }) => target.setCustomValidity(target.value.trim() ? '' : '숫자를 모르는 단계는 모름으로 적어 주세요.')}
             placeholder='예) 광고 클릭 1,000 → DB 50 → 방문 20 → 업셀링 3 (모르는 단계는 "모름")' />
         </label>
-      </fieldset>
-      <fieldset disabled={pending}>
-        <legend>피드백 자료와 질문 <span>선택</span></legend>
         <div className={styles.linkRow}>
           <label htmlFor="creative-urls">광고 소재 (구글 드라이브 링크)</label>
           <DriveGuide />
         </div>
-        <textarea id="creative-urls" name="creative_urls" rows={2} placeholder="https://drive.google.com/..."
+        <textarea id="creative-urls" name="creative_urls" rows={2} required placeholder="구글 드라이브 링크 또는 없음"
           aria-describedby="creative-help link-help" onChange={({ target }) => validateLinks(target)} />
         <p id="creative-help">한 줄에 링크 하나씩, 최대 {maxCreativeLinks}개까지 입력할 수 있어요.</p>
-        <label>랜딩페이지 링크 (상세페이지도 가능)
-          <input name="landing_url" type="url" maxLength={1000} placeholder="https://" aria-describedby="link-help"
-            onChange={({ target }) => target.setCustomValidity(!target.value || validFeedbackLink(target.value) ? '' : 'https://로 시작하는 페이지 주소를 입력해 주세요.')} />
+        <label>랜딩페이지 링크
+          <input name="landing_url" type="text" autoCapitalize="none" autoCorrect="off" required maxLength={1000} placeholder="https://로 시작하는 주소 또는 없음" aria-describedby="link-help"
+            onChange={({ target }) => target.setCustomValidity(target.value.trim() === '없음' || validFeedbackLink(target.value.trim()) ? '' : 'https://로 시작하는 주소를 입력하거나 ‘없음’이라고 적어 주세요.')} />
         </label>
         <label>상품 패키지 (메뉴판)
-          <textarea name="product_package" rows={2} maxLength={1500} aria-describedby="link-help"
+          <textarea name="product_package" rows={2} required maxLength={1500}
+            onChange={({ target }) => target.setCustomValidity(target.value.trim() ? '' : '상품 패키지를 입력하거나 ‘없음’이라고 적어 주세요.')} aria-describedby="link-help"
             placeholder="예) 기본 3만원 / 프리미엄 9만원 / 1:1 컨설팅 30만원 (이미지면 드라이브 링크)" />
         </label>
         <label>피드백 받고 싶은 내용
-          <textarea name="question" rows={3} maxLength={1500} aria-describedby="link-help"
+          <textarea name="question" rows={3} required maxLength={1500}
+            onChange={({ target }) => target.setCustomValidity(target.value.trim() ? '' : '피드백 받고 싶은 내용을 입력해 주세요.')} aria-describedby="link-help"
             placeholder="예) 영상 조회수는 늘었는데 상담 신청이 적어요. 무엇을 바꾸면 좋을까요?" />
         </label>
         <p id="link-help" className={styles.warning}>고객 정보나 비밀번호는 적지 마세요. 운영진이 로그인 없이 볼 수 있는 링크를 보내주세요. 구글 드라이브 링크는 공유를 &quot;링크가 있는 모든 사용자&quot;로 바꾼 뒤 복사해 주세요.</p>
@@ -148,7 +153,7 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
     </div>
     <div className={styles.card}>
       <fieldset disabled={pending}>
-        <legend>편집 영상(유튜브)에서 공개해도 되는 항목</legend>
+        <legend>콘텐츠 활용 시 공개해도 되는 항목</legend>
         <p>선택하지 않은 항목은 가려 드려요.</p>
         <div className={styles.options}>
           {feedbackPermissions.map(([field, label]) => <label className={styles.check} key={field}>
@@ -160,23 +165,19 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
         <legend>신청 동의</legend>
         <label className={styles.check}>
           <input name="privacy_consent" type="checkbox" required />
-          <span><b>필수</b> 개인정보 수집·이용 동의</span>
+          <span>개인정보 수집·이용 동의</span>
         </label>
         <details className={styles.privacy}>
           <summary>수집 항목과 보관 기간 <ChevronDown size={16} aria-hidden /></summary>
-          <p>사례 선정과 연락을 위해 계정 정보, 퍼널과 상품 정보, 링크, 질문과 공개 선택을 수집하며 목적 달성 또는 회원 탈퇴 시까지 보관합니다. 동의를 거부할 수 있으나 신청이 제한됩니다.</p>
+          <p>라이브 피드백을 위해 계정 정보, 퍼널과 상품 정보, 링크, 질문과 공개 선택을 수집하며 목적 달성 또는 회원 탈퇴 시까지 보관합니다. 동의를 거부할 수 있으나 신청이 제한됩니다.</p>
           <Link href="/policies/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</Link>
         </details>
         <label className={styles.check}>
           <input name="edit_consent" type="checkbox" required />
-          <span><b>필수</b> 선택한 공개 범위에 따라 라이브 내용을 편집해 유튜브에 올리는 데 동의합니다.</span>
-        </label>
-        <label className={styles.check}>
-          <input name="allow_clips" type="checkbox" />
-          <span><b>선택</b> 같은 공개 범위로 편집한 영상을 쇼츠·인스타그램에 올려도 됩니다.</span>
+          <span>선택한 공개 범위로 라이브 내용을 편집해 콘텐츠(유튜브·인스타그램)로 활용하는 데 동의합니다.</span>
         </label>
       </fieldset>
-      <p>선정되면 등록된 이메일로 일정을 알려드려요.</p>
+      <p>신청해 주신 내용은 라이브에서 피드백해 드려요. 참여가 어려우시면 녹화본으로 확인하실 수 있어요.</p>
       {error && <p role="alert">{error}</p>}
       {preview ? <button className={styles.primary} type="button" disabled>미리보기에서는 신청할 수 없어요</button> :
         <button className={styles.primary} type="submit" disabled={pending}>

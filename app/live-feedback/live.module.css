@@ -30,7 +30,7 @@
 .page fieldset { min-width: 0; padding: 0; margin: 0; border: none; }
 .card fieldset + fieldset { margin-top: 26px; border-top: 1px solid #e3e7ee; }
 .page label { display: block; font-size: 16px; font-weight: 600; margin-top: 18px; }
-.page input[type=url], .page textarea {
+.page input[type=text], .page textarea {
   display: block;
   width: 100%;
   min-height: 48px;
@@ -57,15 +57,13 @@
   font-size: 15px;
   cursor: pointer;
 }
-.check b { margin-right: 4px; color: #636c7b; font-size: 14px; }
-.check:has(input:required) b { color: #b0182a; }
 .page .check input { margin: 2px 0 0; width: 19px; height: 19px; flex: none; accent-color: #c61e31; }
 .privacy { margin: -10px 0 4px 29px; font-size: 14px; }
 .privacy summary { display: flex; gap: 4px; align-items: center; min-height: 44px; color: #505968; cursor: pointer; }
 .privacy summary::-webkit-details-marker { display: none; }
 .privacy[open] svg { transform: rotate(180deg); }
 .privacy a { display: inline-flex; align-items: center; min-height: 44px; }
-.privacy + .check, .card:last-child .check + .check { border-top: 1px solid #e8ebef; padding-top: 16px; padding-bottom: 16px; }
+.privacy + .check { border-top: 1px solid #e8ebef; padding-top: 16px; padding-bottom: 16px; }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; margin-top: 14px; }
 .options .check { border: 1px solid #d5dbe4; border-radius: 9px; padding: 12px; }
 .options .check:has(:checked) { background: #fff5f6; border-color: #cb2436; }
@@ -97,11 +95,6 @@
 }
 .form .intro p { font-size: 16px; line-height: 1.7; text-wrap: pretty; }
 .form .intro h2 { font-size: clamp(18px, 2vw, 22px); }
-.card legend b, .card legend span {
-  display: inline-block; vertical-align: 2px; border-radius: 6px;
-  font-size: 14px; padding: 2px 7px; color: #526076; background: #f1f4f8;
-}
-.card legend b { color: #a5192b; background: #fff0f2; }
 .card fieldset + fieldset legend { float: left; width: 100%; padding-top: 22px; }
 .card legend + * { clear: both; }
 .page .linkRow { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding-top: 14px; }

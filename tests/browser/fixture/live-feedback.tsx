@@ -17,10 +17,12 @@ export function LiveFixture() {
       profiles: { full_name: name, email: i ? 'member' + i + '@example.test' : 'harin@example.test', contact_email: null },
       user_id: 'member-' + i, funnel_status: '광고 → 상담 → 방문', funnel_metrics: '광고 클릭 100 → 상담 20 → 방문 5',
       creative_urls: i ? [] : ['https://drive.google.com/file/d/one/view', 'https://drive.google.com/drive/folders/two'],
-      product_package: i ? '' : 'https://drive.google.com/file/d/menu/view',
+      product_package: i === 3 ? '없음' : i ? '' : 'https://drive.google.com/file/d/menu/view',
       landing_url: i > 1 ? '' : 'https://example.test/' + i,
-      question: params.has('long') ? 'x'.repeat(1500) : i > 1 ? '' : question,
-      show_channel: i === 1, show_face: false, show_metrics: false, show_brand: i === 0, allow_clips: i === 1,
+      question: params.has('long') ? 'x'.repeat(1500) : i === 2 || i === 4 ? '' : question,
+      consent_version: i === 0 || i === 3 ? '2026-12-18' : '2026-12-15',
+      show_profile: i === 0, show_channel: i === 1 || i === 3, show_face: false, show_metrics: false,
+      show_brand: i === 0, allow_clips: i !== 2,
     }));
     return <FeedbackInbox entries={params.has('error') ? null : params.has('empty') ? [] : entries} page={1}/>;
   }
