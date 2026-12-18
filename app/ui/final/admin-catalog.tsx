@@ -1,4 +1,5 @@
 "use client";
+import { PreviousReviewAdmin } from './previous-reviews';
 import { MemberPaymentIdentity } from './member-payment-identity';
 import type { MemberDirectoryScope, MemberPaymentContact } from '@/lib/member-directory';
 import { MemberVisitsToggle } from './member-visits';
@@ -729,6 +730,7 @@ export function AdminCatalog({
         <AdminSummaryCard compact label="사용 횟수" value={`${(data.coupon_redemptions || []).filter(item => item.status === "used").length}회`} scope="조회된 쿠폰 전체 합계" />
       </div>}
       {s.key === "product-reviews" && <div className="ops-callout mb16">상품 후기 → 해당 상품 상세페이지에 표시 · <Link className="text-link" href="/admin/testimonials">고객 후기</Link> → 별도로 선정한 홈페이지 사례</div>}
+      {s.key === "product-reviews" && <PreviousReviewAdmin/>}
       {scope}
       {s.key === "customers" && <p className="meta">가입 정보와 연결된 결제 정보를 함께 확인하세요. 결제자 이름이 달라도 같은 회원일 수 있습니다.</p>}
       {s.key === "customers" && !params.get('member') && (

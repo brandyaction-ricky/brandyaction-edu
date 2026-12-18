@@ -1,0 +1,36 @@
+.pr-admin { background:#fff; padding:16px 20px; margin:16px 0; border:1px solid #dfe3e9; border-radius:12px; }
+.pr-admin > summary { font-size:16px; font-weight:700; cursor:pointer; padding:6px 0; }
+.previous-reviews { margin-top:30px; border-top:1px solid #e0e3e9; padding-top:28px; text-align:left; min-width:0; }
+.previous-reviews .pr-heading, .previous-reviews .pr-byline, .previous-reviews .pr-tools { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
+.previous-reviews .pr-heading { justify-content:space-between; }
+.previous-reviews .pr-heading h3, .previous-reviews.pr-featured h3 { font-size:20px; line-height:1.45; font-weight:750; letter-spacing:-.035em; margin:0; color:#20242b; }
+.previous-reviews .pr-heading span { display:inline-flex; gap:6px; align-items:center; color:#525966; font-size:15px; }
+.previous-reviews .pr-heading b { font-size:18px; color:#20242b; }
+.previous-reviews .pr-heading svg, .previous-reviews .pr-stars svg.filled { fill:#f6b737; color:#ecaa24; }
+.previous-reviews .pr-heading svg { width:18px; height:18px; }
+.previous-reviews p.pr-origin, .previous-reviews.pr-featured span { font-size:14px; line-height:1.65; color:#626a77; margin:8px 0 0; }
+.previous-reviews article { padding:24px 0; border-bottom:1px solid #e4e7ec; }
+.previous-reviews .pr-byline { color:#626a77; font-size:13px; line-height:1.6; }
+.previous-reviews .pr-byline b { color:#20242b; font-size:15px; }
+.previous-reviews .pr-byline strong { font-size:12px; padding:2px 7px; border-radius:5px; background:#fff1f2; color:#ac2133; }
+.previous-reviews .pr-byline time { margin-left:auto; }
+.previous-reviews .pr-stars { display:flex; gap:2px; margin:10px 0; }
+.previous-reviews .pr-stars svg { width:16px; height:16px; color:#c9cdd4; }
+.previous-reviews article p, .previous-reviews.pr-featured p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; color:#303844; font-size:15px; line-height:1.8; }
+.previous-reviews p.pr-fold { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+.previous-reviews button.pr-expand { display:inline-flex; gap:4px; align-items:center; font-size:14px; color:#4a566b; min-height:40px; cursor:pointer; padding:4px 0; background:none; border:0; font-weight:600; }
+.previous-reviews .pr-expand svg { width:16px; }
+.previous-reviews .btn.pr-more { display:flex; margin:22px auto 0; }
+.previous-reviews .pr-tools { margin-top:12px; }
+.previous-reviews.pr-featured { background:#f7f8fa; padding:20px; border-radius:14px; border:none; margin:20px 0; }
+.previous-reviews.pr-featured a { display:block; margin-top:12px; }
+.previous-reviews.pr-featured span { display:block; font-size:13px; }
+@media(max-width:540px) {
+  .previous-reviews .pr-byline span { width:100%; order:1; }
+  .previous-reviews .pr-heading h3 { font-size:18px; }
+  .previous-reviews article { padding:20px 0; }
+  .previous-reviews .btn.pr-more { width:100%; }
+}
+.pr-admin .pr-filter { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0; }
+.pr-admin .pr-filter button { padding:10px 14px; border-radius:8px; background:#f1f3f6; border:0; cursor:pointer; color:#444b55; font-weight:600; }
+.pr-admin .pr-filter button[aria-pressed=true] { color:#fff; background:#263344; }

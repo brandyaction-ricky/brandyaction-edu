@@ -43,7 +43,14 @@ export async function readMemberPlatformData(userId: string, view: MemberView, e
   if (enrollmentViews.has(view)) {
     let query = db.from('enrollments').select('id,user_id,course_id,cohort_id,status,access_starts_at,access_ends_at,revoked_at,created_at').eq('user_id', userId);
     if (view === 'learn') query = query.eq('id', enrollmentId);
-    if (view === 'dashboard') {
+    if (view === 'classes') {
+      const [enrollments, reviews] = await Promise.all([
+        query.order('created_at', { ascending: false }).limit(limit),
+        db.from('reviews').select('course_id').eq('user_id', userId).limit(limit),
+      ]);
+      data.enrollments = checked(enrollments, '수강권');
+      data.my_reviews = checked(reviews, '후기');
+    } else if (view === 'dashboard') {
       // These three owner-scoped reads are independent. Starting them together
       // removes two network round trips from every dashboard navigation.
       const [enrollments, questions, coupons] = await Promise.all([

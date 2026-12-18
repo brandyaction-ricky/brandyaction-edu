@@ -245,7 +245,7 @@
   .workspace.workspace :global(.member-profile-actions) { padding: var(--space-4); }
   .workspace.workspace :global(.member-profile-status) { margin: 0 var(--space-4) var(--space-4); }
   .workspace.workspace :global(.member-review-invite .order-card-body) { align-items: stretch; flex-direction: column; padding: var(--space-4); }
-  .workspace.workspace :global(.member-review-invite .btn) { width: 100%; }
+  .workspace.workspace :global(.member-review-invite .course-review-entry > .btn) { width: 100%; }
   .workspace.workspace :global(.encouragement-editor .encouragement-actions) { align-items: stretch; flex-direction: column; }
 }
 
