@@ -43,10 +43,16 @@ jobs:
             preview_scope=69618191909a495e5fa460f579e52ab600a800dd
             test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
             test "$(git rev-parse HEAD^1)" = "$expected_main"
-            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            first_gate=7889e5da8e6bfdd3a3f945f29982cebf1d05d4db
+            mobile_fix=88bd9a5db772b23a51cddaa6d126bae2ef31a8f9
+            test "$(git show -s --format=%P HEAD^2)" = "$mobile_fix"
+            test "$(git show -s --format=%P "$mobile_fix")" = "$first_gate"
+            test "$(git show -s --format=%P "$first_gate")" = "$preview_scope"
+            test "$(git diff --name-only "$preview_scope" "$first_gate")" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$first_gate" "$mobile_fix")" = "app/ui/final/learning-editor.css"
             test "$(git show -s --format=%P "$preview_scope")" = "$course_payload"
             test "$(git show -s --format=%P "$course_payload")" = "$expected_main"
-            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$mobile_fix" HEAD)" = ".github/workflows/ci.yml"
             test "$(git diff --name-only "$course_payload" "$preview_scope")" = "vercel.json"
             git diff --exit-code "$expected_main" "$course_payload" -- .github tools/release-guard vercel.json .vercelignore package.json package-lock.json
             test "$(git diff --name-only "$expected_main" "$course_payload" -- supabase)" = "supabase/migrations/20261218031000_course_preview.sql"
