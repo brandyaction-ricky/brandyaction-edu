@@ -51,21 +51,22 @@ test('missing sales schedule and closed products stay blocked; missing deadlines
   }
 });
 
-test('closed paid offer removes both outer application links from keyboard and navigation', async ({ page }) => {
+test('closed paid offer allows keyboard signup without a checkout destination', async ({ page }) => {
   for (const selector of ['.product-aside .btn.primary', '.bottom-cta .btn']) {
     await page.goto('/product-countdown-test?closed=1');
     const cta = page.locator(selector);
     await expect(cta).toBeAttached();
-    await expect(cta).toBeDisabled();
+    await expect(cta).toHaveText('다음 기수 알림 받기');
+    await expect(page.locator('[role=timer]')).toHaveCount(0);
+    await expect(page.locator('.product-aside')).toContainText('다음 모집 준비 중');
     await expect(cta).not.toHaveAttribute('href', /.+/);
     if (await cta.isVisible()) {
       await cta.focus();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/product-countdown-test\?closed=1$/);
-      for (let index = 0; index < 20; index++) {
-        await page.keyboard.press('Tab');
-        expect(await cta.evaluate(element => document.activeElement !== element)).toBe(true);
-      }
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
     }
   }
 });

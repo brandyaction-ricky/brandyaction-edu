@@ -1,0 +1,16 @@
+.edu-admin .nc-inbox {max-width:1000px;margin:auto;padding:32px;color:#20242c;word-break:keep-all;overflow-wrap:anywhere}
+.edu-admin .nc-inbox form,.edu-admin .nc-inbox .nc-tools,.edu-admin .nc-inbox nav {display:flex;align-items:center;gap:12px;justify-content:space-between}
+.edu-admin .nc-inbox form {background:#f5f7fa;align-items:flex-end;padding:18px;border-radius:12px;margin:22px 0 32px}
+.edu-admin .nc-inbox label {flex:1;min-width:0;font-size:14px;font-weight:650}
+.edu-admin .nc-inbox select,.edu-admin .nc-inbox form button,.edu-admin .nc-inbox .nc-tools a {display:block;box-sizing:border-box;height:46px;padding:0 14px;border:1px solid #d1d7df;border-radius:8px;background:white;font-size:15px;line-height:44px;color:#232832}
+.edu-admin .nc-inbox select {width:100%;margin-top:8px;text-overflow:ellipsis}
+.edu-admin .nc-inbox form button {background:#202838;color:white;cursor:pointer}
+.edu-admin .nc-inbox .nc-tools {flex-wrap:wrap}
+.edu-admin .nc-inbox h2 {font-size:21px;line-height:1.4;margin:0}
+.edu-admin .nc-inbox h2 strong {color:#b9222c;margin-left:6px}
+.edu-admin .nc-inbox p {font-size:14px;line-height:1.6;color:#566173;margin:12px 0 22px}
+.edu-admin .nc-inbox table {width:100%;table-layout:fixed;border-collapse:collapse;text-align:left;font-size:15px}
+.edu-admin .nc-inbox th,.edu-admin .nc-inbox td {text-align:left;padding:15px 12px;border-bottom:1px solid #e6eaf0}
+.edu-admin .nc-inbox th {background:#f5f7fa;color:#4d5768;font-size:14px}
+.edu-admin .nc-inbox nav {justify-content:center;margin-top:18px}
+@media(max-width:600px){.edu-admin .nc-inbox{padding:20px 16px}.edu-admin .nc-inbox form{padding:12px;gap:8px}.edu-admin .nc-inbox select{font-size:16px;padding:0 5px}.edu-admin .nc-inbox table{font-size:14px}.edu-admin .nc-inbox th,.edu-admin .nc-inbox td{padding:14px 4px}.edu-admin .nc-inbox th:first-child{width:24%}.edu-admin .nc-inbox th:nth-child(2){width:36%}}

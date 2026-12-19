@@ -160,6 +160,9 @@ test('task-based admin categories and scoped navigation render from the admin UI
   assert.match(navigationMarkup, /상품·판매 설정/);
   assert.match(navigationMarkup, /커리큘럼 편집/);
   assert.match(navigationMarkup, /수강생 현황/);
+  assert.ok(navigationMarkup.includes('href="/admin/next-cohort"'));
+  const limited = html(AdminShell, { ...props, user: { ...user, role:'staff' }, available:platform.sections.filter(x=>x.key!=='customers') });
+  assert.ok(!limited.includes('href="/admin/next-cohort"'));
   assert.doesNotMatch(navigationMarkup, /href="\/admin\/weeks"/);
   assert.match(navigationMarkup, /href="\/admin\/learning"/);
   assert.match(navigationMarkup, /href="\/admin\/questions"[\s\S]*?미답변 2건[\s\S]*?>2<\/span>/);
