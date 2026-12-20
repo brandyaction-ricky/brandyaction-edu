@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/edu-next-cohort-1218": false,
       "codex/edu-course-preview-1218": false,
       "codex/edu-live-form-1218": false,
       "codex/edu-reviews-1217": false,
