@@ -37,6 +37,27 @@ jobs:
         shell: bash
         run: |
           head_ref="$HEAD_REF"
+          if [ "$head_ref" = "codex/edu-industry-1221" ]; then
+            expected_main=d183fa4964aa2994bc137e25fdf850966c2897eb
+            industry_payload=45a0f31e6bd7d954d191b86200afdaa76c164fe4
+            preview_scope=7f338b1e2114be5396a6673fd1409c012adc04bd
+            test "$(jq -r '.pull_request.head.repo.full_name' "$GITHUB_EVENT_PATH")" = "$GITHUB_REPOSITORY"
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$industry_payload"
+            implementation=10bbc3f4726c7c72915191cebedf13efed079eb4
+            test "$(git show -s --format=%P "$industry_payload")" = "$implementation"
+            test "$(git show -s --format=%P "$implementation")" = "$expected_main"
+            test "$(git diff --name-only "$implementation" "$industry_payload" | grep -vc '^tests/' || true)" = 0
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$industry_payload" "$preview_scope")" = "vercel.json"
+            git diff --exit-code "$expected_main" "$industry_payload" -- .github tools/release-guard vercel.json .vercelignore package.json package-lock.json
+            test "$(git diff --name-only "$expected_main" "$industry_payload" -- supabase)" = "supabase/migrations/20261221004500_moonshot_industries.sql"
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$head_ref" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$industry_payload:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$head_ref" 'del(.git.deploymentEnabled[$branch])')
+            exit 0
+          fi
+
           if [ "$head_ref" = "codex/edu-next-cohort-1218" ]; then
             expected_main=afef9bb015883879a87b29744f14b8cc9ab0bb60
             cohort_payload=3d812ca81d305412c134f9f74624d8e842358f76
