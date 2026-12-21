@@ -659,7 +659,7 @@ export function Platform({
             {user ? (
               <>
                 {!admin && (account || learning) && process.env.NEXT_PUBLIC_EDU_QUESTION_HUB_ENABLED === 'true' && process.env.NEXT_PUBLIC_EDU_QUESTION_THREADS_ENABLED === 'true' && <MentorReplyBell key={user.id}/>}
-                <Link className="link header-questions" href={admin ? "/admin/questions" : "/my/questions?view=mine"}>질문·답변</Link>
+                {!admin && process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' ? <Link className="link header-questions" href="/community">커뮤니티</Link> : <Link className="link header-questions" href={admin ? "/admin/questions" : "/my/questions?view=mine"}>질문·답변</Link>}
                 <Link className="link" href="/my">
                   마이페이지
                 </Link>
@@ -717,7 +717,7 @@ export function Platform({
               </Link>
             ))}
             <Link href="/my">마이페이지</Link>
-            <Link href="/my/questions?view=mine">질문·답변</Link>
+            {process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' ? <Link href="/community">커뮤니티</Link> : <Link href="/my/questions?view=mine">질문·답변</Link>}
             <MobileRefresh />
           </nav>
         )}
@@ -1075,6 +1075,7 @@ export function Platform({
               description={section.key === "members" ? "회원별 미션 제출 및 승인 현황을 관리합니다." : sectionDescription[section.key]}
               eyebrow={adminSectionEyebrow(section.group, section.key)}
             >
+              {section.key === "questions" && user?.role === "admin" && process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' && <AdminLinkButton href="/admin/community">커뮤니티 관리</AdminLinkButton>}
               {section.key === "customers" && <AdminLinkButton href="/admin/live-feedback">피드백 라이브 신청 내역</AdminLinkButton>}
               {section.key === "customers" && (
                 <AdminButton

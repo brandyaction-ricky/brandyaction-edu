@@ -36,7 +36,25 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-feedback-pc-tip-1221" ]; then
+          if [ "$HEAD_REF" = "codex/edu-community-1221" ]; then
+            # Member boards only. No automatic branch deployment, no extra migration.
+            expected_main=80a2ec75ed35a1ed172545724e50559931a69d71
+            boards_patch=f943e1685f70eeeb51876a7a697febd26065f3ab
+            preview_scope=f8302df0a2f190055cf6bf4123f8e25214629b81
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$boards_patch"
+            test "$(git show -s --format=%P "$boards_patch")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$boards_patch" "$preview_scope")" = "vercel.json"
+            test "$(git diff --name-only "$expected_main" "$boards_patch" -- supabase)" = "supabase/migrations/20261221080000_edu_community_boards.sql"
+            test "$(git diff --name-only "$expected_main" "$boards_patch" | sha256sum | cut -d ' ' -f 1)" = "01069a86e1ee1b3cc8264b2c0bd87bfae90283d79e4c85119bb789b0e8bd8eb6"
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$boards_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified pinned EDU community changes and isolated preview configuration."
+          elif [ "$HEAD_REF" = "codex/edu-feedback-pc-tip-1221" ]; then
             # Only the reviewed PC guidance and its browser assertion, pinned to the current base.
             expected_main=f219b5c6cec663476a94266abeefb53340b8f864
             feedback_patch=afc5e14de2d10b63bc968a1374cbb07a50238494

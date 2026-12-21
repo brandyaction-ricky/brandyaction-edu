@@ -27,8 +27,12 @@ export async function GET(request: Request) {
   const user = await actor(), q = new URL(request.url).searchParams, before = q.get('before');
   if (before !== null && (!/^[1-9]\d{0,18}$/.test(before) || BigInt(before) > BigInt('9223372036854775807'))) fail('조회 위치를 확인해 주세요.');
   const db = createAdminClient();
+  if (process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true') await (await import('@/features/edu-community/access')).requireForumQuestions(user.id, 'read', id(q.get('question')));
   const r = await db.rpc(process.env.NEXT_PUBLIC_EDU_QUESTION_IMAGES_ENABLED === 'true' ? 'edu_read_question_thread_with_images' : 'edu_read_question_thread', { p_actor: user.id, p_question: id(q.get('question')), p_before: before });
-  if (r.error) throw r.error; return reply(await threadLearningContext(db, r.data));
+  if (r.error) throw r.error;
+  const thread = await threadLearningContext(db, r.data);
+  if (process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' && !r.data?.canAnswer && !r.data?.canFollowUp) return reply((await import('@/features/edu-community/access')).maskSharedText(thread));
+  return reply(thread);
  } catch (e) { return failure(e); }
 }
 export async function POST(request: Request) {
@@ -43,6 +47,7 @@ export async function POST(request: Request) {
   if (body.action === 'finish' && process.env.NEXT_PUBLIC_EDU_QUESTION_HUB_ENABLED !== 'true') fail('준비 중인 기능입니다.', 404);
   if (!['followup', 'finish'].includes(body.action) && !await getOperatorUser('members', user)) fail('질문에 답변할 권한이 없습니다.', 403);
   const question = id(body.questionId); let r;
+  if (process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' && ['followup','answer'].includes(body.action)) await (await import('@/features/edu-community/access')).requireForumQuestions(user.id,'reply',question);
   const image = body.imageId == null ? null : id(body.imageId);
   if (image && (!['answer', 'followup'].includes(body.action) || process.env.NEXT_PUBLIC_EDU_QUESTION_IMAGES_ENABLED !== 'true')) fail('이미지 첨부를 사용할 수 없습니다.', 400);
   if (body.action === 'delete') {
