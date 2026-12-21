@@ -317,6 +317,7 @@ export async function GET(request: Request) {
                         : '*';
                 const serverPaged = adminMode && !productEditorRead && table === primaryTable && !['home', 'members', 'reviews', 'analytics', 'metrics', 'seo', 'settings', 'staff', 'templates', 'campaigns', 'automations'].includes(sectionKey);
                 let query = db.from(table).select(columns, serverPaged ? { count: 'exact' } : undefined);
+                if (table === 'edu_questions' && process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' && (!user || !await (await import('@/features/edu-community/access')).questionBoard(user.id))) query = query.neq('category','learning');
                 if (adminMode && table === 'edu_questions' && await questionDeletionReady(db)) query = query.is('deleted_at', null);
                 // Export credentials belong only to the server integration, including admin reads.
                 if (table === 'site_settings') query = query.neq('key', 'export_v1');
@@ -454,7 +455,10 @@ export async function GET(request: Request) {
             await Promise.all(['enrollments', 'orders', 'edu_questions', 'customer_coupons', 'edu_mission_drafts'].map(async (table) => {
                 const columns = table === 'customer_coupons' ? '*,coupon:coupons(name,code,discount_type,discount_value,ends_at)' : '*';
                 let query = db.from(table).select(columns).eq('user_id', user.id).limit(1000);
-                if (table === 'edu_questions') query = query.eq('is_archived', false);
+                if (table === 'edu_questions') {
+                    query = query.eq('is_archived', false);
+                    if (process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' && !await (await import('@/features/edu-community/access')).questionBoard(user.id)) query = query.neq('category','learning');
+                }
                 const r = await query;
                 if (r.error) throw r.error;
                 data[table] = r.data as unknown as Row[];

@@ -5,6 +5,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validId = (value: unknown): value is string => typeof value === 'string' && uuid.test(value);
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 function failure(error: unknown) {
+  if ((error as { status?: number })?.status === 403) return reply({ error: '수업 질문을 이용할 권한이 없습니다.' }, 403);
   const message = (error as { message?: string })?.message || '';
   if (message.includes('QUESTION_FORBIDDEN')) return reply({ error: '현재 수강할 수 있는 본인 학습에서만 질문할 수 있습니다.' }, 403);
   if (message.includes('QUESTION_REQUEST_REUSED')) return reply({ error: '등록 요청이 변경되었습니다. 화면을 다시 열어 주세요.' }, 409);
@@ -22,9 +23,11 @@ export async function GET(request: Request) {
     if (!validId(enrollment) || !validId(lesson)) return reply({ error: '학습 정보를 확인해 주세요.' }, 400);
     const page = Number(params.get('page') || 0);
     if (!Number.isInteger(page) || page < 0 || page > 10000) return reply({ error: '페이지를 확인해 주세요.' }, 400);
+    if (process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true') await (await import('@/features/edu-community/access')).requireForumQuestions(user.id,'read');
     if (process.env.NEXT_PUBLIC_EDU_QUESTION_HUB_ENABLED === 'true') {
       const result = await createAdminClient().rpc('edu_read_cohort_questions', { p_actor: user.id, p_query: '', p_enrollment: enrollment, p_lesson: lesson, p_page: page, p_include_own: true });
       if (result.error) return failure(result.error);
+      if (process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true') return reply((await import('@/features/edu-community/access')).maskSharedText(result.data));
       return reply(result.data);
     }
     const images = process.env.NEXT_PUBLIC_EDU_QUESTION_IMAGES_ENABLED === 'true';
@@ -48,6 +51,7 @@ export async function POST(request: Request) {
     const images = process.env.NEXT_PUBLIC_EDU_QUESTION_IMAGES_ENABLED === 'true';
     if (!body || (body.imageId != null && (!images || !validId(body.imageId))) || ![body.enrollmentId,body.lessonId,body.requestId].every(validId) || typeof body.title !== 'string' || typeof body.content !== 'string'
       || !body.title.trim() || body.title.trim().length > 200 || (!body.content.trim() && !body.imageId) || body.content.trim().length > 10000) return reply({ error: '질문 제목과 내용을 확인해 주세요.' }, 400);
+    if (process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true') await (await import('@/features/edu-community/access')).requireForumQuestions(user.id,'write');
     const { data, error } = await createAdminClient().rpc(images ? 'edu_create_lesson_question_with_image' : 'edu_create_lesson_question', {
       p_actor: user.id, p_request: body.requestId, p_enrollment: body.enrollmentId, p_lesson: body.lessonId, p_title: body.title.trim(), p_content: body.content.trim(), ...(images ? { p_image: body.imageId || null } : {}),
     });

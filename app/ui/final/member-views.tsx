@@ -81,7 +81,7 @@ const accountGroups = [
     [
       ["", "마이페이지", LayoutDashboard],
       ["classes", "내 클래스", BookOpen],
-      ["questions", process.env.NEXT_PUBLIC_EDU_QUESTION_HUB_ENABLED === "true" ? "질문·답변" : "내 질문", MessageCircle],
+      ["questions", process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' ? "커뮤니티" : process.env.NEXT_PUBLIC_EDU_QUESTION_HUB_ENABLED === "true" ? "질문·답변" : "내 질문", MessageCircle],
     ],
   ],
   [
@@ -1394,7 +1394,7 @@ export function MemberViews({
                         ? "page"
                         : undefined
                     }
-                    href={"/my" + (route ? "/" + route : "")}
+                    href={route === "questions" && process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' ? "/community" : "/my" + (route ? "/" + route : "")}
                   >
                     <Icon />
                     {label}

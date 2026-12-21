@@ -77,6 +77,7 @@ export async function GET(request: Request) {
   try {
     const actor = await getAuthenticatedUser(); if (!actor) fail('로그인이 필요합니다.', 401);
     const params = new URL(request.url).searchParams, db = createAdminClient();
+    if (process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' && !params.has('ai')) await (await import('@/features/edu-community/access')).requireForumQuestions(actor.id, 'read', id(params.get('question')));
     const { data: file, error } = await (params.has('ai') ? db.rpc('edu_ai_student_image', { p_actor:actor.id, p_request:id(params.get('ai')) }) : db.rpc(params.has('answer') ? 'edu_read_answer_image' : 'edu_read_question_image', { p_actor: actor.id, p_question: id(params.get('question')), ...(params.has('answer') ? { p_answer: id(params.get('answer')) } : {}) }));
     if (error) throw error;
     if (!file || (params.has('ai') && !file.ready_at)) fail('첨부 이미지를 확인하지 못했습니다.',404);

@@ -167,7 +167,7 @@ const server = createServer((request,response)=>{
   if(url.pathname==='/learning-question-test'){
     response.setHeader('Content-Type','text/html');response.end('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Learning question fixture</title><link rel="stylesheet" href="/learning-question-app.css"></head><body style="margin:0"><div id="root"></div><script type="module" src="/learning-question-app.js"></script></body></html>');return;
   }
-  if(url.pathname==='/question-hub-test'){
+  if(['/community','/admin/community','/question-hub-test'].includes(url.pathname)){
     response.setHeader('Content-Type','text/html');response.end('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Question hub fixture</title><link rel="stylesheet" href="/question-hub-app.css"></head><body><div id="root"></div><script type="module" src="/question-hub-app.js"></script></body></html>');return;
   }
   if((url.pathname==='/consent-reward-test'||url.pathname==='/optional-consent-test'||url.pathname==='/personalization-consent-test')||url.pathname==='/optional-signup-test'){
