@@ -186,3 +186,72 @@ test('기존 질문함 연동과 수업이 없는 졸업생의 비공개 작성 
   await expect(page.getByRole('textbox', { name: '질문 내용' })).toBeVisible();
   await layout(page);
 });
+
+for (const category of ['general', 'payment', 'account', 'learning']) {
+  test('커뮤니티 등록 후 본인 문의 확인 · ' + category, async ({ page }) => {
+    await fixture(page);
+    const id = '11111111-1111-4111-8111-111111111112';
+    const posts: Record<string, unknown>[] = [];
+    const mine: string[] = [];
+    await page.route('**/api/platform/question-thread?**', r => r.fulfill({
+      json: { question: { id, status: 'open' }, answers: [], nextCursor: null },
+    }));
+    await page.route('**/my/questions?**', async r => {
+      await r.fulfill({ response: await page.request.get('/question-hub-test') });
+    });
+    await page.route('**/api/platform/question-hub**', async r => {
+      if (r.request().method() === 'POST') {
+        posts.push(r.request().postDataJSON());
+        return r.fulfill({ json: { question: { id } } });
+      }
+      const params = new URL(r.request().url()).searchParams;
+      const personal = params.get('mode') === 'mine';
+      if (personal) mine.push(params.get('scope') || params.get('question') || '');
+      const visible = personal && (params.get('scope') !== 'learning' || category === 'learning');
+      return r.fulfill({ json: {
+        contexts: [], answers: [], hasMore: false, count: 0,
+        questions: visible ? [{ id, title: '방금 보낸 문의', category, content: '문의 본문', status: 'open' }] : [],
+      } });
+    });
+    await page.goto('/community?board=questions');
+    await page.getByRole('tab', { name: '질문하기' }).click();
+    await page.getByLabel('문의 종류').selectOption(category);
+    await page.getByRole('textbox', { name: '질문 내용' }).fill('문의 본문');
+    await page.getByRole('button', { name: '질문 등록', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '방금 보낸 문의' })).toBeVisible();
+    expect(posts).toMatchObject([{ category, visibility: 'private', share: false }]);
+    if (category === 'learning') {
+      await expect(page).toHaveURL(/\/community\?board=questions$/);
+      expect(mine).toEqual(['learning']);
+    } else {
+      await expect(page).toHaveURL(new RegExp('/my/questions\\?view=mine&question=' + id + '$'));
+      expect(mine).toEqual([id]);
+      await expect(page.getByRole('navigation', { name: '게시판' })).toHaveCount(0);
+    }
+    await layout(page);
+  });
+}
+
+test('내 문의 목록의 상태 갱신이 늦어도 상세 화면을 반복해서 열지 않음', async ({ page }) => {
+  const id = '11111111-1111-4111-8111-111111111114';
+  let reads = 0;
+  await page.route('**/api/platform/question-hub**', r => {
+    if (new URL(r.request().url()).searchParams.get('mode') !== 'mine')
+      return r.fulfill({ json: { contexts: [], answers: [] } });
+    if (++reads > 3) return r.abort();
+    return r.fulfill({ json: { questions: [{ id, title: '내 문의', content: '문의 본문', status: 'open' }] } });
+  });
+  await page.route('**/api/platform/question-thread?**', r => r.fulfill({
+    json: {
+      question: { id, status: 'answered' },
+      answers: [{ id, content: '답변을 확인해 주세요.', source: 'learner' }],
+      nextCursor: null,
+    },
+  }));
+  await page.goto('/question-hub-test?view=mine&question=' + id);
+  await expect(page.getByText('답변을 확인해 주세요.', { exact: true })).toBeVisible();
+  await expect.poll(() => reads).toBe(2);
+  await page.getByRole('tab', { name: '내 질문', exact: true }).click();
+  await expect(page.getByText('답변을 확인해 주세요.', { exact: true })).toBeVisible();
+  expect(reads).toBe(2);
+});
