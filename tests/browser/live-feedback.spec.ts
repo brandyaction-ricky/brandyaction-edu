@@ -215,6 +215,7 @@ test('multiple creatives retain order, invalid links block sending and allow cor
   });
   await page.goto('/live-feedback-test');
   await page.getByLabel('현재 퍼널 상태').fill('광고 → 문의');
+  await expect(page.getByText('신청서는 PC에서 작성해 주세요. 광고 소재를 구글 드라이브에 올리고 링크를 붙이기 편해요.', { exact: true })).toBeVisible();
   await page.getByLabel('퍼널별 숫자').fill('광고 500 → 문의 1');
   await page.getByLabel(/상품 패키지/).fill('월 3만원');
   await page.getByLabel(/피드백 받고 싶은 내용/).fill('광고 점검');

@@ -112,6 +112,7 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
     <div className={styles.intro}>
       <h2>AARRR 구조 내 비즈니스에 대입하기 (전체 커리큘럼 이해하기) + 개별 피드백</h2>
       <p>내 비즈니스를 AARRR 구조에 대입해 보고, 퍼널·소재·랜딩페이지를 개별 피드백해 드려요. 라이브는 수강생만 참여할 수 있어요.</p>
+      <p>신청서는 PC에서 작성해 주세요. 광고 소재를 구글 드라이브에 올리고 링크를 붙이기 편해요.</p>
     </div>
     <div className={styles.card}>
       <fieldset disabled={pending}>
