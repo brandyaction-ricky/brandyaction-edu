@@ -20,6 +20,10 @@ export function PrivacyPolicy({ version }: { version?: string }) {
     </aside>
     <AdPreferences/>
     <div className="privacy-policy-copy">
+      {!version && <section className="reading-copy privacy-policy-section" aria-labelledby="moonshot-industry-title">
+        <h2 id="moonshot-industry-title">문샷 수강생 업종</h2>
+        <p>문샷 수업 준비와 기수별 업종 현황 파악을 위해 업종과 세부 업종을 수강 계정에 연결해 저장합니다. 마이페이지의 시작 안내에서 수정할 수 있습니다.</p>
+      </section>}
       {!version && <section className="reading-copy privacy-policy-section" id="moonshot-live-reminder" aria-labelledby="moonshot-live-reminder-title">
         <h2 id="moonshot-live-reminder-title">문샷 무료 라이브 문자 알림</h2>
         <p>이용자가 수신에 동의하면 휴대폰 번호를 문샷 무료 라이브 안내 문자 발송에만 사용합니다. 본 라이브 참여 안내 1회와 앵콜 라이브 참여 안내 1회를 합해 최대 2회 발송합니다. 신청 시 동의 일시와 동의 문구 버전도 함께 기록합니다.</p>

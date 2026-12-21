@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { COMPLETION_GUIDE_MESSAGE_MAX_LENGTH, completionGuideSettings, type CompletionGuideSettings } from '@/lib/purchase-onboarding';
+import { repeatableGuide, COMPLETION_GUIDE_MESSAGE_MAX_LENGTH, completionGuideSettings, type CompletionGuideSettings } from '@/lib/purchase-onboarding';
 import { useUnsavedWarning } from '@/features/admin-ui/components/use-unsaved-warning';
 import { AdminReturnLink } from './admin-return-navigation';
+import { IndustrySummary } from './moonshot-industry';
 import { PurchaseBuyerDelivery } from './purchase-buyer-delivery';
 import { PurchaseCompletionGuide } from './purchase-completion-guide';
 import './purchase-onboarding.css';
@@ -21,7 +22,7 @@ function readableError(cause: unknown, fallback: string) {
     && /[가-힣]/.test(cause.message) && !cause.message.includes('<') ? cause.message : fallback;
 }
 
-function CompletionGuidePreview({ settings }: { settings: CompletionGuideSettings }) {
+function CompletionGuidePreview({ settings, industryCohort }: { settings: CompletionGuideSettings; industryCohort?: string }) {
   let guide: CompletionGuideSettings | undefined;
   let notice = '입력한 안내가 없으면 결제 완료 화면에 이 영역이 표시되지 않습니다.';
   try {
@@ -33,7 +34,7 @@ function CompletionGuidePreview({ settings }: { settings: CompletionGuideSetting
     <summary>고객 화면 미리보기</summary>
     <p className="meta">입력 중인 안내를 보여 드립니다. 로그인 아이디는 예시입니다.</p>
     {guide && (guide.url || guide.message)
-      ? <PurchaseCompletionGuide guide={guide} loginId="student@example.com" loginMethod="이메일" preview />
+      ? <PurchaseCompletionGuide guide={guide} industryCohort={industryCohort} loginId="student@example.com" loginMethod="이메일" preview />
       : <p className="meta">{notice}</p>}
   </details>;
 }
@@ -56,6 +57,7 @@ export function PurchaseOnboardingAdmin({ productId, initialCohort }: { productI
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const industryCohort = courseTitle(cohorts.find(item => item.id === cohort))?.includes('문샷') ? cohort : undefined;
   const guideDraft = loaded && (settings.label !== original.label || settings.url !== original.url
     || (settings.message ?? '') !== (original.message ?? ''));
   useUnsavedWarning(guideDraft || deliveryDraft || pending || deliveryBusy, leaveWarning);
@@ -81,15 +83,17 @@ export function PurchaseOnboardingAdmin({ productId, initialCohort }: { productI
       const result = await response.json();
       if (!response.ok) throw Error(result.error || '설정을 불러오지 못했습니다.');
       if (!controller.signal.aborted) {
-        setSettings(result.settings || empty);
-        setOriginal(result.settings || empty);
+        const settings = result.settings || empty;
+        const draft = industryCohort && settings.message ? { ...settings, message: repeatableGuide(settings.message) } : settings;
+        setSettings(draft);
+        setOriginal(draft);
         setLoadedCohort(cohort);
       }
     }).catch(cause => {
       if (!controller.signal.aborted) setError(readableError(cause, '이 기수의 안내를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'));
     });
     return () => controller.abort();
-  }, [cohort, productId, reloadGuide]);
+  }, [cohort, productId, reloadGuide, industryCohort]);
 
   useEffect(() => {
     if (cohort && !scrolledToDelivery.current && window.location.hash === '#buyer-delivery') {
@@ -152,7 +156,7 @@ export function PurchaseOnboardingAdmin({ productId, initialCohort }: { productI
         </label>
         <label>안내 링크 주소<input type="url" value={settings.url} disabled={pending} maxLength={1800} placeholder="https://…" onChange={event => setSettings(current => ({ ...current, url: event.target.value }))} /></label>
         <p className="meta">결제가 완료되면 선택한 기수의 구매자에게 안내가 바로 표시됩니다. 링크를 등록하면 복사와 입장 버튼이 생깁니다. 메시지만 표시하려면 제목과 링크 주소를 비워 두세요.</p>
-        <CompletionGuidePreview settings={settings} />
+        <CompletionGuidePreview settings={settings} industryCohort={industryCohort} />
         {guideDraft && <p className="meta">아직 저장하지 않은 변경이 있습니다.</p>}
         <p className="meta">저장 대상: {cohorts.find(item => item.id === cohort)?.name || "선택한 기수"} · 결제 완료 화면 안내</p><button className="btn primary" type="submit" disabled={pending}>설정 저장</button>
       </form>}
@@ -165,6 +169,7 @@ export function PurchaseOnboardingAdmin({ productId, initialCohort }: { productI
         }}>다시 불러오기</button>}
       </div>}
     </section>
+    {industryCohort && loaded && <IndustrySummary key={industryCohort} cohort={industryCohort} />}
     {cohort && <PurchaseBuyerDelivery key={cohort} cohort={cohort} productId={productId}
       onDraftChange={setDeliveryDraft} onBusyChange={setDeliveryBusy} />}
   </div></main>;

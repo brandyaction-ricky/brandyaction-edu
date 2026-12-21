@@ -87,3 +87,27 @@ export function surveyRoom(value: unknown): SurveyRoom | null {
 export function telegramPath(value: unknown): TelegramPath | null {
   return value === 'existing' || value === 'new' ? value : null;
 }
+
+export const industryOptions = [
+  '미용·뷰티', '운동·건강', '음식점·카페', '식품·정육', '온라인 판매', '교육·학원',
+  '강사·코치', '인테리어·시공', '설치·수리', '병원·의료', '사진·영상', '디자인·제작',
+  '공방·클래스', '전문직·상담', '반려동물', '숙박·공간대여', '기타',
+];
+export type Industry = { category: string; detail: string };
+
+export function readIndustry(value: unknown): Industry | null {
+  if (!value || typeof value !== 'object' || !('category' in value) || !('detail' in value)) return null;
+  const { category, detail } = value;
+  if (typeof category !== 'string' || !industryOptions.includes(category) || typeof detail !== 'string'
+    || !detail.trim() || detail.trim().length > 40 || /\p{Cc}/u.test(detail)) return null;
+  return { category, detail: detail.trim() };
+}
+
+export function isMoonshotClass(course?: Record<string, unknown>) {
+  return course?.category === 'paid_class' && Number(course.list_price) > 0 && String(course.title).includes('문샷');
+}
+
+export function repeatableGuide(message?: string) {
+  return message?.replace(/(?:\(필독\)\s*)?해당 페이지 공지는 1회만 확인하실 수 있습니다[.!]?/g,
+    '마이페이지의 시작 안내에서 다시 확인할 수 있습니다.').trim();
+}
