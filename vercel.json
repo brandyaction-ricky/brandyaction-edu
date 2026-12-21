@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/edu-private-inquiry-1221": false,
       "codex/edu-community-1221": false,
       "codex/edu-feedback-pc-tip-1221": false,
       "codex/edu-industry-cohort-switch-1221": false,
