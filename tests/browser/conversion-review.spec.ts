@@ -543,13 +543,16 @@ test('announcement copies a prior period without modifying it, reloads full edit
   await page.getByRole('button',{name:'지난 기수 공지 불러오기'}).click();
   const area=page.getByLabel('복사할 공지 미리보기');
   await expect(area).toHaveValue('지난 공지');
-  await area.fill('7기 안내\n새 링크 · 날짜 변경');
+  await area.fill('[7기 안내] [라이브 시간]');
+  await expect(page.getByRole('button',{name:'빈칸 포함 공지 복사'})).toBeVisible();
+  await area.fill('[7기 안내]\n새 링크 · 날짜 변경');
+  await expect(page.getByRole('button',{name:'완성된 공지 복사'})).toBeVisible();
   const save=page.getByRole('button',{name:'moonshot-7 공지 저장'});
   await save.click();
   await expect(page.getByText(/공지를 저장했습니다. 발송하지 않았습니다/)).toBeVisible();
   await page.reload();
   await open.click();
-  await expect(area).toHaveValue('7기 안내\n새 링크 · 날짜 변경');
+  await expect(area).toHaveValue('[7기 안내]\n새 링크 · 날짜 변경');
   expect(drafts['moonshot-6'].body).toBe('지난 공지');
   drafts['moonshot-7'].version++;
   await area.fill('저장 충돌 시 유지');

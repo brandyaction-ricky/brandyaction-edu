@@ -26,6 +26,9 @@ const fields: { key: keyof RecruitmentAnnouncementFields; label: string; placeho
   { key: 'passwordUrl', label: '비밀번호 링크', placeholder: 'https://...' },
 ];
 
+// A heading like [7기 안내] is valid text. Only the template's unfilled fields block completion.
+const placeholders = recruitmentAnnouncement({ ...emptyRecruitmentAnnouncement, liveTime: '' }).match(/\[[^\]\n]+\]/g) ?? [];
+
 export function RecruitmentAnnouncement({ initialPeriod }: { initialPeriod?: string }) {
   const osOrigin = 'https://brandyaction-os.vercel.app';
   const [notice, setNotice] = useState('');
@@ -62,7 +65,7 @@ export function RecruitmentAnnouncement({ initialPeriod }: { initialPeriod?: str
   const [dirty, setDirty] = useState(false);
   const [draft, setDraft] = useState<RecruitmentAnnouncementFields>(emptyRecruitmentAnnouncement);
   const preview = edited ?? recruitmentAnnouncement(draft);
-  const incomplete = edited === null ? incompleteRecruitmentAnnouncement(draft) : /\[[^\]\n]+\]/.test(preview);
+  const incomplete = edited === null ? incompleteRecruitmentAnnouncement(draft) : placeholders.some((field) => preview.includes(field));
   async function request(mode: 'open' | 'import' | 'save') {
     if (gate.current) return;
     if (mode !== 'save' && dirty && !window.confirm('작성 중인 공지를 불러온 문구로 바꿀까요?')) return;
