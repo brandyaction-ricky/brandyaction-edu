@@ -498,12 +498,14 @@ test('recruitment links activate explicitly, show distinct channel URLs and stop
 });
 
 test('integrated workspace separates inquiry review from recruitment and removes duplicate mapping draft', async ({ page }) => {
-  await fixture(page);
+  const state = await fixture(page); state.snapshot.capabilities.can_manage_funnel = true;
   await page.goto('/admin/conversion?workspace=1');
   await expect(page.getByRole('heading', { name: '모집·문의 검토', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '모집 경로 초안 저장', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '카톡 문의 붙여넣기', exact: true })).not.toBeVisible();
-  await page.getByRole('button', { name: /문의·Jev 검토/ }).click();
+  await expect(page.getByText(/문의·Jev 검토/).first()).toBeHidden();
+  await expect(page.getByRole('heading',{name:'카톡방 공지 만들기'})).toBeVisible();
+  await page.goto('/admin/conversion?workspace=1&view=inquiries');
   await expect(page.getByRole('button', { name: '카톡 문의 붙여넣기', exact: true })).toBeVisible();
   await expect(page.getByText('초보 수강과 녹화 문의', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /모집 설정·구매·후속 안내/ }).click();
@@ -521,4 +523,41 @@ test('Jev inquiry deep link opens the review step and keeps its place in the URL
   await expect(page.locator('.conversion-main .admin-section').nth(1)).toContainText('문의 분류와 답변 초안');
   await page.getByRole('button', { name: /모집 설정·구매·후속 안내/ }).click();
   await expect(page).not.toHaveURL(/view=inquiries/);
+});
+
+test('announcement copies a prior period without modifying it, reloads full edits and protects conflicts',async({page})=>{
+  const state = await fixture(page); state.snapshot.capabilities.can_manage_funnel = true;
+  const drafts:Record<string,{period_id:string;version:number;body:string}>={'moonshot-6':{period_id:'moonshot-6',version:1,body:'지난 공지'}};
+  await page.route('**/api/conversion/announcements*',route=>{
+    if(route.request().method()==='GET') return route.fulfill({json:{draft:drafts[new URL(route.request().url()).searchParams.get('period')!]??null}});
+    const body=route.request().postDataJSON();
+    expect(body.period).toBe('moonshot-7');
+    if (body.expected_version!==(drafts[body.period]?.version??0)) return route.fulfill({status:409,json:{error:'다른 작업자가 먼저 저장했습니다.'}});
+    drafts[body.period]={period_id:body.period,version:body.expected_version+1,body:body.body};
+    return route.fulfill({json:{draft:drafts[body.period]}});
+  });
+  await page.goto('/admin/conversion?workspace=1&recruitment=moonshot-7');
+  const open=page.getByRole('button',{name:'공지 열기',exact:true});
+  await open.click();
+  await page.getByLabel('지난 모집 코드').fill('moonshot-6');
+  await page.getByRole('button',{name:'지난 기수 공지 불러오기'}).click();
+  const area=page.getByLabel('복사할 공지 미리보기');
+  await expect(area).toHaveValue('지난 공지');
+  await area.fill('[7기 안내] [라이브 시간]');
+  await expect(page.getByRole('button',{name:'빈칸 포함 공지 복사'})).toBeVisible();
+  await area.fill('[7기 안내]\n새 링크 · 날짜 변경');
+  await expect(page.getByRole('button',{name:'완성된 공지 복사'})).toBeVisible();
+  const save=page.getByRole('button',{name:'moonshot-7 공지 저장'});
+  await save.click();
+  await expect(page.getByText(/공지를 저장했습니다. 발송하지 않았습니다/)).toBeVisible();
+  await page.reload();
+  await open.click();
+  await expect(area).toHaveValue('[7기 안내]\n새 링크 · 날짜 변경');
+  expect(drafts['moonshot-6'].body).toBe('지난 공지');
+  drafts['moonshot-7'].version++;
+  await area.fill('저장 충돌 시 유지');
+  await save.click();
+  await expect(page.getByText('다른 작업자가 먼저 저장했습니다.')).toBeVisible();
+  await expect(area).toHaveValue('저장 충돌 시 유지');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

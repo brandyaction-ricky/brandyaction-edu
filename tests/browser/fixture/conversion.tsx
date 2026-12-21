@@ -4,5 +4,5 @@ import { ConversionReview } from '../../../app/ui/conversion-review';
 // the fixture HTTP server continues to reject every unmocked write.
 export function ConversionFixture() {
   const search = new URLSearchParams(location.search);
-  return <ConversionReview workspace={search.has('workspace')} initialView={search.get('view') === 'inquiries' ? 'inquiries' : 'recruitment'} userId="fixture-user" />;
+  return <ConversionReview initialPeriod={search.get("recruitment") || undefined} workspace={search.has('workspace')} initialView={search.get('view') === 'inquiries' ? 'inquiries' : 'recruitment'} userId="fixture-user" />;
 }

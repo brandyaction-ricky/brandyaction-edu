@@ -40,7 +40,7 @@ export function WebinarManagement({period,courses,cohorts,workspace=false}:{peri
  };
  return <AdminSection className="recruitment-guidance" title="무료 신청·구매 연결" description="무료 웨비나는 기수 없이 신청을 받습니다." bordered>
   {workspace&&<RecruitmentReadiness key={period} period={period} onNavigate={next=>{setView(next);stageNavigation.current?.focus({preventScroll:true});stageNavigation.current?.scrollIntoView({block:'start'});}}/>}
-  {workspace&&<div ref={stageNavigation} tabIndex={-1} className="funnel-entry" aria-label="모집 진행 단계">{[['settings','1. 신청·상품 연결'],['performance','2. 신청·구매 현황'],['broadcast','3. 방송·교육 링크'],['followup','4. 후속 안내']].map(([key,label])=><AdminButton key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{label}</AdminButton>)}</div>}
+  {workspace&&<div ref={stageNavigation} tabIndex={-1} className="funnel-entry" aria-label="모집 진행 단계"><details><summary>이전 도구</summary><AdminButton aria-pressed={view==="followup"} onClick={()=>setView("followup")}>4. 후속 안내</AdminButton></details>{[['settings','1. 신청·상품 연결'],['performance','2. 신청·구매 현황'],['broadcast','3. 방송·교육 링크']].map(([key,label])=><AdminButton key={key} aria-pressed={view===key} onClick={()=>setView(key)}>{label}</AdminButton>)}</div>}
   <div hidden={workspace&&view!=='settings'}>
   <fieldset disabled={pending||!report}>
    <legend>신청 대상 연결</legend>

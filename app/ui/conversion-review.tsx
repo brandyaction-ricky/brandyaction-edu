@@ -217,7 +217,7 @@ export function ConversionReview({ workspace = false, initialPeriod, initialView
   };
 
   return <AdminPage width="wide" template="review" className="conversion-review">
-    <AdminPageHeader title="모집·문의 검토" description={workspace ? "모집별 연결·구매 현황·후속 안내를 한곳에서 관리합니다." : "문의에 필요한 설명을 찾고, 검토한 내용을 기록합니다."} eyebrow="MARKETING" actions={<>
+    <AdminPageHeader title="모집·문의 검토" description={workspace ? "모집별 카톡방 공지와 신청·구매 현황을 관리합니다." : "문의에 필요한 설명을 찾고, 검토한 내용을 기록합니다."} eyebrow="MARKETING" actions={<>
       <AdminButton disabled={pending || loading} onClick={() => void refresh()}>새로고침</AdminButton>
       {snapshot && (!workspace || workspaceView === 'inquiries') && <>
         <AdminButton disabled={pending} onClick={() => openCase(undefined, 'native')}>사이트 문의 연결</AdminButton>
@@ -230,12 +230,12 @@ export function ConversionReview({ workspace = false, initialPeriod, initialView
     {!loading && !snapshot && <AdminEmptyState title="전환 관리 정보를 불러오지 못했습니다." action={<AdminButton onClick={() => void refresh()}>다시 불러오기</AdminButton>}>접근 권한과 기능 사용 가능 여부를 확인해 주세요.</AdminEmptyState>}
     {snapshot && <>
       {workspace ? <>
-        <div className="funnel-entry conversion-workspace-choices" aria-label="모집 운영 작업">
+        <div hidden={workspaceView !== "inquiries"}><div className="funnel-entry conversion-workspace-choices" aria-label="모집 운영 작업">
           <button type="button" className="conversion-workspace-choice" aria-pressed={workspaceView === 'recruitment'} onClick={() => showWorkspaceView('recruitment')}><strong>모집 설정·구매·후속 안내</strong><span>카톡방 연결, 신청·구매 현황, 방송과 후속 안내</span></button>
           <button type="button" className="conversion-workspace-choice" aria-pressed={workspaceView === 'inquiries'} onClick={() => showWorkspaceView('inquiries')}><strong>문의·Jev 검토</strong><span>문의 {snapshot.cases.filter(item => !item.archived_at).length}건 · 분석과 직원 답변 확인</span></button>
-        </div>
+        </div></div>
         <div hidden={workspaceView !== 'recruitment'}>
-          <p className="conversion-muted">모집 코드를 불러오면 카톡방 → 무료 신청·유료 기수 → 구매 현황 → 방송·후속 안내 순서로 확인합니다. 상품 연결은 아래 실제 모집 설정에서 한 번만 관리합니다.</p>
+          <p className="conversion-muted">모집 코드를 불러오면 카톡방 → 무료 신청·유료 기수 → 구매 현황 → 방송 링크 순서로 확인합니다. 상품 연결은 아래 실제 모집 설정에서 한 번만 관리합니다.</p>
           {snapshot.capabilities.can_manage_funnel ? <RecruitmentRoomSettings initialPeriod={initialPeriod} courses={snapshot.courses} cohorts={snapshot.cohorts} expanded /> : <p>모집 설정에는 마케팅·상품 관리 권한이 필요합니다.</p>}
         </div>
       </> : <>      <div className="funnel-entry"><AdminButton aria-expanded={showFunnel} aria-controls="recruitment-funnel-preparation" onClick={() => setShowFunnel(value => !value)}>{showFunnel ? '모집 경로 준비 닫기' : '모집 경로 준비'}</AdminButton><span className="conversion-muted">무료 교육부터 유료 구매까지 연결할 경로를 확인합니다.</span></div>
