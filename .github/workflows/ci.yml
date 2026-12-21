@@ -1282,36 +1282,55 @@ jobs:
             exit 0
           fi
 
-          if [ "$head_ref" != "codex/commerce-main-release" ]; then
-            echo "Production PRs must promote develop or use an approved scoped release branch."
-            exit 1
-          fi
-
-          changed_files="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
-          if [ -z "$changed_files" ]; then
-            echo "The Commerce release PR has no changed files."
-            exit 1
-          fi
-
-          while IFS= read -r path; do
-            case "$path" in
-              .github/workflows/ci.yml|.env.example|README.md|app/api/payments/toss/webhook/route.ts|package.json|package-lock.json|tests/toss-webhook-idempotency.test.mjs|tests/toss-webhook.test.mjs)
-                ;;
-              *)
-                echo "File is outside the Commerce release allowlist: $path"
-                exit 1
-                ;;
-            esac
-          done <<< "$changed_files"
-
-          for required in app/api/payments/toss/webhook/route.ts tests/toss-webhook.test.mjs tests/toss-webhook-idempotency.test.mjs; do
-            if ! grep -Fxq "$required" <<< "$changed_files"; then
-              echo "Required Commerce release file is missing: $required"
+          if [ "$head_ref" = "codex/edu-industry-cohort-switch-1221" ]; then
+            # PR #616 only. The merge tree must match the reviewed branch, with CI as the only follow-up.
+            expected_main=21667d7c1984c51c706aec3122a73842667d65c0
+            industry_fix=0b85bfc4199bd2eb0893297756c13bdb51a0f272
+            preview_scope=8eb0be046d726034472b9c6041ff15f8b53385ca
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.number == 616 and .pull_request.head.repo.full_name == $repo' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$industry_fix"
+            test "$(git show -s --format=%P "$industry_fix")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$industry_fix" "$preview_scope")" = "vercel.json"
+            diff -u <(printf '%s\n' app/ui/purchase-onboarding-admin.tsx tests/browser/moonshot-industry.spec.ts) <(git diff --name-only "$expected_main" "$industry_fix")
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$head_ref" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$industry_fix:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$head_ref" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified the pinned industry summary fix for PR #616."
+          else
+            if [ "$head_ref" != "codex/commerce-main-release" ]; then
+              echo "Production PRs must promote develop or use an approved scoped release branch."
               exit 1
             fi
-          done
 
-          echo "Commerce-only production release scope verified."
+            changed_files="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
+            if [ -z "$changed_files" ]; then
+              echo "The Commerce release PR has no changed files."
+              exit 1
+            fi
+
+            while IFS= read -r path; do
+              case "$path" in
+                .github/workflows/ci.yml|.env.example|README.md|app/api/payments/toss/webhook/route.ts|package.json|package-lock.json|tests/toss-webhook-idempotency.test.mjs|tests/toss-webhook.test.mjs)
+                  ;;
+                *)
+                  echo "File is outside the Commerce release allowlist: $path"
+                  exit 1
+                  ;;
+              esac
+            done <<< "$changed_files"
+
+            for required in app/api/payments/toss/webhook/route.ts tests/toss-webhook.test.mjs tests/toss-webhook-idempotency.test.mjs; do
+              if ! grep -Fxq "$required" <<< "$changed_files"; then
+                echo "Required Commerce release file is missing: $required"
+                exit 1
+              fi
+            done
+
+            echo "Commerce-only production release scope verified."
+          fi
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
