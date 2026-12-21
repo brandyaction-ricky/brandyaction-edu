@@ -36,6 +36,27 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
+          if [ "$HEAD_REF" = "codex/edu-industry-cohort-switch-1221" ]; then
+            # PR #616 only. The merge tree must match the reviewed branch, with CI as the only follow-up.
+            expected_main=21667d7c1984c51c706aec3122a73842667d65c0
+            industry_fix=0b85bfc4199bd2eb0893297756c13bdb51a0f272
+            preview_scope=8eb0be046d726034472b9c6041ff15f8b53385ca
+            first_ci=e4731f7fe34403dee9d6f9a63e38bdbdaff9fac5
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.number == 616 and .pull_request.head.repo.full_name == $repo' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$first_ci"
+            test "$(git show -s --format=%P "$first_ci")" = "$preview_scope"
+            test "$(git diff --name-only "$first_ci" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git show -s --format=%P "$preview_scope")" = "$industry_fix"
+            test "$(git show -s --format=%P "$industry_fix")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$industry_fix" "$preview_scope")" = "vercel.json"
+            diff -u <(printf '%s\n' app/ui/purchase-onboarding-admin.tsx tests/browser/moonshot-industry.spec.ts) <(git diff --name-only "$expected_main" "$industry_fix")
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$industry_fix:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified the pinned industry summary fix for PR #616."
+          else
           head_ref="$HEAD_REF"
           if [ "$head_ref" = "codex/edu-industry-1221" ]; then
             expected_main=d183fa4964aa2994bc137e25fdf850966c2897eb
@@ -1312,6 +1333,7 @@ jobs:
           done
 
           echo "Commerce-only production release scope verified."
+          fi
       - name: Setup Node
         uses: actions/setup-node@v4
         with:

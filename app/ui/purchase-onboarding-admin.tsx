@@ -169,7 +169,7 @@ export function PurchaseOnboardingAdmin({ productId, initialCohort }: { productI
         }}>다시 불러오기</button>}
       </div>}
     </section>
-    {industryCohort && loaded && <IndustrySummary key={industryCohort} cohort={industryCohort} />}
+    {industryCohort && loaded && <IndustrySummary key={'industry:' + industryCohort} cohort={industryCohort} />}
     {cohort && <PurchaseBuyerDelivery key={cohort} cohort={cohort} productId={productId}
       onDraftChange={setDeliveryDraft} onBusyChange={setDeliveryBusy} />}
   </div></main>;
