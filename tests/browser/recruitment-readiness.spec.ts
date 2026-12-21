@@ -17,6 +17,8 @@ test('saved-state inspection catches outdated room links and preserves unsaved f
     return route.fulfill({ json: reports[path.split('/').at(-1)!] || {} });
   });
   await page.goto('/webinar-admin-test?workspace=1');
+  await expect(page.getByRole('button',{name:'4. 후속 안내',exact:true})).toHaveCount(0);
+  await page.getByText('이전 도구',{exact:true}).click();
   await page.getByRole('button', { name: '4. 후속 안내', exact: true }).click();
   await page.getByRole('textbox', { name: '카톡방 공지 초안', exact: true }).fill('저장하지 않은 내 초안');
   await page.getByRole('button', { name: '저장된 준비 상태 확인', exact: true }).click();

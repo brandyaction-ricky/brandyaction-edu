@@ -8,7 +8,7 @@ import type { Section } from '@/lib/platform';
 import { adminNavigationTitles } from '@/features/admin-ui/navigation/admin-navigation';
 
 const destinations = [
-  ['conversion', '모집·문의 관리', '모집별 카톡방, 문의·Jev 검토, 구매 기록 관리'],
+  ['conversion', '모집·문의 관리', '모집별 카톡방 공지와 신청·구매 기록 관리'],
   ['landing', '광고·무료강의 결과', '광고별 방문과 신청 숫자 확인'],
   ['links', '단축 링크', '긴 주소 줄이기 · 클릭 수'],
   ['analytics', '사이트 방문 결과', '사이트 전체 방문과 클릭 확인'],
@@ -21,9 +21,9 @@ const destinations = [
 
 const guides: Record<string, { heading: string; summary: string; steps: readonly string[]; caution?: string }> = {
   conversion: {
-    heading: '모집 정보와 문의·Jev 검토를 여기서 관리해요',
-    summary: '카톡방과 구매 현황은 모집 설정에서, 고객 문의와 Jev 답변 초안은 문의 검토에서 확인해요.',
-    steps: ['문의·Jev 검토에서 카톡 문의를 붙여넣거나 사이트 문의를 연결하세요.', '문의 목록에서 한 건을 고르고 Jev 분석을 실행한 뒤 원문과 답변 초안을 함께 확인하세요.', '직원의 검토 결정을 저장하세요. 결제 여부는 주문 기록을 직접 확인한 뒤 표시하세요.'],
+    heading: '모집별 카톡방 공지와 신청 현황을 관리해요',
+    summary: '모집 코드를 선택하고 저장한 공지를 확인하세요.',
+    steps: ['모집별 공지를 작성하거나 지난 기수 공지를 불러오세요.', '날짜와 링크를 확인한 뒤 문안을 복사하세요.', '신청·구매 현황은 상품을 연결한 후 확인할 수 있어요.'],
     caution: '자동으로 나눈 결과는 참고예요. 고객에게 보낼 답변은 직원이 확인하세요.',
   },
   landing: {
@@ -98,7 +98,7 @@ export function MarketingWorkspaceNav({ current, available, search = "", prefetc
         { title: '설정', keys: ['seo', 'settings'], icon: Settings2 },
       ].filter(group => group.keys.includes(current) && group.keys.some(key => available.some(section => section.key === key))).map(group => <div key={group.title} className={`marketing-task-group${group.keys.includes(current) ? " is-current" : ""}`}><span><group.icon size={14} aria-hidden="true"/>{group.title}</span><div>{destinations.filter(([key]) => group.keys.includes(key) && available.some(section => section.key === key)).map(([key,,description]) => <Link key={key} prefetch={false} scroll={false} href={key === 'conversion' || key === 'landing' ? marketingContextHref(key, search) : '/admin/' + key} aria-current={current === key ? 'page' : undefined} title={description} onPointerEnter={event => { if (event.pointerType === "mouse") prefetchSection(key); }} onFocus={() => prefetchSection(key)}>{adminNavigationTitles[key]}<NavigationHint/></Link>)}</div></div>)}
     </nav>
-    {current === 'conversion' && <Link className="marketing-workspace-inquiry-link" href={inquiryHref} scroll={false}>문의·Jev 검토 바로가기 →</Link>}
+    {current === 'conversion' && new URLSearchParams(search).get('view') === 'inquiries' && <Link className="marketing-workspace-inquiry-link" href={inquiryHref} scroll={false}>문의·Jev 검토 바로가기 →</Link>}
     {guide && <details className="marketing-workspace-help" key={current} id="marketing-workspace-help">
       <summary><CircleHelp size={15} aria-hidden="true"/>도움말<ChevronDown size={14} aria-hidden="true"/></summary>
       <section className="marketing-workspace-guide" aria-labelledby="marketing-workspace-guide-title">
