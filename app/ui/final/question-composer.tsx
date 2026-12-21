@@ -31,7 +31,9 @@ export function RelatedAnswers({ query, context }: { query: string; context: Que
   if (query.trim().length < 2 || result?.key !== key) return null;
   return <aside className="question-related" aria-label="비슷한 질문의 답변"><b>먼저 확인해 보세요</b>{result.error ? <p role="status" className="meta">{result.error}</p> : !result.answers.length ? <p className="meta">아직 비슷한 답변이 없어요. 아래에서 질문을 등록해 주세요.</p> : result.answers.map(a => <SharedAnswerCard key={a.id} answer={a}/>)}</aside>;
 }
-export function QuestionComposer({ initialContext, initialContent = '', initialPrivate = true, initialImage, initialFile, initialCategory = 'learning', order, onCreated, quick = false, onStateChange }: { initialContext?: QuestionContext; initialContent?:string; initialPrivate?:boolean; initialImage?:ReadyQuestionImage; initialFile?:File; initialCategory?:QuestionCategory; order?: string | null; onCreated: () => void; quick?: boolean; onStateChange?: (state: { dirty: boolean; locked: boolean }) => void }) {
+export type CreatedQuestion = { id: string; category: QuestionCategory };
+
+export function QuestionComposer({ initialContext, initialContent = '', initialPrivate = true, initialImage, initialFile, initialCategory = 'learning', order, onCreated, quick = false, onStateChange }: { initialContext?: QuestionContext; initialContent?:string; initialPrivate?:boolean; initialImage?:ReadyQuestionImage; initialFile?:File; initialCategory?:QuestionCategory; order?: string | null; onCreated: (question: CreatedQuestion) => void; quick?: boolean; onStateChange?: (state: { dirty: boolean; locked: boolean }) => void }) {
   const [contexts, setContexts] = useState<QuestionContext[]>(initialContext ? [initialContext] : []), [selectedContext, setContext] = useState<QuestionContext | null>(initialContext || null);
   const [category, setCategory] = useState<QuestionCategory>(order ? 'payment' : initialCategory), [title, setTitle] = useState(order ? '주문 ' + order + ' 문의' : ''), [content, setContent] = useState(initialContent), [visibility, setVisibility] = useState<'cohort' | 'private'>(initialPrivate ? 'private' : 'cohort');
   const context = category === 'learning' ? selectedContext : null;
@@ -67,7 +69,7 @@ export function QuestionComposer({ initialContext, initialContent = '', initialP
     try {
       const result = await questionRequest<{ question: { id: string } }>('/api/platform/question-hub', retry.current);
       if (!result.question?.id) throw new Error('등록 결과를 확인하지 못했습니다.');
-      retry.current = null; setUncertain(false); setContent(''); setTitle(''); setVisibility('private'); setImage({ id: null, busy: false, draft: false }); setImageKey(v => v + 1); onCreated();
+      retry.current = null; setUncertain(false); setContent(''); setTitle(''); setVisibility('private'); setImage({ id: null, busy: false, draft: false }); setImageKey(v => v + 1); onCreated({ id: result.question.id, category });
     } catch (cause) { const e = cause as { message: string; status?: number }; const unknown = !e.status || e.status >= 500; setUncertain(unknown); if (!unknown) retry.current = null; setError(e.message); }
     finally { gate.current = false; setBusy(false); }
   }
