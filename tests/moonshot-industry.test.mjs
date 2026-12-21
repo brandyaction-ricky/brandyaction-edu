@@ -39,14 +39,14 @@ test('real migration on isolated PostgreSQL: active paid and admin grants only, 
     create role anon; create role authenticated; create role service_role bypassrls;
     create table profiles(id uuid primary key, full_name text, role text, status text, is_internal boolean, deleted_at timestamptz);
     create table courses(id uuid primary key, title text, list_price int, category text);
-    create table cohorts(id uuid primary key, course_id uuid, status text, archived_at timestamptz);
+    create table cohorts(id uuid primary key, course_id uuid, status text, archived_at timestamptz, name text);
     create table orders(id uuid primary key, user_id uuid, status text, total_amount int, is_test_order boolean, subtotal int, discount_amount int);
     create table order_items(id uuid primary key, cohort_id uuid, order_id uuid);
     create table enrollments(user_id uuid, cohort_id uuid, course_id uuid, source text, status text, order_item_id uuid, access_starts_at timestamptz, access_ends_at timestamptz, revoked_at timestamptz);
     grant select on all tables in schema public to service_role;
     insert into profiles values ('${user}','학생','student','active',false,null);
     insert into courses values ('${cohort}','AI 문샷 챌린지',1000,'paid_class');
-    insert into cohorts values ('${cohort}','${cohort}','active',null);
+    insert into cohorts values ('${cohort}','${cohort}','active',null,'6기');
     insert into orders values ('${cohort}','${user}','paid',1000,false,1000,0);
     insert into order_items values ('${cohort}','${cohort}','${cohort}');
     insert into enrollments values ('${user}','${cohort}','${cohort}','purchase','active','${cohort}',now(),null,null);

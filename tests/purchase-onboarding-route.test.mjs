@@ -125,6 +125,11 @@ test('only a paid order owner receives the guide for the ordered cohort, with le
     '@/lib/purchase-onboarding': config,
   });
   assert.deepEqual((await eligiblePurchase('buyer', orderId)).completionGuide, completionGuide);
+  rows.cohorts[0].courses = { title: 'AI 문샷 챌린지', category: 'paid_class', list_price: 1000 };
+  assert.equal((await eligiblePurchase('buyer', orderId)).industryCohort, cohortId);
+  rows.cohorts[0].courses.category = 'free';
+  assert.equal((await eligiblePurchase('buyer', orderId)).industryCohort, undefined);
+  delete rows.cohorts[0].courses;
   const messageOnly = { label: '', url: '', message: 'OT 안내를 확인해 주세요.' };
   guideRow.value = messageOnly;
   assert.deepEqual((await eligiblePurchase('buyer', orderId)).completionGuide, messageOnly);
