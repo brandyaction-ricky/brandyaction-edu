@@ -36,7 +36,24 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-industry-cohort-switch-1221" ]; then
+          if [ "$HEAD_REF" = "codex/edu-feedback-pc-tip-1221" ]; then
+            # Only the reviewed PC guidance and its browser assertion, pinned to the current base.
+            expected_main=f219b5c6cec663476a94266abeefb53340b8f864
+            feedback_patch=afc5e14de2d10b63bc968a1374cbb07a50238494
+            preview_scope=8acd02bdbfc02fd69735410630f041578c1d7e0a
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$feedback_patch"
+            test "$(git show -s --format=%P "$feedback_patch")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$feedback_patch" "$preview_scope")" = "vercel.json"
+            diff -u <(printf '%s\n' app/live-feedback/feedback-form.tsx tests/browser/live-feedback.spec.ts) <(git diff --name-only "$expected_main" "$feedback_patch")
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$feedback_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified the pinned live feedback PC guidance and test."
+          elif [ "$HEAD_REF" = "codex/edu-industry-cohort-switch-1221" ]; then
             # PR #616 only. The merge tree must match the reviewed branch, with CI as the only follow-up.
             expected_main=21667d7c1984c51c706aec3122a73842667d65c0
             industry_fix=0b85bfc4199bd2eb0893297756c13bdb51a0f272
