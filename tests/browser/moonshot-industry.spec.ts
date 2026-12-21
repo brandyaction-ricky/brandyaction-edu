@@ -115,3 +115,23 @@ test('legacy admission keeps the original order link and has no public invite', 
   await expect(page.getByRole('link', { name: '소통방 안내 열기' })).toHaveAttribute('href', '/purchase-onboarding?order=' + order);
   await expect(page.locator('.purchase-guide-url')).toHaveCount(0);
 });
+
+test('switching cohorts leaves only the selected industry summary and delivery panel', async ({ page }) => {
+  const other = '33333333-3333-4333-8333-333333333333';
+  const cohorts = [cohort, other].map((id, index) => ({ id, name: (6 - index) + '기', courses: { title: 'AI 문샷 챌린지' } }));
+  await page.route('**/api/admin/purchase-onboarding/delivery*', route => route.fulfill({ json: { buyers: [], channels: {}, templates: [], history: [] } }));
+  await page.route(/\/api\/admin\/purchase-onboarding(?:\?|$)/, route =>
+    route.fulfill({ json: route.request().url().includes('?') ? { settings: guide } : { cohorts } }));
+  await page.route('**/api/admin/moonshot-industry?*', route => route.fulfill({ json: {
+    counts: [['교육·학원', new URL(route.request().url()).searchParams.get('cohort') === cohort ? 6 : 5]], missing: [],
+  } }));
+  await page.goto('/admin/purchase-onboarding-test');
+  const picker = page.getByLabel('안내할 기수');
+  const panels = page.getByRole('region', { name: '기수별 업종 현황' });
+  for (const id of [cohort, other, cohort]) {
+    await picker.selectOption(id);
+    await expect(page.getByText(id === cohort ? /전체 6명 · 입력 6명/ : /전체 5명 · 입력 5명/)).toBeVisible();
+    await expect(panels).toHaveCount(1);
+    await expect(page.locator('#buyer-delivery')).toHaveCount(1);
+  }
+});
