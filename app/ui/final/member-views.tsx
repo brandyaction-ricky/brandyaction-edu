@@ -1,4 +1,6 @@
 "use client";
+import { PurchaseCompletionGuide } from '../purchase-completion-guide';
+import { isMoonshotClass } from '@/lib/purchase-onboarding';
 import { CurriculumEditionLink } from './curriculum-edition-link';
 import { PartnerCurriculumLink } from './partner-curriculum-link';
 import { CourseReviewButton } from "./product-reviews";
@@ -289,6 +291,11 @@ function Dashboard({
         title="마이페이지"
         description={`${user.full_name || "회원"}님, 오늘의 학습과 실행을 이어가세요.`}
       />
+      {user.role === 'student' && rows(data, 'enrollments').filter(item => item.status === 'active' && !item.revoked_at
+        && isMoonshotClass(rows(data, 'courses').find(course => course.id === item.course_id)))
+        .map(item => <PurchaseCompletionGuide key={user.id + ':' + item.id} member={user.id}
+          industryCohort={String(item.cohort_id)} cohortName={t(rows(data, 'cohorts').find(row => row.id === item.cohort_id), 'name')}
+          guide={{ label: '문샷 수강 안내', url: '' }} />)}
       <div className="member-focus-grid">
         {graduate && e ? <section className="member-learning-intro"><h2>{t(c, 'title')}</h2><p className="meta">{t(cohort, 'name')} · 졸업생</p><AlumniResume data={data} enrollment={e} lessons={lessons}/></section> : blockLearningEnabled && e ? <section className="member-learning-intro" id="learning-start" tabIndex={-1}><div className="member-journey-head"><div><span className="member-journey-eyebrow">나의 학습</span><h2>{t(c, "title")}</h2><p className="meta">{t(cohort, "name")} · 현재 공개된 학습을 이어가세요.</p></div>{primaryOverview?.status === 'ready' && <Link className="btn primary" href={'/learn/' + e.id + (upcomingLesson ? '/' + upcomingLesson.id : '')}>{upcomingLesson ? '이어서 학습하기' : '공개된 학습 보기'} <ArrowRight /></Link>}</div><div className="member-next-lesson"><span>다음 학습</span><b>{upcomingLesson ? `${nextAvailableItem?.day ? `DAY ${nextAvailableItem.day} · ` : ''}${t(upcomingLesson, 'title')}` : lessons.length && complete.length === lessons.length ? '현재 공개된 학습을 완료했습니다.' : lessons.length ? '다음 학습을 기다리고 있습니다.' : '공개된 학습을 준비하고 있습니다.'}</b></div>
           {hasProgress && <a className="member-progress-jump" href="#learning-progress">주차별 진도와 수업 보기 <ChevronRight aria-hidden="true" size={18}/></a>}

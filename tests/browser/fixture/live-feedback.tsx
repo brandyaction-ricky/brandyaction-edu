@@ -31,10 +31,11 @@ export function LiveFixture() {
     const type = params.get('member');
     const role = type === 'admin' || type === 'staff' ? type : 'student';
     const user = { id: 'member', full_name: '검수 수강생', role, email: 'test@example.test', phone: null };
+    const cohortId = params.has('industry') ? '22222222-2222-4222-8222-222222222222' : 'cohort';
     const data = {
-      courses: [{ id: 'course', title: '검수 과정', category: params.get('member') === 'free' ? 'free' : 'paid_class' }],
-      cohorts: [{ id: 'cohort', course_id: 'course', status: type === 'graduate' || type === 'expired' ? 'completed' : 'active' }],
-      enrollments: role !== 'student' ? [] : [{ id: 'enrollment', user_id: user.id, course_id: 'course', cohort_id: 'cohort', status: type === 'expired' ? 'expired' : 'active' }],
+      courses: [{ id: 'course', title: params.has('industry') ? 'AI 문샷 챌린지' : '검수 과정', list_price: 1000, category: params.get('member') === 'free' ? 'free' : 'paid_class' }],
+      cohorts: [{ id: cohortId, course_id: 'course', name: params.has('industry') ? '6기' : '', status: type === 'graduate' || type === 'expired' ? 'completed' : 'active' }],
+      enrollments: role !== 'student' ? [] : [{ id: 'enrollment', user_id: user.id, course_id: 'course', cohort_id: cohortId, status: type === 'expired' ? 'expired' : 'active' }],
     };
     return <div className="edu-front"><MemberViews user={user} section={params.get('section') || 'dashboard'}
       data={data} pending={false} send={async () => ({})} logout={async () => {}} /></div>;
