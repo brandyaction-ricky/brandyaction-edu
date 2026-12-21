@@ -36,7 +36,25 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-private-inquiry-1221" ]; then
+          if [ "$HEAD_REF" = "codex/edu-recruit-process-1221" ]; then
+            # Recruitment announcement workspace and its sole migration, pinned to the current base.
+            expected_main=7ce5fee7e66f320189797f69b0175f009aeaed1d
+            recruitment_patch=00f1a7bdbd7b9dea2178875122121e1935615e54
+            preview_scope=062eac2a63b067b1db1a6ced88ff6ea5aab1ae42
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$recruitment_patch"
+            git merge-base --is-ancestor "$expected_main" "$recruitment_patch"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$recruitment_patch" "$preview_scope")" = "vercel.json"
+            test "$(git diff --name-only "$expected_main" "$recruitment_patch" -- supabase)" = "supabase/migrations/20261221122000_recruitment_announcements.sql"
+            test "$(git diff --name-only "$expected_main" "$recruitment_patch" | sha256sum | cut -d ' ' -f 1)" = "0e26246bdba2b8bbed6b8503b9847e7547847c22275d80eaf0bd80e01f1c4f1e"
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$recruitment_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified pinned recruitment editor, tests and single migration."
+          elif [ "$HEAD_REF" = "codex/edu-private-inquiry-1221" ]; then
             # Private inquiry routing and its browser assertions, pinned to the current base.
             expected_main=37749f27dfca262b15a91603436c8e6873e448f7
             inquiry_patch=9a2c22497ee1ee0a4e9a9518a23032e34bbaf3ca
