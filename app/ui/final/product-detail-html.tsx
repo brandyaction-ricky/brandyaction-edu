@@ -3,6 +3,7 @@ import { createElement, memo, useEffect, useMemo, useRef, useState, type ReactNo
 import { parseProductHtml, type ProductHtmlNode } from '@/lib/product-metadata';
 import { buildProductDocument, storedProductDocumentPath, validateStoredProductDocument, MAX_STORED_PRODUCT_DOCUMENT_BYTES } from '@/lib/product-html-document';
 import { conversionUrl, PRODUCT_CTA_EVENT } from '@/lib/product-conversion';
+import { enhanceProductMotion } from '@/lib/product-html-motion';
 
 function ProductDocumentFrame({ source, ctaUrl, ctaDeadline }: { source: string; ctaUrl: string; ctaDeadline?: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
@@ -64,6 +65,15 @@ function ProductDocumentFrame({ source, ctaUrl, ctaDeadline }: { source: string;
     attach();
     return () => { frame.removeEventListener('load', attach); detach(); };
   }, [srcDoc, ctaUrl, ctaDeadline]);
+  // Kept apart from the CTA effect: a changed sale state must not replay the page's scroll effects.
+  useEffect(() => {
+    const frame = ref.current;
+    if (!frame) return;
+    let stop = enhanceProductMotion(frame);
+    const start = () => { stop(); stop = enhanceProductMotion(frame); };
+    frame.addEventListener('load', start);
+    return () => { frame.removeEventListener('load', start); stop(); };
+  }, [srcDoc]);
   return <iframe ref={ref} title="상품 HTML 상세페이지" sandbox="allow-same-origin" referrerPolicy="no-referrer" srcDoc={srcDoc} style={{ display: 'block', width: '100%', height: 640, border: 0 }} />;
 }
 
