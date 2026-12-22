@@ -179,6 +179,7 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
         </label>
       </fieldset>
       <p>신청해 주신 내용은 라이브에서 피드백해 드려요. 참여가 어려우시면 녹화본으로 확인하실 수 있어요.</p>
+      <p>녹화본은 유료 수강생과 졸업생에게 공개됩니다.</p>
       {error && <p role="alert">{error}</p>}
       {preview ? <button className={styles.primary} type="button" disabled>미리보기에서는 신청할 수 없어요</button> :
         <button className={styles.primary} type="submit" disabled={pending}>

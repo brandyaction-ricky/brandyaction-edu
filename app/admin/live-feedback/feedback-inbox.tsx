@@ -2,7 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, ExternalLink, Eye, EyeOff, Mail, ShieldCheck } from 'lucide-react';
-import { AdminPageHeader, AdminLinkButton } from '@/features/admin-ui';
+import { Recordings } from './recordings';
+import { AdminPageHeader, AdminLinkButton, AdminTabs } from '@/features/admin-ui';
 import { feedbackAudience, feedbackConsentVersion, feedbackPermissions, legacyFeedbackPermissions, validFeedbackLink } from '@/lib/live-feedback';
 import styles from './inbox.module.css';
 
@@ -86,6 +87,7 @@ function Application({ entry }: { entry: FeedbackEntry }) {
 }
 
 export function FeedbackInbox({ entries: items, page, hasNext = false }: { entries: FeedbackEntry[] | null; page: number; hasNext?: boolean }) {
+  const [tab, setTab] = useState('applications');
   const [selected, setSelected] = useState<string | null>(null);
   const lastButton = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -115,6 +117,8 @@ export function FeedbackInbox({ entries: items, page, hasNext = false }: { entri
           <AdminLinkButton href="/admin/customers"><ArrowLeft size={16} aria-hidden />회원 관리</AdminLinkButton>
           <AdminLinkButton href="/live-feedback" target="_blank" rel="noopener noreferrer">신청서 미리보기 <ExternalLink size={16} aria-hidden /></AdminLinkButton>
         </>} />
+      <AdminTabs label="피드백 라이브" items={[{ value: 'applications', label: '신청 내역' }, { value: 'recordings', label: '녹화본' }]} value={tab} onChange={setTab}>
+        {key => key !== tab ? null : key === 'recordings' ? <Recordings /> : <>
       {!items ? <p role="alert">신청 내역을 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.</p> :
         !active ? <p>이 페이지에 신청 내역이 없습니다.</p> :
         <div className={styles.split} data-open={selected === entryKey(active)}>
@@ -142,6 +146,8 @@ export function FeedbackInbox({ entries: items, page, hasNext = false }: { entri
         {page}페이지
         {hasNext && <AdminLinkButton href={'/admin/live-feedback?page=' + (page + 1)}>다음</AdminLinkButton>}
       </nav>}
+        </>}
+      </AdminTabs>
     </div>
   </main>;
 }

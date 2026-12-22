@@ -1,0 +1,37 @@
+.grid { overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); display: grid; margin: 20px 0; gap: 24px; align-items: start; }
+.grid[data-editing=true] { grid-template-columns: minmax(0, 1fr) minmax(360px, .95fr); }
+.grid h2, .grid h3, .grid p { margin: 0; }
+.grid h2 { font-size: 21px; }
+.grid h3 { min-width: 0; font-size: 17px; }
+.grid .list button, .grid .form button { min-height: 44px; }
+.grid p { color: #535c6d; }
+.grid p[role=alert] { color: #ae1729; }
+.head, .actions, .duration { display: flex; align-items: center; gap: 8px; }
+.actions { flex-wrap: wrap; }
+.head { justify-content: space-between; gap: 16px; }
+.head button, .badge { flex-shrink: 0; }
+.list, .editor { min-width: 0; scroll-margin-top: 24px; }
+.list { grid-template-columns: minmax(0, 1fr); display: grid; gap: 12px; }
+.row, .form, .empty { background: white; border: 1px solid #dce1e8; border-radius: 12px; padding: 20px; }
+.row[data-active=true] { border-color: #bf2430; }
+.row .meta { color: #6a7280; font-size: 14px; margin: 6px 0 14px; }
+.badge { color: #505864; background: #eff1f4; font-size: 13px; font-weight: 650; padding: 3px 9px; border-radius: 6px; }
+.badge[data-live=true], .grid .success { color: #006445; background: #e3f6ef; }
+.grid .success { padding: 10px 14px; border-radius: 8px; }
+.form fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+.form .inputs { display: grid; gap: 16px; margin-top: 20px; }
+.inputs legend { font-weight: 650; font-size: 14px; padding: 0; margin-bottom: 6px; }
+.actions > label { border: 1px solid #dbe1e8; padding: 10px; border-radius: 8px; display: flex; align-items: center; gap: 6px; font-size: 14px; min-height: 44px; cursor: pointer; }
+.actions > label:has(:checked) { border-color: #bd2130; background: #fff6f7; }
+.inputs input { accent-color: #bd2130; }
+.inputs .duration > * { width: 84px; }
+.inputs .actions button[type=submit] { flex: 1; }
+.confirm { border-radius: 8px; padding: 14px; background: #fff5e3; }
+.check { color: #184b7c; display: inline-flex; align-items: center; gap: 6px; width: fit-content; }
+@media(max-width: 840px) {
+  .grid[data-editing=true] { grid-template-columns: minmax(0, 1fr); }
+  .editor { grid-row: 1; }
+  .grid[data-editing=true] .list { display: none; }
+  .row, .form { padding: 16px; }
+  .inputs input:not([type=checkbox],[type=radio]) { font-size: 16px; min-width: 0; }
+}

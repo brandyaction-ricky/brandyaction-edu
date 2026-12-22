@@ -235,3 +235,145 @@ test('route saves choices once, rejects direct client reads and deletes on auth 
     assert.equal((await db.query(sql)).rows.length, 0);
   } finally { await db.close(); }
 });
+
+const replayRules = load('lib/feedback-replays.ts');
+const clip = {
+  action: 'create', title: '첫 화면', live_date: '2026-12-20', topic: '전환',
+  video_url: 'https://youtu.be/M7lc1UVf-VE', minutes: null, reviewed: true, published: true,
+};
+function replayClient(user, rows, db, manage = false) {
+  const api = load('app/api/live-feedback/replays/route.ts', {
+    '@/lib/server-auth': { getAuthenticatedUser: async () => user },
+    '@/lib/operator-permissions': { getOperatorUser: async (scope, account) =>
+      scope === 'members' && account === user && manage ? user : null },
+    '@/lib/supabase/admin': { createAdminClient: () => db },
+    '@/lib/live-feedback-server': enrollmentReader(rows),
+    '@/lib/feedback-replays': replayRules,
+  });
+  const endpoint = 'https://edu.test/api/live-feedback/replays';
+  return {
+    get: (mode = 'list') => api.GET(new Request(endpoint + '?mode=' + mode)),
+    post: (body, origin = 'https://edu.test') => api.POST(new Request(endpoint, {
+      method: 'POST', headers: { origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })),
+  };
+}
+
+test('replays preserve private video identifiers and reject unrelated embeds or invalid metadata', () => {
+  const { replayVideo, replayFields } = replayRules;
+  for (const path of ['youtu.be/M7lc1UVf-VE?si=test', 'www.youtube.com/watch?v=M7lc1UVf-VE', 'youtube.com/live/M7lc1UVf-VE']) {
+    assert.match(replayVideo('https://' + path).src, /youtube-nocookie\.com\/embed\/M7lc1UVf-VE\?autoplay=1/);
+  }
+  for (const path of ['vimeo.com/1234/abc123', 'player.vimeo.com/video/1234?h=abc123'])
+    assert.match(replayVideo('https://' + path).src, /video\/1234\?h=abc123&autoplay=1/);
+  const zoom = 'https://us02web.zoom.us/rec/play/demo?pwd=example';
+  assert.deepEqual(replayVideo(zoom), { provider: '줌', src: zoom });
+  for (const link of ['http://youtu.be/M7lc1UVf-VE', 'https:youtu.be/M7lc1UVf-VE', 'https://youtu.be.other.test/M7lc1UVf-VE',
+    'https://user@vimeo.com/123', 'https://zoom.us/j/123', 'https://vimeo.com/channels', 'https://youtu.be/short'])
+    assert.equal(replayVideo(link), null);
+  for (const bad of [{ live_date: '2026-02-29' }, { title: ' ' }, { topic: 'a'.repeat(201) }, { minutes: 0 },
+    { minutes: 6000 }, { minutes: 0.1 }, { published: 'true' }, { reviewed: 'true' }])
+    assert.equal(typeof replayFields({ ...clip, ...bad }), 'string');
+});
+
+test('replay endpoints never return recordings to guests, free, refunded or revoked members', async () => {
+  for (const mode of ['list', 'latest', 'manage']) {
+    assert.equal((await replayClient(null, []).get(mode)).status, 401);
+    for (const change of [{ courses: { id: 'paid', category: 'free' } }, { status: 'refunded' },
+      { revoked_at: '2026-01-01' }, { cohorts: { ...enrollment.cohorts, status: 'cancelled' } }]) {
+      const result = await replayClient(member, [{ ...enrollment, ...change }]).get(mode);
+      assert.equal(result.status, 403);
+      assert.deepEqual(Object.keys(await result.json()), ['error']);
+    }
+  }
+  for (const user of [member, { ...member, role: 'staff' }]) {
+    const api = replayClient(user, [enrollment]);
+    assert.equal((await api.get('manage')).status, 403);
+    assert.equal((await api.post(clip)).status, 403);
+  }
+});
+
+// Minimal PostgREST adapter for exercising the actual route against local PostgreSQL.
+function replayDb(pg) {
+  return { from(table) {
+    assert.equal(table, 'edu_live_feedback_replays');
+    const params = [], filters = [], order = [];
+    const param = value => '$' + params.push(value);
+    let columns, mutation;
+    return {
+      select(value) { columns = value; return this; },
+      eq(key, value) { filters.push(key + '=' + param(value)); return this; },
+      order(key, { ascending }) { order.push(key + (ascending ? ' asc' : ' desc')); return this; },
+      async range(start, end) {
+        const sql = 'select ' + columns + ' from ' + table + (filters.length ? ' where ' + filters.join(' and ') : '')
+          + ' order by ' + order.join(',') + ' limit ' + (end - start + 1) + ' offset ' + start;
+        return { data: (await pg.query(sql, params)).rows };
+      },
+      insert(row) {
+        mutation = 'insert into ' + table + '(' + Object.keys(row).join(',') + ') values (' + Object.values(row).map(param).join(',') + ')';
+        return this;
+      },
+      update(row) {
+        mutation = 'update ' + table + ' set ' + Object.entries(row).map(([key,value]) => key + '=' + param(value)).join(',');
+        return this;
+      },
+      delete() { mutation = 'delete from ' + table; return this; },
+      async maybeSingle() {
+        const sql = mutation + (filters.length ? ' where ' + filters.join(' and ') : '') + ' returning ' + columns;
+        return { data: (await pg.query(sql, params)).rows[0] };
+      },
+    };
+  } };
+}
+
+test('replay migration and API protect publication, ordering, visibility and concurrent edits', async t => {
+  const pg = new PGlite();
+  t.after(() => pg.close());
+  await pg.exec('create role anon; create role authenticated; create role service_role bypassrls;');
+  await pg.exec(readFileSync('supabase/migrations/20261222062207_live_feedback_replays.sql', 'utf8'));
+  for (const role of ['anon','authenticated']) {
+    await pg.exec('set role ' + role);
+    await assert.rejects(pg.query('select * from edu_live_feedback_replays'), { code: '42501' });
+    await pg.exec('reset role');
+  }
+  await pg.exec('set role service_role');
+  await assert.rejects(pg.query("insert into edu_live_feedback_replays(title, live_date, video_url, published) values ('x',current_date,'https://example.test',true)"), { code: '23514' });
+  const db = replayDb(pg);
+  const manager = replayClient({ id: randomUUID(), role: 'staff' }, [], db, true);
+  const student = replayClient(member, [enrollment], db);
+  const graduate = replayClient(member, [expired], db);
+  const items = async (client, mode) => {
+    const result = await client.get(mode);
+    assert.equal(result.status, 200);
+    assert.match(result.headers.get('cache-control'), /no-store/);
+    return (await result.json()).items;
+  };
+  assert.equal((await manager.post(clip, 'https://elsewhere.test')).status, 403);
+  assert.equal((await manager.post({ ...clip, reviewed: false })).status, 400);
+  assert.equal((await manager.post({ ...clip, video_url: 'https://other.test' })).status, 400);
+  assert.equal((await manager.post({ ...clip, published: false, reviewed: false })).status, 200);
+  assert.deepEqual(await items(student), []);
+  const [draft] = await items(manager, 'manage');
+  const publish = { ...clip, id: draft.id, revision: draft.revision, action: 'update' };
+  assert.equal((await manager.post({ ...publish, reviewed: false })).status, 400);
+  assert.equal((await manager.post(publish)).status, 200);
+  assert.equal((await manager.post(publish)).status, 409);
+  assert.equal((await manager.post({ ...clip, live_date: '2026-09-01', title: '과거 영상' })).status, 200);
+  for (const user of [student, graduate]) {
+    const latest = await items(user, 'latest');
+    assert.equal(latest.length, 1);
+    assert.equal(latest[0].title, clip.title);
+    assert.equal('video_url' in latest[0], false);
+    const rows = await items(user);
+    assert.deepEqual(rows.map(row => row.title), [clip.title, '과거 영상']);
+    assert.equal(rows[0].video_url, clip.video_url);
+    assert.equal('reviewed_by' in rows[0] || 'revision' in rows[0], false);
+  }
+  const [live] = await items(manager, 'manage');
+  assert.equal((await manager.post({ ...live, action: 'hide' })).status, 200);
+  assert.equal((await manager.post({ ...live, action: 'delete' })).status, 409);
+  assert.equal((await items(student, 'latest'))[0].title, '과거 영상');
+  const [, older] = await items(manager, 'manage');
+  assert.equal((await manager.post({ ...older, action: 'delete' })).status, 200);
+  assert.deepEqual(await items(graduate), []);
+});

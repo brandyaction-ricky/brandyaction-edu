@@ -36,7 +36,25 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-question-export-1222" ]; then
+          if [ "$HEAD_REF" = "codex/edu-feedback-replays-1222" ]; then
+            # Feedback replay library and its sole migration, pinned to the current base.
+            expected_main=7c274527f77cf479b728ceeaad451ac2ca56e938
+            replay_patch=891dca7b8e91e29feb38d5c47ac7c3c3828b84cb
+            preview_scope=1779945708a078f2531a63c9fea82bfb53226d22
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$replay_patch"
+            git merge-base --is-ancestor "$expected_main" "$replay_patch"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$replay_patch" "$preview_scope")" = "vercel.json"
+            test "$(git diff --name-only "$expected_main" "$replay_patch" -- supabase)" = "supabase/migrations/20261222062207_live_feedback_replays.sql"
+            test "$(git diff --name-only "$expected_main" "$replay_patch" | sha256sum | cut -d ' ' -f 1)" = "7a9abc6e3a7bfbf4971f97a83fbdec2ddcd8365167fe2a5e6fbdb8dcb39ed661"
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$replay_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified pinned feedback replays, tests and single migration."
+          elif [ "$HEAD_REF" = "codex/edu-question-export-1222" ]; then
             # One read-only server route for the company OS and its test. No migration.
             expected_main=62557f0b9b5a27e2434dcd59d50dc976964fca14
             export_patch=91cb91818c9649f525a4a251a81cdcacf3171e6b
