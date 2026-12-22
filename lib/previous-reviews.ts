@@ -13,8 +13,20 @@ export type PreviousReview = {
   hidden?: boolean;
 };
 
+// Keep Korean particles after the domain and punctuation around the contact intact.
+const email = /(?<![\w.%+-])[\w.%+-]+@(?:[\w가-힣-]+\.)+(?:[a-z]{2,}|한국)/gi;
+// Include 050 virtual numbers, parenthesized area/exchange codes and mobile keyboard dashes.
+const area = /(?:1[016789]|2|50\d|[3-6]\d|70)/.source;
+const separator = /[\s.\u2010-\u2015\u2212-]/.source;
+const country = String.raw`\+82${separator}?(?:\(0\)|0)?${separator}?`;
+const prefix = String.raw`(?:\(0${area}\)|(?:0|${country})${area}\)?)`;
+const phone = new RegExp(
+  String.raw`(?<!\d)${prefix}${separator}{0,3}(?:\(\d{3,4}\)|\d{3,4})${separator}{0,3}\d{4}(?!\d)`,
+  'g',
+);
+
 export function maskReviewContacts(text: string) {
   return text
-    .replace(/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/gi, '[이메일 비공개]')
-    .replace(/(?<!\d)(?:0|\+82[ .-]?(?:\(0\)|0)?[ .-]?)(?:1[016789]|2|[3-6]\d|70)[\s.)-]{0,3}\d{3,4}[\s.-]{0,3}\d{4}(?!\d)/g, '[전화번호 비공개]');
+    .replace(email, '[이메일 비공개]')
+    .replace(phone, '[전화번호 비공개]');
 }

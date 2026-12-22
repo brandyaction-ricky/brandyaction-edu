@@ -6,7 +6,7 @@ import sharp from 'sharp';
 
 const actor = '11111111-1111-4111-8111-111111111111';
 const base = 'https://test.invalid';
-function harness({ signedIn = true, enabled = true, boards = [], support = null } = {}) {
+function harness({ signedIn = true, enabled = true, boards = [], support = null, feed = null } = {}) {
   const env = {
     NEXT_PUBLIC_EDU_COMMUNITY_ENABLED: String(enabled),
     NEXT_PUBLIC_EDU_QUESTION_HUB_ENABLED: 'true',
@@ -37,6 +37,7 @@ function harness({ signedIn = true, enabled = true, boards = [], support = null 
     rpc: async (name, args) => {
       calls.push([name, args]);
       if (name === 'edu_forum_access') return { data: boards };
+      if (name === 'edu_forum_read' && args.p_input.mode === 'feed') return { data: feed };
       if (name === 'edu_read_cohort_questions')
         return {
           data: {
@@ -111,15 +112,32 @@ test('forum is off by default and requires a session, same origin and admin chec
 });
 test('writes use the session ID and mask email and phone before storage', async () => {
   const { calls, community } = harness();
-  for (const action of ['comment', 'create']) {
+  for (const action of ['comment', 'create', 'edit']) {
     const response = await community.POST(
-      request({ action, body: '문의 test@example.org 010-1234-5678', p_actor: 'not-me' }),
+      request({ action, body: '문의 test@example.org 010-1234-5678 0507-1234-5678', p_actor: 'not-me' }),
     );
     assert.equal(response.status, 200);
     const { p_actor, p_input } = calls.at(-1)[1];
     assert.equal(p_actor, actor);
-    assert.equal(p_input.body, '문의 [이메일 비공개] [전화번호 비공개]');
+    assert.equal(p_input.body, '문의 [이메일 비공개] [전화번호 비공개] [전화번호 비공개]');
   }
+});
+test('forum feed masks old posts and nested comments without writing back to storage', async () => {
+  const post = {
+    id: actor, title: '문의 0507-1234-5678', body: 'qa@예시.kr',
+    comments: [{ id: actor, body: '전화 010(1234)5678' }], photoCount: 1,
+  };
+  const { calls, community } = harness({ feed: { posts: [post], more: false } });
+  for (const suffix of ['', '&post=' + actor]) {
+    const response = await community.GET(new Request(base + '/api/community?mode=feed&board=meetup' + suffix));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      posts: [{ id: actor, title: '문의 [전화번호 비공개]', body: '[이메일 비공개]',
+        comments: [{ id: actor, body: '전화 [전화번호 비공개]' }], photoCount: 1 }], more: false,
+    });
+  }
+  assert.equal(post.comments[0].body, '전화 010(1234)5678');
+  assert.deepEqual(calls.map(([name]) => name), ['edu_forum_read', 'edu_forum_read']);
 });
 test('old question URLs and titles are gated, while private support stays accessible', async () => {
   const { calls, hub, access } = harness();

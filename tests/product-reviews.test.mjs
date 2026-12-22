@@ -29,6 +29,16 @@ test('public reviews paginate, aggregate beyond row cap, exclude pending/other c
   assert.deepEqual(db.calls.filter(c=>c.columns==='rating').map(c=>[c.start,c.end]),[[0,999],[1000,1999]]);
   assert.equal((await readPublishedProductReviews(db,course,101)).hasMore,false);
 });
+test('regular and featured review responses hide contacts without changing the stored review', async () => {
+  const body = '문의 0507-1234-5678 또는 help@예시.kr';
+  const review = { id: 'a', course_id: course, status: 'published', rating: 5, is_featured: true, body };
+  const db = database({ courses: [{ id: course, status: 'published' }], reviews: [review] });
+  const result = await readPublishedProductReviews(db, course, 1);
+  for (const group of [result.rows, result.featured]) {
+    assert.equal(group[0].body, '문의 [전화번호 비공개] 또는 [이메일 비공개]');
+  }
+  assert.equal(review.body, body);
+});
 test('unpublished/archived products do not reveal reviews and database failures do not become empty success', async () => {
   for(const row of [{id:course,status:'draft'},{id:course,status:'published',archived_at:'2026-11-01'}]) await assert.rejects(readPublishedProductReviews(database({courses:[row]}),course,1),e=>e.status===404);
   await assert.rejects(readPublishedProductReviews(database({courses:[{id:course,status:'published'}]},'reviews'),course,1));
