@@ -36,7 +36,24 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-recruit-process-1221" ]; then
+          if [ "$HEAD_REF" = "codex/edu-question-export-1222" ]; then
+            # One read-only server route for the company OS and its test. No migration.
+            expected_main=62557f0b9b5a27e2434dcd59d50dc976964fca14
+            export_patch=91cb91818c9649f525a4a251a81cdcacf3171e6b
+            preview_scope=9e42c8dbe68a072e87ac74086b5c87bd1ff9ff90
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$export_patch"
+            test "$(git show -s --format=%P "$export_patch")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$export_patch" "$preview_scope")" = "vercel.json"
+            diff -u <(printf '%s\n' app/api/integrations/brandy-os/questions/route.ts lib/question-export.ts tests/question-export.test.mjs) <(git diff --name-only "$expected_main" "$export_patch")
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$export_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified the pinned question export route and test."
+          elif [ "$HEAD_REF" = "codex/edu-recruit-process-1221" ]; then
             # Recruitment announcement workspace and its sole migration, pinned to the current base.
             expected_main=7ce5fee7e66f320189797f69b0175f009aeaed1d
             recruitment_patch=00f1a7bdbd7b9dea2178875122121e1935615e54
