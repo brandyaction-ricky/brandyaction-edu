@@ -15,7 +15,7 @@ export function onboardingGuideTitle(guide: OnboardingGuide, config: ArrivalConf
 
 const instructorStats = [
   {value:'13년', label:'광고 집행'},
-  {value:'250억', label:'누적 광고비'},
+  {value:'260억', label:'누적 광고비'},
   {value:'1,000명+', label:'누적 수강생'},
   {value:'3.6만', label:'SNS 팔로워'},
 ] as const;

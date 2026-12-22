@@ -20,6 +20,7 @@ test('announcement replaces recurring dates and materials without retaining old 
   assert.match(result, /셋째 혜택/);
   assert.match(result, /https:\/\/example\.test\/password/);
   assert.doesNotMatch(result, /9\/28|edu\.brandyaction\.com/);
+  assert.match(result, /광고비 260억 사용한 지식 적용법/);
 });
 
 test('empty fields are visible placeholders before copying', () => {

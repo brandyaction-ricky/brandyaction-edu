@@ -18,6 +18,8 @@ test('editable defaults preserve the examples and all four working requests', ()
   assert.deepEqual(validated, config.DEFAULT_ARRIVAL);
   assert.notEqual(validated.audiences.business.example, config.DEFAULT_ARRIVAL.audiences.business.example);
   assert.equal(validated.instructorName, '퇴사선배 윤익 · 브랜디액션 팀');
+  assert.match(validated.instructorIntro, /^13년 동안 260억의 광고비/);
+  assert.ok(config.LIVE_AGENDA.includes('광고비 260억을 쓰며 쌓은 판단 기준을 AI에 적용하는 법'));
   assert.equal(validated.startsAt, '2026-12-07T21:00:00+09:00');
   assert.equal(validated.endsAt, null);
   assert.equal(validated.videoUrl, '');
