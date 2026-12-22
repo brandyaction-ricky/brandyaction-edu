@@ -36,7 +36,24 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-recruit-process-1221" ]; then
+          if [ "$HEAD_REF" = "codex/edu-question-export-1222" ]; then
+            # One read-only server route for the company OS and its test. No migration.
+            expected_main=62557f0b9b5a27e2434dcd59d50dc976964fca14
+            export_patch=91cb91818c9649f525a4a251a81cdcacf3171e6b
+            preview_scope=9e42c8dbe68a072e87ac74086b5c87bd1ff9ff90
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$export_patch"
+            test "$(git show -s --format=%P "$export_patch")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$export_patch" "$preview_scope")" = "vercel.json"
+            diff -u <(printf '%s\n' app/api/integrations/brandy-os/questions/route.ts lib/question-export.ts tests/question-export.test.mjs) <(git diff --name-only "$expected_main" "$export_patch")
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$export_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified the pinned question export route and test."
+          elif [ "$HEAD_REF" = "codex/edu-recruit-process-1221" ]; then
             # Recruitment announcement workspace and its sole migration, pinned to the current base.
             expected_main=7ce5fee7e66f320189797f69b0175f009aeaed1d
             recruitment_patch=00f1a7bdbd7b9dea2178875122121e1935615e54
@@ -56,20 +73,25 @@ jobs:
             echo "Verified pinned recruitment editor, tests and single migration."
           elif [ "$HEAD_REF" = "codex/edu-contact-mask-1222" ]; then
             # Only the pinned review/forum masking patch, its tests and branch isolation.
-            expected_main=62557f0b9b5a27e2434dcd59d50dc976964fca14
+            expected_main=876213777abbba5738a4a21b0d45a3e657a636d0
+            approved_head=03af11a4bc363c513620d515c137ec1cc02c65b4
+            patch_base=62557f0b9b5a27e2434dcd59d50dc976964fca14
             masking_patch=c0cdbec7cbda6ca6ad1deedca472b1249f78f5a9
             preview_scope=293377cad3cb6d3d8b0740113b89d093fe33aaa6
             jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
             test "$(git rev-parse HEAD^1)" = "$expected_main"
-            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P HEAD^2)" = "$approved_head $expected_main"
+            test "$(git show -s --format=%P "$approved_head")" = "$preview_scope"
             test "$(git show -s --format=%P "$preview_scope")" = "$masking_patch"
-            test "$(git show -s --format=%P "$masking_patch")" = "$expected_main"
+            test "$(git show -s --format=%P "$masking_patch")" = "$patch_base"
             git diff --exit-code HEAD^2 HEAD
-            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$preview_scope" "$approved_head")" = ".github/workflows/ci.yml"
+            diff -u <(git diff --name-only "$patch_base" "$approved_head") <(git diff --name-only "$expected_main" HEAD)
+            git diff --exit-code "$approved_head" HEAD -- app/api/community/route.ts lib/previous-reviews.ts tests/edu-community-route.test.mjs tests/previous-reviews.test.mjs tests/product-reviews.test.mjs
             test "$(git diff --name-only "$masking_patch" "$preview_scope")" = "vercel.json"
-            diff -u <(printf '%s\n' app/api/community/route.ts lib/previous-reviews.ts tests/edu-community-route.test.mjs tests/previous-reviews.test.mjs tests/product-reviews.test.mjs) <(git diff --name-only "$expected_main" "$masking_patch")
-            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
-            diff -u <(git show "$masking_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            diff -u <(printf '%s\n' app/api/community/route.ts lib/previous-reviews.ts tests/edu-community-route.test.mjs tests/previous-reviews.test.mjs tests/product-reviews.test.mjs) <(git diff --name-only "$patch_base" "$masking_patch")
+            git show HEAD:vercel.json | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$expected_main:vercel.json" | jq -S .) <(git show HEAD:vercel.json | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
             echo "Verified pinned contact masking and branch isolation."
           elif [ "$HEAD_REF" = "codex/edu-private-inquiry-1221" ]; then
             # Private inquiry routing and its browser assertions, pinned to the current base.
