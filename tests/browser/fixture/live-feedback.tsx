@@ -1,9 +1,11 @@
+import { ReplayLibrary } from '../../../app/live-feedback/replays/library';
 import { FeedbackView } from '../../../app/live-feedback/feedback-view';
 import { FeedbackInbox } from '../../../app/admin/live-feedback/feedback-inbox';
 import { MemberViews } from '../../../app/ui/final/member-views';
 
 export function LiveFixture() {
   const params = new URLSearchParams(location.search);
+  if (params.has('replays')) return <ReplayLibrary />;
   if (params.has('admin')) {
     const entries = [
       ['김하린', '영상 조회수는 늘었는데 상담 신청은 거의 없어요. 영상 마지막에 상담을 안내하고 있는데, 소개 문구와 링크 위치를 어떻게 바꾸면 좋을까요?', '14:28'],

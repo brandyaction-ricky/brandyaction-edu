@@ -16,6 +16,10 @@ import { PushSettings } from './push-settings';
 import { LearningProgress } from './learning-progress';
 import { LearningReminderSettings } from './learning-reminder-settings';
 import { AppInstallCard } from './app-install';
+import { CirclePlay } from 'lucide-react';
+import { ReplayCard } from '@/app/live-feedback/replays/replay-card';
+import { useReplays } from '@/app/live-feedback/replays/use-replays';
+import type { ReplaySummary } from '@/lib/feedback-replays';
 import { DiagnosisEntry } from './diagnosis-entry';
 import { QuestionImage } from './question-image';
 import { QuestionAnswerHistory } from './question-thread';
@@ -236,6 +240,7 @@ function hasFeedbackAccess(user: User, data: Data) {
 }
 
 function Dashboard({
+  latestReplay,
   data,
   user,
   active,
@@ -245,6 +250,7 @@ function Dashboard({
   user: User;
   active: Row[];
   blockLearningEnabled: boolean;
+  latestReplay?: ReplaySummary;
 }) {
   const participating = active.filter(enrollment => !isGraduate(enrollment,
     rows(data, 'courses').find(course => course.id === enrollment.course_id),
@@ -390,6 +396,7 @@ function Dashboard({
         </div>
         <Link className="btn primary" href="/live-feedback">{canPreviewFeedback(user.role) ? '신청서 미리보기' : '피드백 신청하기'} <ArrowRight /></Link>
       </section>}
+      {latestReplay && <ReplayCard item={latestReplay}/>}
       <DiagnosisEntry key={user.id}/>
       <section className={memberTheme.statsDetails} aria-label="학습 현황과 혜택"><h2>학습 현황과 혜택</h2>
       <div className="member-stats">
@@ -1282,11 +1289,12 @@ export function MemberViews({
   const staff = user.role === 'admin' || user.role === 'staff';
   const enrollments = rows(data, "enrollments"),
     active = enrollments.filter(enrollment => hasLearningAccess(enrollment));
+  const { items: latest } = useReplays('latest', user.role === 'student' && hasFeedbackAccess(user, data) ? user.id : null);
   let content;
   switch (section) {
     case "":
     case "dashboard":
-      content = <><Dashboard data={data} user={user} active={active} blockLearningEnabled={blockLearningEnabled} /><AppInstallCard/></>;
+      content = <><Dashboard latestReplay={latest?.[0]} data={data} user={user} active={active} blockLearningEnabled={blockLearningEnabled} /><AppInstallCard/></>;
       break;
     case "classes": {
       const showFeedback = hasFeedbackAccess(user, data);
@@ -1400,6 +1408,7 @@ export function MemberViews({
                     {label}
                   </Link>
                 ))}
+                {title === '나의 학습' && latest?.length ? <Link href="/live-feedback/replays"><CirclePlay />라이브 다시보기</Link> : null}
                 {title === '나의 학습' && <DiagnosisEntry navigation/>}
               </div>
             ))}
