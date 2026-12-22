@@ -6,6 +6,20 @@ test('public reviews mask contacts without changing original display names or li
   assert.equal(maskReviewContacts('복**** 🌱\n010-1234-5678 foo+qa@example.com +82 10 1234 5678'),
     '복**** 🌱\n[전화번호 비공개] [이메일 비공개] [전화번호 비공개]');
 });
+test('public text masks Korean business, mobile and international contact formats without eating punctuation', () => {
+  for (const phone of [
+    '010(1234)5678', '(02) 123-4567', '010‑1234‑5678', '010–1234–5678',
+    '0507-1234-5678', '050-1234-5678', '+82 50 7123 4567', '+82 (0)10-1234-5678',
+  ]) {
+    assert.equal(maskReviewContacts('문의 ' + phone + '입니다.'), '문의 [전화번호 비공개]입니다.');
+  }
+  const line = '연락처 (qa@예시.kr), help+edu@예시.한국입니다.\n수업 2일차';
+  const masked = '연락처 ([이메일 비공개]), [이메일 비공개]입니다.\n수업 2일차';
+  assert.equal(maskReviewContacts(line), masked);
+  assert.equal(maskReviewContacts(masked), masked);
+  const ordinary = '2026-12-22 월 매출 1,950,000원 · 9010123456789 · 010개\n1234일 · @홍길동';
+  assert.equal(maskReviewContacts(ordinary), ordinary);
+});
 function api(course,operator=false) {
   const filter={};
   const query={select(){return this},eq(k,v){filter[k]=v;return this},is(){return this},order(){return this},
