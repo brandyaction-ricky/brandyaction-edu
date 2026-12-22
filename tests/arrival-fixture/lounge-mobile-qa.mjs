@@ -96,8 +96,8 @@ try {
       await expect(team).toBeVisible();
       await expect(team.getByRole('heading', {name:'퇴사선배 윤익 · 브랜디액션 팀', exact:true})).toBeVisible();
       await expect(team.getByText('13년차 퍼포먼스 마케터 · 브랜디액션 CMO', {exact:true})).toBeVisible();
-      await expect(team.getByText(/^13년 동안 250억의 광고비를 직접 집행했고/)).toBeVisible();
-      for (const metric of ['13년', '250억', '1,000명+', '3.6만']) {
+      await expect(team.getByText(/^13년 동안 260억의 광고비를 직접 집행했고/)).toBeVisible();
+      for (const metric of ['13년', '260억', '1,000명+', '3.6만']) {
         await expect(team.getByText(metric, {exact:true})).toBeVisible();
       }
       await expect(team.getByRole('heading', {name:'브랜디액션이 일하는 방식', exact:true})).toBeVisible();
@@ -107,7 +107,7 @@ try {
         'AI 마케팅 팀 만드는 법',
         '흩어진 데이터를 한 곳에 모으는 법',
         '반복 업무를 AI 직원에게 나눠 맡기는 법',
-        '광고비 250억을 쓰며 쌓은 판단 기준을 AI에 적용하는 법',
+        '광고비 260억을 쓰며 쌓은 판단 기준을 AI에 적용하는 법',
       ];
       await expect(team.getByRole('listitem')).toHaveText(agenda);
       const freeMaterials = team.getByRole('button', {name:'무료자료 확인하러 가기', exact:true});

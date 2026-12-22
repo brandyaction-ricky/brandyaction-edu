@@ -65,7 +65,7 @@ export const LIVE_AGENDA = [
   'AI 마케팅 팀 만드는 법',
   '흩어진 데이터를 한 곳에 모으는 법',
   '반복 업무를 AI 직원에게 나눠 맡기는 법',
-  '광고비 250억을 쓰며 쌓은 판단 기준을 AI에 적용하는 법',
+  '광고비 260억을 쓰며 쌓은 판단 기준을 AI에 적용하는 법',
 ] as const;
 
 function defaultAudience(id: Audience): ArrivalAudienceConfig {
@@ -93,7 +93,7 @@ export const DEFAULT_ARRIVAL: ArrivalConfig = {
   workTrial: DEFAULT_WORK_TRIAL,
   officeDemo: DEFAULT_OFFICE_DEMO,
   instructorName: '퇴사선배 윤익 · 브랜디액션 팀',
-  instructorIntro: '13년 동안 250억의 광고비를 직접 집행했고, 스마트스토어 빅파워 셀러로 직접 팔아도 봤어요. 지금은 브랜디액션 팀과 함께 그 판단 기준을 AI 직원에게 맡겨 일하고 있어요.',
+  instructorIntro: '13년 동안 260억의 광고비를 직접 집행했고, 스마트스토어 빅파워 셀러로 직접 팔아도 봤어요. 지금은 브랜디액션 팀과 함께 그 판단 기준을 AI 직원에게 맡겨 일하고 있어요.',
   teamIntro: [
     '지난 4년 동안 브랜디액션은 5,000명이 넘는 자영업자와 1인 사업자에게 고객을 모으고 매출로 이어가는 방법을 가르쳐왔어요. 그사이 AI는 놀라울 만큼 빠르게 발전했고, 앞으로는 그 속도가 더 빨라질 거예요.',
     '함께 배운 분들 중 자기 힘으로 마케팅을 해나가는 분들에게는 공통점이 있었어요. 배운 것을 작은 일에라도 바로 써봤다는 거예요. 광고 반응이 좋으면 어떤 말에 고객이 반응했는지 살폈고, 문의가 구매로 이어지지 않으면 어디에서 망설였는지 확인했어요. 그렇게 자기 사업에 통하는 기준을 하나씩 만들었어요.',
