@@ -39,7 +39,15 @@ const TERM_CSS = '.myin-term{position:relative;text-decoration:underline dotted;
   + '.myin-term:hover .myin-term-pop,.myin-term:focus .myin-term-pop,.myin-term:focus-within .myin-term-pop{display:block}'
   + '@media print{.myin-term-pop{display:none!important}.myin-term{text-decoration:none}}';
 // Same chapters as readerFrame: the answer to the buyer's own question (#my-question) sits after 01 and is read too.
-const SECTION = /^(s\d{1,2}|my-question)$/;
+const SECTION = /^(s\d{1,2}|c[1-7]|my-question)$/;
+const chapterNumber = (el: Element) => /^c[1-7]$/.test(el.id)
+  ? el.id.slice(1).padStart(2, '0')
+  : el.querySelector('.sec-no')?.textContent?.trim() ?? '';
+function chapterTitle(el: Element) {
+  const title = el.querySelector('h2')?.cloneNode(true) as HTMLElement | undefined;
+  title?.querySelector('.rv-ch > span:first-child')?.remove();
+  return title?.textContent?.trim() ?? '';
+}
 const keyOf = (doc: Document) => {
   const id = doc.querySelector('meta[name="report-id"]')?.getAttribute('content') || doc.querySelector('meta[name="response-id"]')?.getAttribute('content');
   return id && /^[\w-]{8,64}$/.test(id) ? `myin_reader_last:${id}` : null;
@@ -55,13 +63,17 @@ export function attachReaderAssist(doc: Document): () => void {
     if (!win) return cleanup;
     let saved: string | null = null;
     if (key) try { saved = window.localStorage.getItem(key); } catch { /* storage off */ }
-    const target = saved && SECTION.test(saved) && !['s0', 's1'].includes(saved) ? doc.getElementById(saved) : null;
+    const edition5 = !!doc.querySelector('section#c1');
+    const canResume = saved && SECTION.test(saved) && !(edition5 ? ['c1'] : ['s0', 's1']).includes(saved);
+    const target = canResume ? doc.getElementById(saved) : null;
+    // Opening a second view starts at the top. Keep the saved chapter until the reader moves.
+    let keepPrevious = edition5 && !!target;
     if (target && !doc.getElementById(CHIP_ID)) {
       const style = Object.assign(doc.createElement('style'), { textContent: CHIP_CSS });
       const chip = Object.assign(doc.createElement('div'), { id: CHIP_ID });
       chip.setAttribute('role', 'status');
-      const title = target.querySelector('h2')?.textContent?.trim() || '';
-      const no = target.querySelector('.sec-no')?.textContent?.trim();
+      const title = chapterTitle(target);
+      const no = chapterNumber(target);
       const label = Object.assign(doc.createElement('span'), { textContent: `지난번 읽던 곳 · ${no ? no + ' ' : ''}${title}` });
       const go = Object.assign(doc.createElement('a'), { href: `about:srcdoc#${saved}`, textContent: '이어 읽기' });
       go.addEventListener('click', event => {
@@ -73,17 +85,18 @@ export function attachReaderAssist(doc: Document): () => void {
       doc.head.append(style); doc.body.append(chip);
       undo.push(() => { chip.remove(); style.remove(); });
     }
-    // Each chapter ends with a link to the next one in reading order (21 chapters; phones have no side contents).
-    const sections = Array.from(doc.querySelectorAll<HTMLElement>('section.section[id]')).filter(el => SECTION.test(el.id));
+    // Each chapter ends with a link to the next one in reading order, including the appendix.
+    const selector = edition5 ? 'section.section[id], section.rv-sec[id]' : 'section.section[id]';
+    const sections = Array.from(doc.querySelectorAll<HTMLElement>(selector)).filter(el => SECTION.test(el.id));
     if (sections.length > 1 && !doc.querySelector('.myin-next')) {
       const style = Object.assign(doc.createElement('style'), { textContent: NEXT_CSS });
       doc.head.append(style); undo.push(() => style.remove());
       sections.slice(0, -1).forEach((section, i) => {
-        const next = sections[i + 1], title = next.querySelector('h2')?.textContent?.trim();
+        const next = sections[i + 1], title = chapterTitle(next);
         if (!title) return;
         const box = Object.assign(doc.createElement('div'), { className: 'myin-next' });
         const link = Object.assign(doc.createElement('a'), { href: `about:srcdoc#${next.id}` });
-        const no = next.querySelector('.sec-no')?.textContent?.trim();
+        const no = chapterNumber(next);
         link.append(Object.assign(doc.createElement('span'), { className: 'nx-k', textContent: '다음 장 ' }), ...(no ? [Object.assign(doc.createElement('b'), { textContent: no })] : []),
           Object.assign(doc.createElement('span'), { className: 'nx-t', textContent: ` ${title} →` }));
         link.addEventListener('click', event => {
@@ -129,7 +142,7 @@ export function attachReaderAssist(doc: Document): () => void {
     // (with a report id) and shown on phones as 'n / total장'.
     if (typeof IntersectionObserver === 'undefined') return cleanup;
     // The chapter number shown on the page (.sec-no, 00 = 들어가기) out of the last one, as the report itself counts.
-    const noOf = (el: Element | null | undefined) => el?.querySelector('.sec-no')?.textContent?.trim() ?? '';
+    const noOf = (el: Element | null | undefined) => el ? chapterNumber(el) : '';
     const numbered = sections.filter(el => /^\d{2}$/.test(noOf(el)));
     const lastNo = numbered.length ? Number(noOf(numbered[numbered.length - 1])) : 0;
     const pill = Object.assign(doc.createElement('div'), { id: PROGRESS_ID });
@@ -140,9 +153,10 @@ export function attachReaderAssist(doc: Document): () => void {
       for (const e of entries) if (e.isIntersecting) {
         const section = e.target.parentElement, id = section?.id;
         if (!id || !SECTION.test(id)) continue;
-        if (key) try { window.localStorage.setItem(key, id); } catch { /* storage off */ }
+        if (id !== 'c1') keepPrevious = false;
+        if (key && !keepPrevious) try { window.localStorage.setItem(key, id); } catch { /* storage off */ }
         const no = noOf(section);
-        pill.textContent = id === 'my-question' ? '내 질문에 대한 답' : no === '00' ? '들어가기' : /^\d{2}$/.test(no) ? `${Number(no)} / ${lastNo}장` : pill.textContent;
+        pill.textContent = edition5 && id === 's0' ? '부록' : id === 'my-question' ? '내 질문에 대한 답' : no === '00' ? '들어가기' : /^\d{2}$/.test(no) ? `${Number(no)} / ${lastNo}장` : pill.textContent;
       }
     }, { rootMargin: '0px 0px -66% 0px' });
     doc.querySelectorAll('section[id] > h2').forEach(h => io.observe(h));
