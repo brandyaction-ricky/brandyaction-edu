@@ -145,7 +145,7 @@ test('only members operators can query the inbox', async () => {
   for (const allowed of [false, true]) {
     let reads = 0;
     const query = { select() { return this; }, eq() { return this; }, order() { return this; },
-      range(start, end) { reads++; assert.deepEqual([start,end], [20,40]); return { data: [] }; } };
+      range(start, end) { reads++; assert.deepEqual([start,end], [20,39]); return { data: [{ request_id: 'last' }] }; } };
     const page = load('app/admin/live-feedback/page.tsx', {
       'react/jsx-runtime': { jsx: (_, props) => props },
       'next/navigation': { notFound() { throw Error('not found'); } },
@@ -154,10 +154,18 @@ test('only members operators can query the inbox', async () => {
         assert.equal(scope, 'members'); assert.equal(account, member); return allowed;
       } },
       '@/lib/server-auth': { getAuthenticatedUser: async () => member },
-      '@/lib/supabase/admin': { createAdminClient: () => ({ from: () => query }) },
+      '@/lib/supabase/admin': { createAdminClient: () => ({ from: () => query, rpc: name => {
+        assert.equal(name, 'edu_live_feedback_status_counts');
+        return { single: () => ({ data: { total_count: 21, done_count: 4, total_people: 13 } }) };
+      } }) },
     }).default;
     const result = page({ searchParams: Promise.resolve({ page: '2' }) });
-    if (allowed) assert.deepEqual((await result).entries, []);
+    if (allowed) {
+      const props = await result;
+      assert.equal(props.people, 13);
+      assert.equal(props.entries.length, 1);
+      assert.deepEqual(props.counts, { all: 21, pending: 17, done: 4 });
+    }
     else await assert.rejects(result, /not found/);
     assert.equal(reads, Number(allowed));
   }
@@ -376,4 +384,93 @@ test('replay migration and API protect publication, ordering, visibility and con
   const [, older] = await items(manager, 'manage');
   assert.equal((await manager.post({ ...older, action: 'delete' })).status, 200);
   assert.deepEqual(await items(graduate), []);
+});
+
+test('completion migration keeps old applications pending and restricts writes to the service timestamp', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+      create schema auth; create table auth.users (id uuid primary key);
+      create table public.profiles (id uuid primary key);
+      insert into auth.users values ('${member.id}'); insert into public.profiles values ('${member.id}');`);
+    for (const file of ['20261215112557_live_feedback_applications', '20261218011800_live_feedback_profile_consent'])
+      await db.exec(readFileSync('supabase/migrations/' + file + '.sql', 'utf8'));
+    const prefix = 'update edu_live_feedback_applications set ';
+    const insert = `insert into edu_live_feedback_applications
+      (user_id,request_id,audience,funnel_status,funnel_metrics,edit_consent,privacy_consent,consent_version)
+      values ($1,$2,'graduate','상담','모름',true,true,'2026-12-15')`;
+    await db.query(insert, [member.id, randomUUID()]);
+    await db.exec(readFileSync('supabase/migrations/20261223060208_live_feedback_completion.sql', 'utf8'));
+    await db.exec("alter table profiles add column status text default 'active'; grant select on profiles to service_role;");
+    await db.exec(readFileSync('supabase/migrations/20261223060605_live_feedback_status_counts.sql', 'utf8'));
+    await db.exec('set role service_role');
+    await db.query(insert, [member.id, randomUUID()]);
+    assert.equal((await db.query('select * from edu_live_feedback_applications where completed_at is null')).rows.length, 2);
+    const summary = 'select * from public.edu_live_feedback_status_counts()';
+    await db.query(prefix + 'completed_at=now() where request_id=(select request_id from edu_live_feedback_applications limit 1)');
+    assert.deepEqual((await db.query(summary)).rows[0], {
+      total_count: 2, done_count: 1, total_people: 1, pending_people: 1, done_people: 1,
+    });
+    await db.exec("reset role; update profiles set status='withdrawn'; set role service_role");
+    assert.equal((await db.query(summary)).rows[0].total_count, 0);
+    await assert.rejects(db.query(prefix + "question='edited'"), /permission denied/);
+    for (const role of ['anon', 'authenticated']) {
+      await db.exec('set role ' + role);
+      await assert.rejects(db.query(prefix + 'completed_at=null'), /permission denied/);
+      await assert.rejects(db.query(summary), /permission denied/);
+    }
+  } finally { await db.close(); }
+});
+
+test('completion requires members permission, matches the full key and rejects stale changes', async () => {
+  const origin = 'https://edu.test';
+  const input = { userId: member.id, requestId: randomUUID(), completed: true, previous: null };
+  let saved = null;
+  let changes = 0;
+  async function patch(role, body = input, from = origin) {
+    const { PATCH } = load('app/api/live-feedback/completion/route.ts', {
+      '@/lib/server-auth': { getAuthenticatedUser: async () => role && { role } },
+      '@/lib/operator-permissions': { getOperatorUser: async (scope, user) => {
+        assert.equal(scope, 'members'); return user.role === 'admin';
+      } },
+      '@/lib/supabase/admin': { createAdminClient() {
+        assert.equal(role, 'admin');
+        return { from(table) {
+          assert.equal(table, 'edu_live_feedback_applications');
+          const where = {};
+          return { update(values) {
+            assert.deepEqual(Object.keys(values), ['completed_at']);
+            return {
+              eq(key, value) { where[key] = value; return this; },
+              is(key, value) { assert.equal(value, null); where[key] = value; return this; },
+              select() { return this; },
+              maybeSingle() {
+                assert.equal(where.user_id, input.userId);
+                assert.equal(where.request_id, input.requestId);
+                if (where.completed_at !== saved) return { data: null };
+                saved = values.completed_at;
+                changes++;
+                return { data: { request_id: input.requestId } };
+              },
+            };
+          } };
+        } };
+      } },
+    });
+    return (await PATCH(new Request(origin + '/api/live-feedback/completion', {
+      method: 'PATCH', body: JSON.stringify(body), headers: { origin: from, 'content-type': 'application/json' },
+    }))).status;
+  }
+  assert.equal(await patch(null), 401);
+  assert.equal(await patch('student'), 403);
+  assert.equal(await patch('admin', input, 'https://other.test'), 403);
+  assert.equal(await patch('admin', { ...input, completed: 'yes' }), 400);
+  assert.equal(await patch('admin', { ...input, requestId: 'bad' }), 400);
+  assert.equal(await patch('admin', { ...input, question: 'edited' }), 200);
+  assert.ok(Number.isFinite(Date.parse(saved)));
+  assert.equal(await patch('admin'), 409);
+  assert.equal(await patch('admin', { ...input, completed: false, previous: '2000-01-01T00:00:00Z' }), 409);
+  assert.equal(await patch('admin', { ...input, completed: false, previous: saved }), 200);
+  assert.equal(saved, null);
+  assert.equal(changes, 2);
 });

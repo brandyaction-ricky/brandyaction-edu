@@ -14,6 +14,7 @@ export function LiveFixture() {
       ['정지호', '무료 자료를 받은 분들이 강의를 신청하도록 자연스럽게 안내하고 싶어요.', '11:17'],
       ['한유진', '광고비는 그대로인데 문의가 줄었어요. 어떤 지표부터 살펴보면 좋을까요?', '09:30'],
     ].map(([name, question, time], i) => ({
+      completed_at: i % 2 ? '2026-12-15T16:00:00Z' : null,
       request_id: 'sample-' + i, created_at: '2026-12-14T' + time + ':00+09:00',
       audience: i % 2 ? 'graduate' as const : 'student' as const,
       profiles: { full_name: name, email: i ? 'member' + i + '@example.test' : 'harin@example.test', contact_email: null },
@@ -26,7 +27,10 @@ export function LiveFixture() {
       show_profile: i === 0, show_channel: i === 1 || i === 3, show_face: false, show_metrics: false,
       show_brand: i === 0, allow_clips: i !== 2,
     }));
-    return <FeedbackInbox entries={params.has('error') ? null : params.has('empty') ? [] : entries} page={1}/>;
+    const all = params.has('empty') ? [] : entries;
+    const done = all.filter(entry => entry.completed_at).length;
+    return <FeedbackInbox entries={params.has('error') ? null : all} page={1} status="all" people={all.length}
+      counts={{ all: all.length, pending: all.length - done, done }} />;
   }
   if (params.has('preview')) return <FeedbackView access="preview" />;
   if (params.has('member')) {

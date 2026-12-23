@@ -269,3 +269,25 @@ test('profile and channel are independent, and explicit absence is visible to st
   await expect(detail.getByRole('link')).toHaveCount(0);
   await noOverflow(page);
 });
+
+test('feedback status, Korean completion date and failed save remain consistent', async ({ page }) => {
+  await page.route('**/api/live-feedback/completion', route => {
+    expect(route.request().method()).toBe('PATCH');
+    expect(route.request().postDataJSON()).toEqual({
+      userId: 'member-1', requestId: 'sample-1', completed: false, previous: '2026-12-15T16:00:00Z',
+    });
+    return route.fulfill({ status: 409, json: { error: '다른 곳에서 변경된 신청입니다.' } });
+  });
+  await page.goto('/live-feedback-test?admin=1');
+  for (const [label, path] of [['전체 5건', ''], ['대기 3건', '?status=pending'], ['완료 2건', '?status=done']]) {
+    await expect(page.getByRole('link', { name: label, exact: true })).toHaveAttribute('href', '/admin/live-feedback' + path);
+  }
+  await page.getByRole('button', { name: /이도윤.*완료/ }).click();
+  const box = page.getByRole('checkbox', { name: '피드백 완료' });
+  await expect(box).toBeChecked();
+  await expect(page.getByRole('article')).toContainText('2026년 12월 16일 완료');
+  await box.click();
+  await expect(page.getByRole('alert')).toContainText('다른 곳에서 변경');
+  await expect(box).toBeChecked();
+  await noOverflow(page);
+});
