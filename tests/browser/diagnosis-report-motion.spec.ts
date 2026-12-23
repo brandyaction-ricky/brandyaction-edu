@@ -52,3 +52,54 @@ test('the reader remembers the chapter being read and offers to continue there n
   await expect(frame.locator('#myin-resume')).toContainText('지난번 읽던 곳 · 03 핵심 욕구 해설');
   await expect(frame.locator('#myin-resume a')).toHaveAttribute('href','about:srcdoc#s3');
 });
+
+test('N6 5.0 shares the reading position across both views and keeps the appendix outside the seven chapters', async ({page}) => {
+  const reportId = '00000000-0000-4000-8000-000000000050';
+  const key = 'myin_reader_last:' + reportId;
+  const chapters = ['c1','c2','c3','c4','c5','c6','c7','s0'];
+  const documentFor = (readable: boolean) =>
+    `<!doctype html><html lang="ko"><head><meta name="report-id" content="${reportId}"></head><body>` +
+    chapters.map((id,i) => {
+      const no = id === 's0' ? '부록' : '0' + (i+1);
+      const heading = id === 's0' ? '해석 안내' : '내용 ' + (i+1);
+      return `<section class="${readable ? 'rv-sec' : 'section'}" id="${id}" style="min-height:140vh">` +
+        (readable ? `<h2 class="rv-ch"><span>${no}장</span>${heading}</h2>` : `<span class="sec-no">${no}</span><h2>${heading}</h2>`) + '</section>';
+    }).join('') + '</body></html>';
+  await page.route('**/api/platform/diagnosis/session', r => r.fulfill({json:submitted}));
+  await page.context().addCookies([{name:'diagnosis_download_fixture',value:'original',url:`http://127.0.0.1:${process.env.FIXTURE_PORT || 4173}`}]);
+  await page.context().route('**/api/platform/diagnosis/report*', r => {
+    const params = new URL(r.request().url()).searchParams;
+    return params.has('html') || params.has('readable')
+      ? r.fulfill({contentType:'text/html; charset=utf-8',body:documentFor(params.has('readable'))})
+      : r.fulfill({json:{state:'ready',updatedAt:'2026-10-01T00:00:00.000Z',canRetry:false,downloadAvailable:true}});
+  });
+  await page.goto('/diagnosis-test?reports');
+  await page.evaluate(k => localStorage.setItem(k,'c1'),key);
+  await page.getByRole('button',{name:'보고서 열기',exact:true}).click();
+  const reader = page.frameLocator('iframe[title="나의 N6 정밀 보고서"]');
+  const stored = () => page.evaluate(k => localStorage.getItem(k),key);
+  await expect(reader.locator('.myin-next a')).toHaveCount(7);
+  await expect(reader.locator('#myin-resume')).toHaveCount(0);
+  await reader.locator('#c4 h2').evaluate(el => el.scrollIntoView());
+  await expect.poll(stored).toBe('c4');
+  await page.getByRole('button',{name:'보고서 닫기'}).click();
+  await page.getByRole('button',{name:'읽기 쉬운 버전으로 보기'}).click();
+  await expect(reader.locator('#myin-resume')).toContainText('지난번 읽던 곳 · 04 내용 4');
+  await expect(reader.locator('#myin-progress')).toHaveText('1 / 7장');
+  expect(await stored()).toBe('c4');
+  await page.getByRole('button',{name:'보고서 닫기'}).click();
+  await page.getByRole('button',{name:'읽기 쉬운 버전으로 보기'}).click();
+  await reader.locator('#myin-resume a').click();
+  await expect(reader.locator('#c4 h2')).toBeInViewport();
+  await reader.locator('#c4 .myin-next a').click();
+  await expect(reader.locator('#c5 h2')).toBeInViewport();
+  await expect(reader.locator('#myin-progress')).toHaveText('5 / 7장');
+  await expect.poll(stored).toBe('c5');
+  await reader.locator('#c7 .myin-next a').click();
+  await expect(reader.locator('#s0 h2')).toBeInViewport();
+  await expect(reader.locator('#myin-progress')).toHaveText('부록');
+  await expect(reader.locator('#s0 .myin-next')).toHaveCount(0);
+  await page.getByRole('button',{name:'보고서 닫기'}).click();
+  await page.getByRole('button',{name:'보고서 열기',exact:true}).click();
+  await expect(reader.locator('#myin-resume a')).toHaveAttribute('href','about:srcdoc#s0');
+});

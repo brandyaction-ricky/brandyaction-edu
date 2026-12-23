@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/edu50-reader-1223": false,
       "codex/edu-feedback-replays-1222": false,
       "codex/edu-question-export-1222": false,
       "codex/edu-recruit-process-1221": false,
