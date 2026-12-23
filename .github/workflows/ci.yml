@@ -39,15 +39,21 @@ jobs:
           if [ "$HEAD_REF" = "codex/edu50-reader-1223" ]; then
             # N6 5.0 reader and regression test, pinned to the current base.
             expected_main=1252dcb266b30fa673116ac06ae372c8a6edf105
+            reader_final=c94ffe1b55f66ae6f457a167df8fe0b257eb7739
+            first_guard=b0d6e5615fad3ac9e7a71c230eed1106ebbd9ee7
             reader_patch=5e4282f8b8331c28c34ae21a61ee01d437102c5c
             preview_scope=937f390cf9219f95b0d097cad64dc092ee9a56dd
             jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
             test "$(git rev-parse HEAD^1)" = "$expected_main"
-            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P HEAD^2)" = "$reader_final"
+            test "$(git show -s --format=%P "$reader_final")" = "$first_guard"
+            test "$(git show -s --format=%P "$first_guard")" = "$preview_scope"
+            test "$(git diff --name-only "$first_guard" "$reader_final")" = "lib/precisionReaderAssist.ts"
+            test "$(git diff --name-only "$reader_final" HEAD)" = ".github/workflows/ci.yml"
             test "$(git show -s --format=%P "$preview_scope")" = "$reader_patch"
             git merge-base --is-ancestor "$expected_main" "$reader_patch"
             git diff --exit-code HEAD^2 HEAD
-            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$preview_scope" "$first_guard")" = ".github/workflows/ci.yml"
             test "$(git diff --name-only "$reader_patch" "$preview_scope")" = "vercel.json"
             git diff --exit-code "$expected_main" "$reader_patch" -- supabase
             test "$(git diff --name-only "$expected_main" "$reader_patch" | sha256sum | cut -d ' ' -f 1)" = "dbdecd2b2478139b9200e65edd0f684e8dcb4d7039c40b1390b0218ca75d0e71"
