@@ -60,6 +60,24 @@ jobs:
             git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
             diff -u <(git show "$reader_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
             echo "Verified pinned N6 reader and test. No database changes."
+          elif [ "$HEAD_REF" = "codex/edu-feedback-status-1223" ]; then
+            # Feedback status and its two migrations, pinned to the current base.
+            expected_main=5d1d5aa5a48fb38516d1ba4ff1984b64c7520865
+            feedback_patch=0373331cd5d1506d60860b5fb49b4637ed17ffce
+            preview_scope=c41a068217fe05c6208b34ee1989aa8c76e6bb3c
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$feedback_patch"
+            git merge-base --is-ancestor "$expected_main" "$feedback_patch"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$feedback_patch" "$preview_scope")" = "vercel.json"
+            diff -u <(printf "%s\n" supabase/migrations/20261223060208_live_feedback_completion.sql supabase/migrations/20261223060605_live_feedback_status_counts.sql) <(git diff --name-only "$expected_main" "$feedback_patch" -- supabase)
+            test "$(git diff --name-only "$expected_main" "$feedback_patch" | sha256sum | cut -d ' ' -f 1)" = "14c0f4f0cf621269e9ff946fad3f79897eb72ca436bb6f6e4d9d017f71b722d8"
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$feedback_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified pinned feedback status, tests and both migrations."
           elif [ "$HEAD_REF" = "codex/edu-feedback-replays-1222" ]; then
             # Feedback replay library and its sole migration, pinned to the current base.
             expected_main=7c274527f77cf479b728ceeaad451ac2ca56e938
