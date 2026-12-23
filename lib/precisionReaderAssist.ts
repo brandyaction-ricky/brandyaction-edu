@@ -65,7 +65,7 @@ export function attachReaderAssist(doc: Document): () => void {
     if (key) try { saved = window.localStorage.getItem(key); } catch { /* storage off */ }
     const edition5 = !!doc.querySelector('section#c1');
     const canResume = saved && SECTION.test(saved) && !(edition5 ? ['c1'] : ['s0', 's1']).includes(saved);
-    const target = canResume ? doc.getElementById(saved) : null;
+    const target = saved && canResume ? doc.getElementById(saved) : null;
     // Opening a second view starts at the top. Keep the saved chapter until the reader moves.
     let keepPrevious = edition5 && !!target;
     if (target && !doc.getElementById(CHIP_ID)) {
