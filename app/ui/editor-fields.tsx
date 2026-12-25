@@ -47,6 +47,7 @@ export function UploadField({ name, value, image, disabled, onChange, onStatusCh
                 <span>{pending ? '올리는 중…' : '파일 선택'}</span>
                 <input
                     type="file"
+                    aria-label={name === 'thumbnail_url' ? '썸네일 이미지 파일 선택' : undefined}
                     disabled={disabled || pending}
                     accept={image ? '.png,.jpg,.jpeg,.webp' : '.pdf,.zip,.txt,.csv,.hwp,.doc,.docx,.xls,.xlsx,.ppt,.pptx'}
                     onChange={async (e) => {

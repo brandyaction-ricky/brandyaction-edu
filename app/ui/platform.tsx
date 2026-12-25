@@ -248,6 +248,9 @@ export function Platform({
   const [pending, setPending] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const memberTrigger = useRef<HTMLButtonElement>(null);
+  const memberMenu = useRef<HTMLElement>(null);
+  const catalogSearch = useRef<HTMLInputElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [articleFilter, setArticleFilter] = useState("전체");
@@ -475,18 +478,43 @@ export function Platform({
     return () => clearTimeout(timer);
   }, [notice]);
   useEffect(() => {
+    if (!mobile || admin) return;
+    function dismiss(event: Event) {
+      const el = event.target as Node;
+      if (!memberMenu.current?.contains(el) && !memberTrigger.current?.contains(el)) setMobile(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      setMobile(false);
+      memberTrigger.current?.focus();
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [mobile, admin]);
+  useEffect(() => {
     if (!profileMenuOpen) return;
-    const closeOnOutsidePointer = (event: PointerEvent) => {
+    const closeOnOutsidePointer = (event: Event) => {
       if (!profileMenuRef.current?.contains(event.target as Node))
         setProfileMenuOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setProfileMenuOpen(false);
+      if (event.key === "Escape" && !event.isComposing) {
+        setProfileMenuOpen(false);
+        profileMenuRef.current?.querySelector('button')?.focus();
+      }
     };
     document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("focusin", closeOnOutsidePointer);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("focusin", closeOnOutsidePointer);
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [profileMenuOpen]);
@@ -624,7 +652,20 @@ export function Platform({
     router.refresh();
     setPending(false);
   };
-  const loginHref = "/login?next=" + encodeURIComponent("/" + path.join("/"));
+  const currentNav = classList && catalogLocation.type === 'free' ? '/classes?type=free' : '/' + path[0];
+  // Carry only public browsing state through authentication.
+  const browseParams = new URLSearchParams();
+  if (classList) {
+    if (catalogLocation.type) browseParams.set('type', catalogLocation.type);
+    if (catalogLocation.input.trim()) browseParams.set('q', catalogLocation.input.trim());
+    if (catalogLocation.page > 1 && catalogLocation.input.trim() === catalogLocation.query) browseParams.set('page', String(catalogLocation.page));
+  }
+  const loginHref = '/login?next=' + encodeURIComponent('/' + path.map(encodeURIComponent).join('/') + (browseParams.size ? '?' + browseParams : ''));
+  const headerLogin = ['classes', 'stories', 'articles'].includes(path[0]) ? loginHref : '/login';
+  const resetCatalog = () => {
+    catalogLocation.clear();
+    catalogSearch.current?.focus();
+  };
   const header = (
     <>
       <a className="skip" href="#main">
@@ -648,7 +689,8 @@ export function Platform({
                 <Link
                   href={href}
                   key={href}
-                  className={"/" + path[0] === href ? "active" : ""}
+                  className={currentNav === href ? "active" : ""}
+                  aria-current={currentNav === href ? "page" : undefined}
                 >
                   {label}
                 </Link>
@@ -668,22 +710,22 @@ export function Platform({
                     type="button"
                     className="avatar profile-menu-trigger"
                     aria-label="내 프로필 메뉴"
-                    aria-haspopup="true"
+                    aria-controls={profileMenuOpen ? 'member-profile-links' : undefined}
                     aria-expanded={profileMenuOpen}
                     onClick={() => setProfileMenuOpen((open) => !open)}
                   >
                     {(user.full_name || "나").slice(0, 1)}
                   </button>
                   {profileMenuOpen && (
-                    <nav className="profile-menu" aria-label="내 프로필 메뉴">
+                    <nav id="member-profile-links" className="profile-menu" aria-label="내 프로필 메뉴">
                       <div className="profile-menu-identity">
                         <span className="avatar" aria-hidden="true">{(user.full_name || "나").slice(0, 1)}</span>
                         <span><b>{user.full_name || "회원"}</b><small>{user.email}</small></span>
                       </div>
                       <Link href="/my" onClick={() => setProfileMenuOpen(false)}><LayoutDashboard aria-hidden="true" />마이페이지로 이동</Link>
                       <Link href="/my/profile" onClick={() => setProfileMenuOpen(false)}><UserRound aria-hidden="true" />내 정보 수정</Link>
-                      <Link href="/my/coupons" onClick={() => setProfileMenuOpen(false)}><Ticket aria-hidden="true" />내 쿠폰함</Link>
-                      <Link href="/my/orders" onClick={() => setProfileMenuOpen(false)}><CreditCard aria-hidden="true" />신청·결제 내역</Link>
+                      <Link href="/my/coupons" onClick={() => setProfileMenuOpen(false)}><Ticket aria-hidden="true" />내 쿠폰</Link>
+                      <Link href="/my/orders" onClick={() => setProfileMenuOpen(false)}><CreditCard aria-hidden="true" />신청·주문 내역</Link>
                       <Link href="/my/classes" onClick={() => setProfileMenuOpen(false)}><CalendarDays aria-hidden="true" />내 클래스</Link>
                       <button type="button" onClick={() => { setProfileMenuOpen(false); void logout(); }}><LogOut aria-hidden="true" />로그아웃</button>
                     </nav>
@@ -691,11 +733,12 @@ export function Platform({
                 </div>
               </>
             ) : (
-              <Link className="btn header-login" href="/login">
+              <Link className="btn header-login" href={headerLogin}>
                 로그인
               </Link>
             )}
             {(account || learning) && <button
+              ref={memberTrigger}
               className="icon-btn mobile-only"
               aria-label={mobile ? "메뉴 닫기" : "메뉴 열기"}
               aria-controls="member-mobile-navigation"
@@ -704,13 +747,13 @@ export function Platform({
             >
               <Menu />
             </button>}
-            {!account && !learning && <PublicMobileMenu key={routeKey}
+            {!account && !learning && <PublicMobileMenu key={routeKey} current={currentNav} login={headerLogin}
               links={nav.filter(([href]) => href !== '/articles' || articleDiscoveryVisible(data))}
               signedIn={Boolean(user)} onLogout={() => { void logout(); }}/>}
           </div>
         </div>
         {mobile && (account || learning) && (
-          <nav id="member-mobile-navigation" className="mobile-nav open" aria-label="모바일 메뉴">
+          <nav ref={memberMenu} onClick={e => { if ((e.target as Element).closest('a')) setMobile(false); }} id="member-mobile-navigation" className="mobile-nav open" aria-label="모바일 메뉴">
             {nav.filter(([href]) => href !== "/articles" || articleDiscoveryVisible(data)).map(([href, label]) => (
               <Link href={href} key={href}>
                 {label}
@@ -871,8 +914,10 @@ export function Platform({
             ))}
           </div>
           <label className="search">
-            <Search />
+            <Search aria-hidden="true" />
             <input
+              ref={catalogSearch}
+              maxLength={80}
               type="search"
               placeholder="클래스 검색"
               aria-label="클래스 검색"
@@ -881,6 +926,13 @@ export function Platform({
             />
           </label>
         </div>
+        {(catalogLocation.type || catalogLocation.input.trim()) && (
+          <div className={catalogStyles.filterSummary}>
+            <span role="status">{loading || loadedReadKey !== publicReadKey || catalogLocation.input.trim() !== catalogLocation.query
+              ? '클래스 검색 중…' : error ? '조회 실패' : `${catalogLocation.filter} · ${pagination?.total ?? courses.length}개`}</span>
+            {courses.length > 0 && <button type="button" onClick={resetCatalog}>조건 지우기</button>}
+          </div>
+        )}
         {availableCourses.length > 0 && <div className={'grid3 course-grid ' + catalogStyles.group}>
           {availableCourses.map((course, index) => <CourseCard defer={index >= 3} key={course.id} course={course} cohorts={rows('cohorts')} now={catalogNow}/>)}
         </div>}
@@ -888,10 +940,10 @@ export function Platform({
           <h2 className={catalogStyles.sectionTitle}>모집이 끝난 클래스</h2>
           <div className="grid3 course-grid">{closedCourses.map(course => <CourseCard defer key={course.id} course={course} cohorts={rows('cohorts')} now={catalogNow}/>)}</div>
         </section>}
-        {!loading && !error && loadedReadKey === publicReadKey && catalogLocation.input === catalogLocation.query && !courses.length && (
+        {!loading && !error && loadedReadKey === publicReadKey && catalogLocation.input.trim() === catalogLocation.query && !courses.length && (
           catalogLocation.query || catalogLocation.type ? (
             <Empty title="검색 조건에 맞는 클래스가 없습니다.">
-              <button className="btn" type="button" onClick={catalogLocation.clear}>검색·필터 초기화</button>
+              <button className="btn" type="button" onClick={resetCatalog}>검색·필터 초기화</button>
             </Empty>
           ) : <Empty title="등록된 클래스가 없습니다." />
         )}
@@ -1180,6 +1232,7 @@ export function Platform({
       {(account || learning) && user?.role === 'student' && <MemberVisitRecorder member={user.id}/>}
       <main
         id="main"
+        inert={!admin && !!user && profileMenuOpen}
         className={
           path[0] === "classes" && path.length > 1 ? "with-bottom-cta" : ""
         }

@@ -17,3 +17,24 @@
 :global(.edu-front) .sectionTitle { font-size: 20px; margin: 32px 0 16px; }
 .group { margin-bottom: 32px; }
 @media(max-width: 680px) { :global(.edu-front) .card :global(.card-body) { padding: 16px; } }
+
+.filterSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin: -8px 0 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.filterSummary button {
+  min-height: 44px;
+  color: var(--ink);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

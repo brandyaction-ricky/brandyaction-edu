@@ -82,7 +82,7 @@
   .edu-front .bottom-cta .wrap>div:first-child{min-width:64px}.edu-front .bottom-cta .btn{font-size:var(--type-small);padding-left:var(--space-3);padding-right:var(--space-3)}
   .edu-front .modal-footer{display:grid;grid-template-columns:1fr}.edu-front .modal-footer .btn{width:100%}
 }
-@media(max-width:340px){.edu-front .member-stats{grid-template-columns:1fr}.edu-front .bottom-cta .wrap>div:first-child{display:none}.edu-front .bottom-cta .btn{max-width:none}.edu-front .lesson-bottom{display:grid;grid-template-columns:1fr}.edu-front .mission-actions{grid-template-columns:1fr}.edu-front .reviewbar select{font-size:var(--type-small)}}
+@media(max-width:340px){.edu-front .member-stats{grid-template-columns:1fr}.edu-front .bottom-cta .btn{max-width:none}.edu-front .lesson-bottom{display:grid;grid-template-columns:1fr}.edu-front .mission-actions{grid-template-columns:1fr}.edu-front .reviewbar select{font-size:var(--type-small)}}
 
 
 /* Brandy Edu — Action System 1.0. Shared by customer, LMS and operations. */

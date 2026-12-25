@@ -125,3 +125,10 @@
   .page .linkRow label { font-size: 15px; }
   .page textarea:not([name=creative_urls]) { min-height: calc(3lh + 24px); }
 }
+
+.progress { display: flex; align-items: center; gap: 16px; margin: 12px 0; }
+.progress span { flex: none; font-size: 14px; font-variant-numeric: tabular-nums; color: #515965; }
+.progress progress { min-width: 0; flex: 1; height: 8px; accent-color: #c61e31; }
+.page .form :is(input,textarea,button,summary,a):focus-visible { outline: 2px solid #315f9a; outline-offset: 3px; }
+.page .form :is(input,textarea):user-invalid { border-color: #b31c2b; }
+.page .form :is(p,legend,h2,.check) { word-break: keep-all; overflow-wrap: anywhere; }

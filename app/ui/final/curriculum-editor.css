@@ -381,3 +381,10 @@
 .adm.edu-admin .studio-search-result{padding:8px;font-size:13px}
 
 .edu-admin .curriculum-editor-page .studio-draft-badge { display:inline-block; margin-left:6px; padding:1px 5px; border-radius:4px; background:#fff2df; color:#81531b; font-size:10px; line-height:1.6; font-weight:600; }
+
+.studio-version-section > summary {
+  min-height: 44px;
+  line-height: 1.5;
+  padding-block: 11px;
+  cursor: pointer;
+}

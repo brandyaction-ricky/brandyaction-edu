@@ -349,3 +349,39 @@
 .workspace.workspace :global(.account-main .page-head) { padding-bottom:0; margin-bottom:16px; }
 .workspace.workspace :global(.encouragement-heading a),
 .workspace.workspace :global(.empty a) { display:inline-flex; align-items:center; min-height:44px; }
+
+.workspace .parentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.workspace .parentLink:hover { text-decoration: underline; }
+.workspace .parentLink + :global(.page-head) { margin-top: 8px; padding-top: 0; }
+.workspace.workspace :global(.account-main .empty) {
+  min-height: auto;
+  padding: 32px 20px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.workspace.workspace :global(.empty > svg) { display: none; }
+.workspace.workspace :global(.empty h3) { font-size: 17px; line-height: 1.5; margin: 0; }
+.workspace.workspace :global(.empty .muted p) {
+  max-width: 38ch;
+  margin: 8px auto 0;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+.workspace.workspace :global(.empty .btn) { margin-top: 16px; font-size: 14px; }
+.workspace.workspace :global(.member-notification-settings summary) {
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+}

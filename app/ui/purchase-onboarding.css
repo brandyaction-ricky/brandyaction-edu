@@ -164,3 +164,9 @@
   overflow-wrap: anywhere;
 }
 .adm.purchase-onboarding-admin .notice[role="alert"] .btn { min-height: 44px; }
+
+.purchase-onboarding :is(.onboarding-brand,.onboarding-header-link) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

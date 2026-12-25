@@ -12,6 +12,7 @@ export function ReplayLibrary() {
   const [selected, select] = useState('');
   const [query, search] = useState('');
   const [limit, setLimit] = useState(replayPageSize);
+  const input = useRef<HTMLInputElement>(null);
   const player = useRef<HTMLElement>(null);
   const current = items?.find(item => item.id === selected) || items?.[0];
   const video = current && replayVideo(current.video_url);
@@ -37,10 +38,15 @@ export function ReplayLibrary() {
           <small>{replayMeta(current)}</small>
         </section>
         <label className={s.search}>제목·주제 검색
-          <span><Search size={19} aria-hidden/><input type="search" placeholder="예: 광고" value={query}
+          <span><Search size={19} aria-hidden/><input type="search" ref={input} placeholder="예: 광고" value={query}
             onChange={e => { search(e.target.value); setLimit(replayPageSize); }}/></span>
         </label>
-        {!matches.length && <p role="status">검색 결과가 없습니다</p>}
+        {!matches.length && <>
+          <p role="status">검색 결과가 없습니다</p>
+          <button type="button" className={s.reset} onClick={() => {
+            search(''); setLimit(replayPageSize); input.current?.focus();
+          }}>전체 녹화본 보기</button>
+        </>}
         {visible.map((item, index) => {
           const month = item.live_date.slice(0,7);
           const active = current.id === item.id;
@@ -57,7 +63,7 @@ export function ReplayLibrary() {
                 select(item.id);
                 player.current?.focus({ preventScroll: true });
                 player.current?.scrollIntoView({ block: 'start' });
-              }}>{info}<b>{active ? '재생 중' : <><Play size={14} fill="currentColor"/> 보기</>}</b></button>}
+              }}>{info}<b>{active ? '선택됨' : <><Play size={14} fill="currentColor"/> 보기</>}</b></button>}
           </div>;
         })}
         {matches.length > limit && <button className={s.more} onClick={() => setLimit(n => n + replayPageSize)}>더 보기 <ChevronDown size={17}/></button>}

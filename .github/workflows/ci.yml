@@ -36,7 +36,28 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu50-reader-1223" ]; then
+          if [ "$HEAD_REF" = "codex/edu-journey-1225" ]; then
+            # Review only this UI changeset and the matching Preview isolation.
+            expected_main=691bf5def414fc53fdc066b20bd35dffc336cc72
+            journey_ui=5fb97d18e09f614b20eae3c0d123e21048a538cd
+            preview_scope=19f945bee2bf4cb68fb3ce19f5957d85c79e680c
+            journey_final=1df87ceca1c55c7d9a5830fabc4baefb41c0b6d8
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$journey_final"
+            test "$(git show -s --format=%P "$journey_final")" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$journey_ui"
+            test "$(git show -s --format=%P "$journey_ui")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$journey_final" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$journey_ui" "$preview_scope")" = "vercel.json"
+            test "$(git diff --name-only "$expected_main" "$journey_final" | sha256sum | cut -d ' ' -f 1)" = "0a26170cb5d77df4ea664784af3487604208c56f4b5e683f4399123492e19468"
+            git diff --exit-code "$expected_main" "$journey_final" -- supabase .github
+            git show "$journey_final:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$expected_main:vercel.json" | jq -S .) <(git show "$journey_final:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified EDU UI scope and branch-only Preview isolation."
+            exit 0
+          elif [ "$HEAD_REF" = "codex/edu50-reader-1223" ]; then
             # N6 5.0 reader and regression test, pinned to the current base.
             expected_main=1252dcb266b30fa673116ac06ae372c8a6edf105
             reader_final=c94ffe1b55f66ae6f457a167df8fe0b257eb7739

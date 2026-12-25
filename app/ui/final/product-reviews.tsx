@@ -8,10 +8,15 @@ import type { WorkflowSend } from '../learning-workflows';
 import { FeaturedPreviousReviews, PreviousReviews, usePreviousReviews } from './previous-reviews';
 import './product-reviews.css';
 
+class ReviewLoginRequired extends Error {}
+
 async function readReviews<T>(courseId: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const response = await fetch('/api/product-reviews?' + new URLSearchParams({ course: courseId, ...params }), { cache: 'no-store', signal });
+  if (response.status === 401) throw new ReviewLoginRequired();
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || '후기를 불러오지 못했습니다.');
+  if (!response.ok || !result || (params.context
+    ? !Object.hasOwn(result, 'enrollmentId')
+    : !Array.isArray(result.rows) || !result.summary)) throw new Error('후기를 불러오지 못했습니다.');
   return result;
 }
 
@@ -27,7 +32,7 @@ export function useProductReviews(courseId: string) {
     const currentGeneration = ++generation.current;
     const abort = new AbortController();
     readReviews<ReviewPage>(courseId, {}, abort.signal).then(data => { if (!abort.signal.aborted) setState({ courseId, data, busy: false, error: '' }); })
-      .catch(error => { if (!abort.signal.aborted) setState({ courseId, busy: false, error: error.message }); });
+      .catch(() => { if (!abort.signal.aborted) setState({ courseId, busy: false, error: '수강 후기를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' }); });
     return () => { abort.abort(); moreAbort.current?.abort(); generation.current = currentGeneration + 1; };
   }, [courseId, revision]);
   async function more() {
@@ -40,7 +45,7 @@ export function useProductReviews(courseId: string) {
     try {
       const page = await readReviews<ReviewPage>(courseId, { page: String(state.data.page + 1) }, abort.signal);
       if (currentGeneration === generation.current) setState(previous => ({ courseId, data: { ...page, rows: [...new Map([...(previous.data?.rows || []), ...page.rows].map(row => [row.id, row])).values()] }, busy: false, error: '' }));
-    } catch (error) { if (currentGeneration === generation.current) setState(previous => ({ ...previous, busy: false, error: (error as Error).message })); }
+    } catch { if (currentGeneration === generation.current) setState(previous => ({ ...previous, busy: false, error: '다음 후기를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' })); }
     finally { moreFlight.current = false; }
   }
   return { ...state, previous, more, reload: () => { setState(previous => ({ ...previous, busy: true, error: '' })); setRevision(value => value + 1); } };
@@ -100,6 +105,8 @@ export function CourseReviewButton({ courseId, courseTitle, signedIn = true, lab
 }) {
   const [open, setOpen] = useState(false), [context, setContext] = useState<ReviewContext | null>(null);
   const [rating, setRating] = useState(5), [body, setBody] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [saved, setSaved] = useState(false);
+  const [requiresLogin, setRequiresLogin] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null), flight = useRef(false);
   const entry = useRef<HTMLButtonElement>(null);
   const titleId = useId(), ratingId = useId();
@@ -108,13 +115,21 @@ export function CourseReviewButton({ courseId, courseTitle, signedIn = true, lab
     const element = dialog.current!;
     const trigger = entry.current;
     element.showModal();
+    return () => { element.close(); queueMicrotask(() => { if (!element.isConnected && trigger?.isConnected) trigger.focus({ preventScroll: true }); }); };
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
     const abort = new AbortController();
     readReviews<ReviewContext>(courseId, { context: '1' }, abort.signal).then(result => {
       if (abort.signal.aborted) return;
       setContext(result); setRating(Number(result.review?.rating || 5)); setBody(String(result.review?.body || ''));
-    }).catch(cause => { if (!abort.signal.aborted) setError(cause.message); });
-    return () => { abort.abort(); element.close(); queueMicrotask(() => { if (!element.isConnected && trigger?.isConnected) trigger.focus({ preventScroll: true }); }); };
-  }, [open, courseId]);
+    }).catch(cause => {
+      if (abort.signal.aborted) return;
+      setRequiresLogin(cause instanceof ReviewLoginRequired);
+      setError(cause instanceof ReviewLoginRequired ? '다시 로그인한 뒤 후기를 작성해 주세요.' : '수강권을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    });
+    return () => abort.abort();
+  }, [open, courseId, attempt]);
   function begin() { setContext(null); setError(''); setSaved(false); setOpen(true); }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -129,7 +144,10 @@ export function CourseReviewButton({ courseId, courseTitle, signedIn = true, lab
         if (!response.ok) throw new Error(result.error || '후기를 저장하지 못했습니다.');
       }
       setOpen(false); setSaved(true); onSaved?.();
-    } catch (cause) { setError((cause as Error).message); }
+    } catch (cause) {
+      setError(cause instanceof Error && !(cause instanceof TypeError || cause instanceof SyntaxError) && /[가-힣]/.test(cause.message)
+        ? cause.message : '저장 여부를 확인하지 못했어요. 작성한 내용은 이 창에 남아 있습니다.');
+    }
     finally { flight.current = false; setBusy(false); }
   }
   const loginHref = '/login?next=' + encodeURIComponent('/classes/' + courseId + '#product-reviews');
@@ -146,7 +164,11 @@ export function CourseReviewButton({ courseId, courseTitle, signedIn = true, lab
         <div className="course-review-help"><span>작성·수정한 후기는 검토 후 공개됩니다.</span><span>{body.length.toLocaleString()} / 5,000</span></div>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="course-review-actions"><button className="btn" type="button" disabled={busy} onClick={() => setOpen(false)}>취소</button><button className="btn primary" disabled={busy || !body.trim()}>{busy ? '저장 중…' : '후기 저장'}</button></div>
-      </form> : <>{context && <p>이 클래스를 수강 중인 계정에서 후기를 작성할 수 있어요.</p>}{error && <p role="alert">{error}</p>}{context?.review && <p className="product-review-body">{String(context.review.body)}</p>}</>}
+      </form> : <>{context && <p>이 클래스를 수강 중인 계정에서 후기를 작성할 수 있어요.</p>}{error && <><p role="alert">{error}</p>{requiresLogin
+        ? <Link className="btn" href={'/login?next=' + encodeURIComponent(window.location.pathname)}>다시 로그인</Link>
+        : <button type="button" className="btn" onClick={() => {
+        setError(''); setAttempt(value => value + 1);
+      }}>수강권 다시 확인</button>}</>}{context?.review && <p className="product-review-body">{String(context.review.body)}</p>}</>}
     </dialog>}
   </div>;
 }

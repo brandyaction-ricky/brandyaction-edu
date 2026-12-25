@@ -81,5 +81,5 @@ html{max-width:100%;overflow-x:clip}body{min-width:280px;max-width:100%;overflow
   .bottom-cta .wrap>div:first-child{min-width:64px}.bottom-cta .btn{font-size:var(--type-small);padding-left:var(--space-3);padding-right:var(--space-3)}
   .modal-footer{display:grid;grid-template-columns:1fr}.modal-footer .btn{width:100%}
 }
-@media(max-width:340px){.member-stats{grid-template-columns:1fr}.bottom-cta .wrap>div:first-child{display:none}.bottom-cta .btn{max-width:none}.lesson-bottom{display:grid;grid-template-columns:1fr}.mission-actions{grid-template-columns:1fr}.reviewbar select{font-size:var(--type-small)}}
+@media(max-width:340px){.member-stats{grid-template-columns:1fr}.bottom-cta .btn{max-width:none}.lesson-bottom{display:grid;grid-template-columns:1fr}.mission-actions{grid-template-columns:1fr}.reviewbar select{font-size:var(--type-small)}}
 

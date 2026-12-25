@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { MobileRefresh } from './mobile-refresh';
 import styles from './public-mobile-menu.module.css';
 
-export function PublicMobileMenu({ links, signedIn, onLogout }: {
+export function PublicMobileMenu({ links, signedIn, onLogout, current, login }: {
+  current: string; login: string;
   links: string[][]; signedIn: boolean; onLogout: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -17,15 +18,16 @@ export function PublicMobileMenu({ links, signedIn, onLogout }: {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { setOpen(false); trigger.current?.focus(); }
     };
-    const outside = (event: PointerEvent) => {
+    const outside = (event: Event) => {
       if (!wrap.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('keydown', keydown);
     document.addEventListener('pointerdown', outside);
-    return () => { document.removeEventListener('keydown', keydown); document.removeEventListener('pointerdown', outside); };
+    document.addEventListener('focusin', outside);
+    return () => { document.removeEventListener('keydown', keydown); document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); };
   }, [open]);
   return <div className={styles.mobile} ref={wrap}>
-    <Link className={styles.quick} href={signedIn ? '/my' : '/login'}>{signedIn ? '내 학습' : '로그인'}</Link>
+    <Link className={styles.quick} href={signedIn ? '/my' : login}>{signedIn ? '내 학습' : '로그인'}</Link>
     <button ref={trigger} type="button" className={styles.trigger} aria-label={open ? '메뉴 닫기' : '메뉴 열기'}
       aria-controls="public-mobile-navigation" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       {open ? <X aria-hidden="true"/> : <Menu aria-hidden="true"/>}
@@ -35,7 +37,7 @@ export function PublicMobileMenu({ links, signedIn, onLogout }: {
     }}>
       <div className={styles.group}>
         <span className={styles.label}>배움 둘러보기</span>
-        {links.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
+        {links.map(([href, label]) => <Link key={href} href={href} aria-current={href === current ? 'page' : undefined}>{label}</Link>)}
       </div>
       <div className={styles.group}>
         <span className={styles.label}>나의 학습 · 계정</span>
@@ -44,9 +46,9 @@ export function PublicMobileMenu({ links, signedIn, onLogout }: {
           <Link href="/my/classes">내 클래스</Link>
           {process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' ? <Link href="/community">커뮤니티</Link> : <Link href="/my/questions?view=mine">질문·답변</Link>}
           <Link href="/my/profile">내 정보 수정</Link>
-          <Link href="/my/coupons">내 쿠폰함</Link>
-          <Link href="/my/orders">신청·결제 내역</Link>
-        </> : <Link href="/login">로그인·회원가입</Link>}
+          <Link href="/my/coupons">내 쿠폰</Link>
+          <Link href="/my/orders">신청·주문 내역</Link>
+        </> : <Link href={login}>로그인·회원가입</Link>}
       </div>
       <div className={styles.utilities}>
         <MobileRefresh />

@@ -1546,3 +1546,61 @@ a.participant-day-card:hover {
 .edu-front .os-column table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; }
 .edu-front .os-column th, .edu-front .os-column td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; }
 .edu-front .os-column h1 { display: none; }
+
+/* Keep the price next to the purchase action on compact screens. */
+@media (max-width: 400px) {
+  .edu-front .product-mobile-cta.bottom-cta .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 10px;
+  }
+  .edu-front .product-mobile-cta .cta-price {
+    font-size: clamp(15px, 4.6vw, 18px);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .edu-front .product-mobile-cta .wrap .btn {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: 15px;
+    white-space: normal;
+    word-break: keep-all;
+    line-height: 1.4;
+  }
+  .edu-front .with-bottom-cta { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
+}
+.edu-front .order-card-actions .link,
+.edu-front .section-head a.link,
+.edu-front .form-card a.brand,
+.edu-front .checkout-page .panel-head a.link,
+.edu-front .profile-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.edu-front .profile-menu-trigger { min-width: 44px; justify-content: center; }
+.edu-admin .product-extra > summary,
+.edu-admin .author-history-browser > summary { min-height: 44px; padding-block: 12px; cursor: pointer; }
+
+.edu-front .form-card a.eyebrow,
+.edu-front .product-main .subnav a,
+.edu-front .breadcrumbs a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 32px;
+}
+.edu-front .product-main .subnav a { min-width: 44px; }
+.edu-front .email-auth .meta a,
+.edu-front .check-group a,
+.edu-front .checkout-layout small a {
+  display: inline-block;
+  min-height: 28px;
+  line-height: 28px;
+  text-underline-offset: 3px;
+  text-decoration: underline;
+}
+
+.edu-front .member-continue .member-continue-foot > span { color: var(--text-secondary); }

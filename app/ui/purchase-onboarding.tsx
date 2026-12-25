@@ -14,9 +14,18 @@ type View = { orderId: string; orderNumber: string; itemName: string; roomName: 
 
 export function PurchaseOnboarding({ order, guideRequested }: { order: string; guideRequested: boolean }) {
   const router = useRouter();
+  // Navigation identity changes must not refetch the order or bypass a retry.
+  const navigation = useRef(router);
+  useEffect(() => { navigation.current = router; }, [router]);
   const [view, setView] = useState<View | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [loadStatus, setLoadStatus] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const returnParams = new URLSearchParams();
+  if (order) returnParams.set('order', order);
+  if (guideRequested) returnParams.set('step', 'guide');
+  const login = '/login?next=' + encodeURIComponent('/purchase-onboarding' + (returnParams.size ? '?' + returnParams : ''));
   const [copied, setCopied] = useState(false);
   const [selectedPath, setSelectedPath] = useState<TelegramPath | null>(null);
   const [manualUrl, setManualUrl] = useState('');
@@ -25,16 +34,25 @@ export function PurchaseOnboarding({ order, guideRequested }: { order: string; g
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current;
     const response = await fetch('/api/purchase-onboarding' + (order ? `?order=${encodeURIComponent(order)}` : ''), { cache: 'no-store' });
-    const data = await response.json();
+    const data = await response.json().catch(() => null);
     if (sequence !== loadSequence.current) return;
-    if (!response.ok) throw Object.assign(new Error(data.error || '안내를 불러오지 못했습니다.'), { status: response.status });
+    if (!response.ok || !data) throw Object.assign(new Error(data?.error || '안내를 불러오지 못했습니다.'), { status: response.status });
     setView(data);
-    if (guideRequested && !data.completionGuide && !data.telegramOnly && !data.surveyRoom) router.replace('/purchase-onboarding' + (data.orderId ? `?order=${encodeURIComponent(data.orderId)}` : ''));
-  }, [order, guideRequested, router]);
+    if (guideRequested && !data.completionGuide && !data.telegramOnly && !data.surveyRoom) navigation.current.replace('/purchase-onboarding' + (data.orderId ? `?order=${encodeURIComponent(data.orderId)}` : ''));
+  }, [order, guideRequested]);
   useEffect(() => {
-    const timer = setTimeout(() => { void load().catch(cause => setError(cause instanceof Error ? cause.message : '안내를 불러오지 못했습니다.')); }, 0);
-    return () => clearTimeout(timer);
-  }, [load]);
+    let active = true;
+    const timer = setTimeout(() => {
+      void load().catch(cause => {
+        if (!active) return;
+        setLoadStatus(cause.status);
+        setError(cause.status === 401 ? '결제한 계정으로 로그인해 주세요.'
+          : cause.status === 404 ? '시작 안내가 있는 주문을 찾지 못했습니다.'
+          : '시작 안내를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+      });
+    }, 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [load, attempt]);
   const submit = async (body: Record<string, unknown>) => {
     if (!view) return null;
     setPending(true); setError('');
@@ -89,10 +107,10 @@ export function PurchaseOnboarding({ order, guideRequested }: { order: string; g
     <div className="wrap onboarding-shell">
     <div className="onboarding-title-block">
       <h1>{title}</h1>
-      <p>3단계 · 약 5분 · 언제든 마이페이지에서 이어서 할 수 있어요</p>
+      {view && <p>3단계 · 약 5분 · 언제든 마이페이지에서 이어서 할 수 있어요</p>}
       {view && <span>{view.itemName} · 주문 {view.orderNumber}</span>}
     </div>
-    <ol className="onboarding-steps" aria-label="시작 준비 단계">
+    {view && <ol className="onboarding-steps" aria-label="시작 준비 단계">
       <li className={activeStep === 1 ? 'active' : 'complete'} aria-current={activeStep === 1 ? 'step' : undefined}>
         <span>1단계 · {activeStep === 1 ? '진행 중' : '완료'}</span><strong>공지방 입장</strong>
       </li>
@@ -100,9 +118,15 @@ export function PurchaseOnboarding({ order, guideRequested }: { order: string; g
         <span>2단계</span><strong>OT 확인</strong>
       </li>
       <li><span>3단계</span><strong>첫 학습 시작</strong></li>
-    </ol>
+    </ol>}
     {!view && !error && <p role="status">결제 내역을 확인하고 있습니다.</p>}
-    {error && <p className="notice" role="alert">{error}{!view && <Link href="/login">로그인하기</Link>}</p>}
+    {error && <div className="notice" role="alert">{error}
+      {!view && <div className="onboarding-actions">{loadStatus === 401
+        ? <Link className="btn" href={login}>로그인하기</Link>
+        : loadStatus === 404 ? <Link className="btn" href="/my/orders">신청·주문 내역 확인</Link>
+        : <button type="button" className="btn" onClick={() => { setError(''); setAttempt(n => n + 1); }}>다시 시도</button>}
+      </div>}
+    </div>}
     {view?.telegramOnly && <section className="onboarding-panel onboarding-guide"><h2>{view.roomName || '교육생 공지방'}에 입장해 주세요</h2>
       <p>수업 공지와 질문, 특강 안내는 텔레그램에서 운영해요. 지금 사용 중인 환경에 맞춰 준비해 주세요.</p>
       <div className="onboarding-device-grid">
