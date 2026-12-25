@@ -42,6 +42,12 @@ test('member menu dismisses with Escape and restores its trigger', async ({ page
   await page.keyboard.press('Escape');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(trigger).toBeFocused();
+  const profile = page.getByRole('button', { name: '내 프로필 메뉴' });
+  await profile.click();
+  await expect(page.locator('#main')).toHaveAttribute('inert', '');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#main')).not.toHaveAttribute('inert', '');
+  await expect(profile).toBeFocused();
 });
 
 test('signup passwords stay private when switching fields and reopening', async ({ page }) => {

@@ -1602,3 +1602,5 @@ a.participant-day-card:hover {
   text-underline-offset: 3px;
   text-decoration: underline;
 }
+
+.edu-front .member-continue .member-continue-foot > span { color: var(--text-secondary); }

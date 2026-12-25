@@ -710,14 +710,14 @@ export function Platform({
                     type="button"
                     className="avatar profile-menu-trigger"
                     aria-label="내 프로필 메뉴"
-                    aria-haspopup="true"
+                    aria-controls={profileMenuOpen ? 'member-profile-links' : undefined}
                     aria-expanded={profileMenuOpen}
                     onClick={() => setProfileMenuOpen((open) => !open)}
                   >
                     {(user.full_name || "나").slice(0, 1)}
                   </button>
                   {profileMenuOpen && (
-                    <nav className="profile-menu" aria-label="내 프로필 메뉴">
+                    <nav id="member-profile-links" className="profile-menu" aria-label="내 프로필 메뉴">
                       <div className="profile-menu-identity">
                         <span className="avatar" aria-hidden="true">{(user.full_name || "나").slice(0, 1)}</span>
                         <span><b>{user.full_name || "회원"}</b><small>{user.email}</small></span>
@@ -1232,6 +1232,7 @@ export function Platform({
       {(account || learning) && user?.role === 'student' && <MemberVisitRecorder member={user.id}/>}
       <main
         id="main"
+        inert={!admin && !!user && profileMenuOpen}
         className={
           path[0] === "classes" && path.length > 1 ? "with-bottom-cta" : ""
         }

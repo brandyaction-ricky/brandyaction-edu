@@ -72,7 +72,7 @@
 .lesson-blocks .lb-choice:has(input:checked) { background:#fff5f6; border-color:#f0c9d0; }
 .lesson-blocks .lb-choice:focus-within { border-color:#8da4c4; }
 .lesson-blocks .lb-choice input { accent-color:var(--brand,#c51e2c); }
-.lesson-blocks figcaption { margin-top:10px; color:#69758a; font-size:14px; line-height:1.7; }
+.lesson-blocks figcaption { margin-top:10px; color:#536176; font-size:14px; line-height:1.7; }
 .lesson-blocks .lb-link-card { border-color:#e2e6ec; border-radius:14px; }
 .lb-image-dialog { border-radius:18px; border-color:#e2e6ec; box-shadow:0 24px 80px #1722382e; }
 @media(max-width:540px) { .edu-front .learning-content > .lesson-block-session { padding:18px; border-radius:14px; } }
