@@ -1,3 +1,4 @@
+import { chooseInEditorDialog } from './curriculum-confirm';
 import { detailedAuthor } from './helpers/detailed-author';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -43,8 +44,8 @@ test('text preview append save reload and student display preserve questions, ge
 
 test('replace requires a decision, can be undone, and unrelated edits never get erased by undo',async({page})=>{
  await setup(page);await page.getByRole('combobox',{name:'학습 개방 방식'}).selectOption('daily');await page.getByRole('spinbutton',{name:'전체 과정에서 몇 일차인가요?'}).fill('7');
- await openText(page,'# 교체할 제목\n새 본문');page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'전체 교체',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
- page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'전체 교체',exact:true}).click();await expect(page.locator('[data-author-block]')).toHaveCount(2);await expect(page.getByRole('spinbutton',{name:'전체 과정에서 몇 일차인가요?'})).toHaveValue('7');
+ await openText(page,'# 교체할 제목\n새 본문');await page.getByRole('button',{name:'전체 교체',exact:true}).click(); await chooseInEditorDialog(page, '취소');await expect(page.getByRole('dialog')).toBeVisible();
+ await page.getByRole('button',{name:'전체 교체',exact:true}).click(); await chooseInEditorDialog(page, '전체 교체');await expect(page.locator('[data-author-block]')).toHaveCount(2);await expect(page.getByRole('spinbutton',{name:'전체 과정에서 몇 일차인가요?'})).toHaveValue('7');
  await page.getByRole('button',{name:'마지막 가져오기 되돌리기'}).click();await expect(page.locator('[data-author-block]')).toHaveCount(1);await expect(page.locator('[data-author-block]').first()).toContainText('원래 본문');
  await openText(page,'Q\n새 질문');await page.getByRole('button',{name:'뒤에 추가',exact:true}).click();await page.getByRole('textbox',{name:'질문 문구'}).fill('추가 편집');await expect(page.getByRole('button',{name:'마지막 가져오기 되돌리기'})).toHaveCount(0);
 });

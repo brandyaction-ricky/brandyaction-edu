@@ -1,8 +1,9 @@
 'use client';
+import { useCurriculumConfirm } from './use-curriculum-confirm';
 import { Megaphone } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { noticeMessage, readLearningNotice, type LearningNotice } from '@/lib/learning-notice';
-import { useUnsavedWarning } from '@/features/admin-ui/components/use-unsaved-warning';
+import { useUnsavedLearningChanges } from './use-unsaved-learning-changes';
 import './learning-notice.css';
 
 const endpoint = '/api/platform/learning-notice';
@@ -34,7 +35,8 @@ export function LearningNoticeEditor() {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [status, setStatus] = useState('');
   const pendingRequest = useRef<{ requestId: string; expectedRevision: string | null; message: string } | null>(null);
   const dirty = stored !== null && message.trim() !== stored.message;
-  useUnsavedWarning(dirty || busy);
+  const { ask, confirmation } = useCurriculumConfirm();
+  useUnsavedLearningChanges(dirty || busy, false, ask);
   useEffect(() => {
     let disposed = false;
     const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 10_000);
@@ -44,7 +46,7 @@ export function LearningNoticeEditor() {
     return () => { disposed = true; abort.abort(); clearTimeout(timer); };
   }, []);
   async function reload() {
-    if (dirty && !window.confirm('작성 중인 문구를 버리고 저장된 공지를 불러올까요?')) return;
+    if (dirty && !await ask({ title: '저장된 공지 불러오기', message: '작성 중인 문구를 버리고 저장된 공지를 불러올까요?', confirmLabel: '불러오기', destructive: true })) return;
     setBusy(true); setError(''); setStatus('');
     try {
       const response = await fetch(endpoint + '?manage=true', { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
@@ -66,6 +68,7 @@ export function LearningNoticeEditor() {
     } catch (error) { setError(error instanceof Error ? error.message : '공지를 저장하지 못했습니다.'); } finally { setBusy(false); }
   }
   return <section className="panel pad learning-notice-editor" aria-label="전체 학습 공지 설정">
+    {confirmation}
     <h2>전체 학습 공지</h2><p className="meta">모든 사용자의 화면 상단에 표시됩니다. 문구를 비우고 저장하면 숨깁니다. 관리자만 변경할 수 있습니다.</p>
     <label className="field"><span className="field-label">공지 문구</span><textarea rows={3} maxLength={200} value={message} disabled={!stored || busy} onChange={event => { setMessage(event.target.value); setStatus(''); }}/></label>
     <p className="meta">{message.length}/200자 · 저장 전에는 학생에게 반영되지 않습니다.</p>

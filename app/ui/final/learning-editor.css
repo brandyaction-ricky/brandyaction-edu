@@ -91,3 +91,8 @@
     scroll-margin-block: 120px;
   }
 }
+.edu-admin .curriculum-confirm { display:contents }
+.edu-admin .curriculum-confirm > .admin-dialog { --admin-control-height:44px; --adm-control:44px; overflow-wrap:anywhere }
+.edu-admin .curriculum-confirm .admin-dialog-footer { flex-wrap:wrap }
+.edu-admin .curriculum-delete-undo { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.edu-admin .curriculum-delete-undo .btn { min-height:44px }

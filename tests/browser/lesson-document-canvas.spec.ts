@@ -1,3 +1,4 @@
+import { chooseInEditorDialog } from './curriculum-confirm';
 import {test,expect,type Page,type Locator} from '@playwright/test';
 import type {LessonBlockDocument} from '../../lib/lesson-blocks';
 import { parseLessonDocument, serializeLessonDocument } from '../../lib/lesson-body';
@@ -66,7 +67,7 @@ test('slash menu ignores composition and duplicate/delete retain distinct IDs wi
  await doc(page).locator('[data-author-block="empty"] p').click();await doc(page).dispatchEvent('keydown',{key:'/',isComposing:true});await expect(page.getByRole('group',{name:'문서에 넣을 항목'})).toHaveCount(0);await page.keyboard.type('/');await expect(page.getByRole('group',{name:'문서에 넣을 항목'})).toBeVisible();
  await page.getByRole('group',{name:'문서에 넣을 항목'}).getByRole('button',{name:'본문',exact:true}).click();await page.keyboard.type('새 문단');
  await page.getByRole('button',{name:'항목 복제',exact:true}).click();await save(page);const ids=server.get().blocks.map(b=>b.id);expect(new Set(ids).size).toBe(ids.length);
- await doc(page).locator('[data-author-block="question"]').click({position:{x:5,y:5}});page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'항목 삭제',exact:true}).click();await expect(doc(page).locator('[data-author-block="question"]')).toHaveCount(0);await page.getByRole('button',{name:'실행 취소',exact:true}).click();await expect(doc(page).locator('[data-author-block="question"]')).toBeVisible();await save(page);expect(server.get().blocks.find(block=>block.id==='question')).toEqual(initial.blocks[2]);
+ await doc(page).locator('[data-author-block="question"]').click({position:{x:5,y:5}});await page.getByRole('button',{name:'항목 삭제',exact:true}).click(); await chooseInEditorDialog(page, '삭제');await expect(doc(page).locator('[data-author-block="question"]')).toHaveCount(0);await page.getByRole('button',{name:'실행 취소',exact:true}).click();await expect(doc(page).locator('[data-author-block="question"]')).toBeVisible();await save(page);expect(server.get().blocks.find(block=>block.id==='question')).toEqual(initial.blocks[2]);
 });
 
 test('clipboard image stays between paragraphs and survives saving with original question IDs',async({page})=>{
@@ -107,6 +108,7 @@ test('format tools remain reachable when editing the bottom of a long lesson',as
 });
 
 test('image and link settings stay reachable beside a long embedded lesson and deletion closes the panel',async({page},info)=>{
+ await page.addInitScript(() => { window.confirm = () => { throw new Error('기본 확인창 사용 금지'); }; });
  const blocks:LessonBlockDocument['blocks']=[...Array.from({length:80},(_,i)=>({id:`long-${i}`,type:'text' as const,content:`긴 수업 안내 ${i+1}. 본문을 보면서 자료를 수정합니다.`})),{id:'photo',type:'image',url:'https://example.test/preview.png',content:'설명 이미지',alt:'원래 설명'},{id:'reference',type:'link',url:'https://example.test/guide',content:'참고 링크'},...Array.from({length:12},(_,i)=>({id:`after-${i}`,type:'text' as const,content:`아래 안내 ${i+1}`}))];
  const server=await backend(page,{...initial,blocks});
  await page.route('https://example.test/preview.png',route=>route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMwoAAAAASUVORK5CYII=','base64')}));
@@ -118,7 +120,17 @@ test('image and link settings stay reachable beside a long embedded lesson and d
  await page.evaluate(()=>window.scrollBy(0,180));await onScreen();
  await panel.getByLabel('이미지 대체 설명',{exact:true}).fill('수정한 이미지 설명');await onScreen();expect(await page.evaluate(()=>scrollY)).toBeGreaterThan(1000);
  await page.screenshot({path:info.outputPath('floating-image-settings.png')});
- page.once('dialog',dialog=>dialog.accept());await panel.getByRole('button',{name:/항목 \d+ 삭제/,exact:true}).click();await expect(panel).toHaveCount(0);await expect(doc(page).locator('[data-author-block="photo"]')).toHaveCount(0);
+ const remove = panel.getByRole('button',{name:/항목 \d+ 삭제/,exact:true});
+ await remove.click(); await chooseInEditorDialog(page, '취소');
+ await expect(photo).toBeVisible();
+ await remove.click(); await chooseInEditorDialog(page, '삭제');
+ await expect(panel).toHaveCount(0);await expect(photo).toHaveCount(0);
+ await page.getByRole('button',{name:'실행 취소',exact:true}).click();
+ await expect(photo).toBeVisible();
+ await photo.getByRole('button',{name:'이미지 설정',exact:true}).click();
+ await expect(panel.getByLabel('이미지 대체 설명',{exact:true})).toHaveValue('수정한 이미지 설명');
+ await remove.click(); await chooseInEditorDialog(page, '삭제');
+ await expect(panel).toHaveCount(0);await expect(photo).toHaveCount(0);
  await doc(page).locator('[data-author-block="reference"]').getByRole('button',{name:'외부 링크 설정',exact:true}).click();await onScreen();
  await panel.getByLabel('주소 *',{exact:true}).fill('https://example.test/updated');await panel.getByLabel('링크에 표시할 문구',{exact:true}).fill('수정한 참고 링크');
  await panel.getByRole('button',{name:'설정 닫기',exact:true}).click();await page.getByRole('button',{name:'학습 저장',exact:true}).last().click();await expect.poll(()=>server.writes.length).toBe(1);
@@ -222,4 +234,75 @@ test('mouse reorders paragraphs, headings, lists, quotes and questions without l
  await startCalloutDrag(page,canvas.getByRole('button',{name:'드래그하여 항목 순서 변경'}));await dropCallout(page,canvas.locator('[data-author-block="body"] p').first());
  await save(page);expect(server.get().blocks[0]).toEqual(initial.blocks[2]);
  await page.getByRole('button',{name:'편집 다시 열기'}).click();await canvas.screenshot({path:testInfo.outputPath('movable-content.png')});
+});
+
+test('브라우저 확인창이 차단돼도 선택 항목만 삭제하고 취소하거나 복원할 수 있다', async ({ page }, info) => {
+  await page.addInitScript(() => { window.confirm = () => { throw new Error('기본 확인창 사용 금지'); }; });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const server = await backend(page);
+  await page.goto('/lesson-block-author-test');
+  const question = doc(page).locator('[data-author-block="question"]');
+  await question.click({ position: { x: 5, y: 5 } });
+  const trigger = page.getByRole('button', { name: '항목 삭제', exact: true });
+  const modal = page.getByRole('dialog', { name: '선택한 항목을 삭제할까요?' });
+  await trigger.click();
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole('button', { name: '삭제', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(modal.getByRole('button', { name: '취소' })).toBeInViewport({ ratio: 1 });
+  for (const button of await modal.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
+  await page.screenshot({ path: info.outputPath('editor-delete.png') });
+  await page.keyboard.press('Escape');
+  await expect(modal).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await chooseInEditorDialog(page, '취소');
+  await expect(question).toBeVisible();
+  await trigger.click();
+  await chooseInEditorDialog(page, '삭제');
+  await expect(question).toHaveCount(0);
+  await expect(doc(page)).toContainText('첫 문단입니다.');
+  await expect(doc(page)).toContainText('마지막 안내입니다.');
+  await page.getByRole('button', { name: '실행 취소', exact: true }).click();
+  await expect(question).toBeVisible();
+  expect(server.writes).toHaveLength(0);
+  expect(errors).toEqual([]);
+});
+
+test('기본 모달을 허용하지 않는 내장 브라우저에서도 삭제와 복원이 동작한다', async ({ page }, info) => {
+  const server = await backend(page);
+  await page.route('**/editor-embed', route => route.fulfill({
+    contentType: 'text/html',
+    body: '<style>body{margin:0}iframe{border:0;width:100%;height:100vh}</style><iframe sandbox="allow-scripts allow-same-origin" src="/lesson-block-author-test"></iframe>',
+  }));
+  await page.goto('/editor-embed');
+  const frame = page.frameLocator('iframe');
+  const canvas = frame.getByRole('textbox', { name: '수업 문서', exact: true });
+  const rows = canvas.locator('[data-author-block]');
+  const question = canvas.locator('[data-author-block="question"]');
+  await question.click({ position: { x: 5, y: 5 } });
+  const ids = () => rows.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-author-block')));
+  const original = await ids();
+  const trigger = frame.getByRole('button', { name: '항목 삭제', exact: true });
+  const modal = frame.getByRole('dialog', { name: '선택한 항목을 삭제할까요?' });
+  await trigger.click();
+  await expect(modal).toBeVisible();
+  await page.screenshot({ path: info.outputPath('embedded-delete.png') });
+  await modal.getByRole('button', { name: '취소' }).click();
+  await expect(modal).toHaveCount(0);
+  expect(await ids()).toEqual(original);
+  await trigger.click();
+  await modal.getByRole('button', { name: '삭제', exact: true }).click();
+  await expect(question).toHaveCount(0);
+  expect(await ids()).toEqual(original.filter(id => id !== 'question'));
+  await page.screenshot({ path: info.outputPath('embedded-removed.png') });
+  await frame.getByRole('button', { name: '실행 취소', exact: true }).click();
+  await expect(question).toBeVisible();
+  expect(await ids()).toEqual(original);
+  await page.screenshot({ path: info.outputPath('embedded-restored.png') });
+  expect(server.writes).toHaveLength(0);
 });

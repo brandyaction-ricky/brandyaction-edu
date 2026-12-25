@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurriculumConfirm } from './use-curriculum-confirm';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, Node, Extension, ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps, type JSONContent, type Editor } from '@tiptap/react';
 import { NodeSelection, Plugin, Selection, TextSelection } from '@tiptap/pm/state';
@@ -7,7 +8,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { canEmbedLessonBlock, lessonReferenceType } from '@/lib/lesson-toggle-images';
 import { lessonImageColumns } from '@/lib/lesson-image-row';
 import { Fragment, Mark, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { isHistoryTransaction } from '@tiptap/pm/history';
+import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history';
 import { publicLessonBlocks, type LessonBlock, type LessonBlockType } from '@/lib/lesson-blocks';
 import { blocksFromCanvas, canvasTextContent, duplicateLessonBlock, isCanvasText, lessonCanvasNodes, lessonClipboardNodes, type CanvasNode } from '@/lib/lesson-document-canvas';
 import { LessonBlockView } from './lesson-block-view';
@@ -98,6 +99,7 @@ function deleteEmptyTextBoundary(editor: Editor, direction: -1 | 1) {
 }
 
 export function LessonDocumentCanvas(props: Props) {
+  const { ask, confirmation } = useCurriculumConfirm();
   const latest = useRef(props);
   useEffect(() => { latest.current = props; }, [props]);
   const last = useRef(JSON.stringify(props.blocks));
@@ -313,7 +315,7 @@ export function LessonDocumentCanvas(props: Props) {
       // Replacing even a leaf's attributes maps its node selection past it.
       // Equal content/structure makes the original selection positions valid.
       tr.setSelection(Selection.fromJSON(tr.doc, editor.state.selection.toJSON()));
-    } else tr.replaceWith(0, editor.state.doc.content.size, nodes);
+    } else closeHistory(tr).replaceWith(0, editor.state.doc.content.size, nodes);
     last.current = JSON.stringify(props.blocks); editor.view.dispatch(tr);
     const toggles = editor.view.dom.querySelectorAll<HTMLElement>('[data-type="details"]');
     open.forEach(index => { const toggle = toggles[index]; if (toggle && !toggle.classList.contains('is-open')) toggle.querySelector<HTMLButtonElement>(':scope > button')?.click(); });
@@ -360,7 +362,7 @@ export function LessonDocumentCanvas(props: Props) {
     editor.view.dispatch(tr.scrollIntoView()); editor.view.focus(); setMenu(false); insertRange.current = null;
     if (newNode.isAtom) props.onSettings(block.id);
   }
-  function structural(action: 'up' | 'down' | 'duplicate' | 'delete') {
+  async function structural(action: 'up' | 'down' | 'duplicate' | 'delete') {
     if (!editor || props.disabled) return;
     const nodes = (editor.getJSON().content || []) as CanvasNode[];
     function find(items: CanvasNode[]): CanvasNode[] | null {
@@ -372,7 +374,18 @@ export function LessonDocumentCanvas(props: Props) {
     const index = items.findIndex(node => node.attrs?.block?.id === selectedId);
     if (index < 0) return;
     if (action === 'delete') {
-      if (!window.confirm('선택한 항목을 삭제할까요? 실행 취소로 되돌릴 수 있고, 이전 학생 제출본은 보관됩니다.')) return;
+      const original = editor.state.doc;
+      const label = props.choices.find(choice => choice.type === items[index].attrs?.block?.type)?.label;
+      if (!await ask({
+        title: '선택한 항목을 삭제할까요?',
+        message: (label ? label + ' 항목을 삭제합니다. ' : '') + '실행 취소로 되돌릴 수 있고, 이전 학생 제출본은 보관됩니다.',
+        confirmLabel: '삭제', destructive: true,
+      })) return;
+      if (editor.isDestroyed || latest.current.disabled) return;
+      if (original !== editor.state.doc) {
+        setMessage('편집 내용이 바뀌었습니다. 삭제할 항목을 다시 선택해 주세요.');
+        return;
+      }
       items.splice(index, 1); if (!items.length && items !== nodes) items.push({ type: 'paragraph' });
     } else if (action === 'duplicate') {
       if (nodes.length >= 1000) return;
@@ -387,7 +400,8 @@ export function LessonDocumentCanvas(props: Props) {
       const next = index + (action === 'up' ? -1 : 1); if (next < 0 || next >= items.length) return;
       [items[index], items[next]] = [items[next], items[index]];
     }
-    editor.view.dispatch(editor.state.tr.replaceWith(0, editor.state.doc.content.size, nodes.map(node => editor.schema.nodeFromJSON(node))).setMeta('lessonStructure', true));
+    const change = editor.state.tr.replaceWith(0, editor.state.doc.content.size, nodes.map(node => editor.schema.nodeFromJSON(node))).setMeta('lessonStructure', true);
+    editor.view.dispatch(action === 'delete' ? closeHistory(change) : change);
   }
   const selected = props.blocks.find(block => block.id === selectedId);
   const imageDrag = useLessonImageDrag(editor, props.disabled, setMessage);
@@ -401,6 +415,7 @@ export function LessonDocumentCanvas(props: Props) {
     });
   }
   return <div className="ldc-root" ref={root} {...imageDrag.handlers}>
+    {confirmation}
     <p className="meta">글을 바로 클릭해 수정하세요. 빈 줄에서 / 또는 ‘현재 위치에 추가’로 질문·자료를 넣고, 왼쪽 손잡이를 끌어 순서를 바꿀 수 있어요. 접기 안을 클릭한 뒤 ‘현재 위치에 추가’를 누르면 프롬프트·질문·자료도 그 안에 들어갑니다. 토글 제목에서 Enter는 안쪽 입력, Ctrl+Enter(맥은 ⌘+Enter)는 토글 밖 새 문단입니다.</p>
     {props.blocks.some(block => block.type === 'image') && <p className="meta ldc-image-drag-help">이미지를 펼친 토글 안에 끌어 넣을 수 있어요. 이미지 설정의 ‘토글 안으로 이동’도 사용할 수 있습니다. 다른 이미지 옆에 놓으면 최대 3장까지 나란히 붙어요.</p>}
     {outline.length > 0 && <details className="ldc-outline"><summary>수업 목차 · {outline.length}개</summary><nav aria-label="수업 목차">{outline.map(item => <button type="button" className="btn small" key={`${item.id}-${item.index}`} onClick={() => jump(item.id, item.index)}>{item.label || '제목 입력 전'}</button>)}</nav></details>}

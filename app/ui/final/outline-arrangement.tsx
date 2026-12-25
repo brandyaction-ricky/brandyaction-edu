@@ -1,4 +1,5 @@
 'use client';
+import { useCurriculumConfirm } from './use-curriculum-confirm';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { Row } from '@/lib/platform';
@@ -17,6 +18,7 @@ type Options = {
   guard: (run: () => void) => void; refresh: () => Promise<void>;
 };
 export function useOutlineArrangement({ actorId, course, weeks, lessons, cohorts, disabled, guard, refresh }: Options) {
+  const { ask, confirmation } = useCurriculumConfirm();
   const [chosen, setChosen] = useState('');
   const cohort = cohorts.find(c => c.id === chosen)?.id || (cohorts.length === 1 ? cohorts[0].id : '');
   const list = useReviewRead<{notices: ManagedNotice[]}>(course && cohort ? '/api/admin/outline-notices?cohort='+cohort : '');
@@ -77,7 +79,7 @@ export function useOutlineArrangement({ actorId, course, weeks, lessons, cohorts
   async function deleteNotice(notice: ManagedNotice) {
     if (!cohort || lock.current || !notice.version) return false;
     const message = [notice.title, notice.published && '학생에게 보이는 글입니다.', '이 글을 삭제할까요?'].filter(Boolean).join('\n');
-    if (!window.confirm(message)) return false;
+    if (!await ask({ title: '목차 글 삭제', message, confirmLabel: '삭제', destructive: true }) || lock.current) return false;
     lock.current = true;
     setBusy(true);
     setStatus('');
@@ -117,6 +119,7 @@ export function useOutlineArrangement({ actorId, course, weeks, lessons, cohorts
   const week = weeks.find(item => item.id === weekId);
   return { drag, noticeRows,
     toolbar: <div className="outline-placement-toolbar">
+    {confirmation}
       <label>페이지를 표시할 기수<select value={cohort} disabled={busy || !!draft} onChange={e=>{setChosen(e.target.value);setStatus('');}}>
         <option value="">{cohorts.length ? '기수 선택' : '연결된 기수 없음'}</option>
         {cohorts.map(c=><option key={c.id} value={c.id}>{String(c.name)}</option>)}</select></label>
@@ -143,14 +146,15 @@ function NoticeForm({draft:initial,busy:saving,course,cohortId,scope,cohort,week
   remove:(notice:ManagedNotice)=>Promise<boolean>;course:string;weekLabel:string;sources:Row[];importSource:(id:string)=>void;
   draft:ManagedNotice;busy:boolean;cohort:string;cohortId:string;scope:string;status:string;close:(message?:string)=>void;
 }) {
+  const { ask, confirmation } = useCurriculumConfirm();
   const author=useNoticeAuthor(initial,scope,cohortId);
   const {draft,change}=author;
   const [uploading,setUploading]=useState(false),[loadingHistory,setLoadingHistory]=useState(false);
   const [historyError,setHistoryError]=useState('');
   const busy=saving || uploading || author.pending || loadingHistory;
   const locked=saving || loadingHistory || author.conflicting || author.explicitWrite;
-  function closeEditor(){
-    if(!author.offlineError || window.confirm('이 기기에 저장하지 못한 내용이 있습니다. 창을 닫을까요?'))close();
+  async function closeEditor(){
+    if(!author.offlineError || await ask({ title: '저장하지 못한 내용', message: '이 기기에 저장하지 못한 내용이 있습니다. 창을 닫을까요?', confirmLabel: '닫기', destructive: true }))close();
   }
   const changeBody = useCallback((body: string) => change({body}), [change]);
   async function restore(revision:string) {
@@ -171,6 +175,7 @@ function NoticeForm({draft:initial,busy:saving,course,cohortId,scope,cohort,week
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=ref.current;el?.showModal();return ()=>el?.close();},[]);
   return <dialog ref={ref} className="studio-control-dialog outline-placement-editor" aria-label="목차 글 작성" onCancel={e=>{e.preventDefault();if(!busy)closeEditor();}}>
+    {confirmation}
     <div className="notice-compose-layout">
       <header className="notice-compose-head">
         <div><p>{[cohort, weekLabel].filter(Boolean).join(' · ')}</p>
@@ -190,7 +195,10 @@ function NoticeForm({draft:initial,busy:saving,course,cohortId,scope,cohort,week
         <p>변경 내용은 자동저장됩니다. 학생 화면은 발행할 때 바뀝니다.</p>
         <label>제목<input disabled={locked} required autoFocus maxLength={160} value={draft.title} onChange={e=>change({title:e.target.value})}/></label>
         <NoticeBodyField key={author.bodyKey} disabled={locked} pending={setUploading} course={course} value={draft.body} change={changeBody}/>
-        {!draft.version && sources.length>0 && <label>기존 원고 가져오기<select disabled={busy} value="" onChange={e=>{if(e.target.value && (!(draft.title || draft.body) || window.confirm('작성 중인 내용을 선택한 수업 원고로 바꿀까요?')))importSource(e.target.value);}}>
+        {!draft.version && sources.length>0 && <label>기존 원고 가져오기<select disabled={busy} value="" onChange={async e => {
+          const id = e.target.value;
+          if (id && (!(draft.title || draft.body) || await ask({ title: '기존 원고 가져오기', message: '작성 중인 내용을 선택한 수업 원고로 바꿀까요?', confirmLabel: '교체', destructive: true }))) importSource(id);
+        }}>
           <option value="">이 주차에서 작성한 수업 선택</option>
           {sources.map(s=><option key={s.id} value={s.id}>{String(s.title)}</option>)}
         </select></label>}
@@ -199,7 +207,7 @@ function NoticeForm({draft:initial,busy:saving,course,cohortId,scope,cohort,week
         {draft.version>0 && <LessonAuthorHistory lessonId={draft.id} noticeContext={cohortId} revision={String(draft.version)} disabled={busy || author.conflicting} onRestore={restore}/>}
         {historyError && <p role="alert">{historyError}</p>}
         {draft.published && <button className="btn small" type="button" disabled={busy || author.conflicting} onClick={async()=>{
-          if(window.confirm('이 글을 학생 목차에서 숨길까요?') && await author.save('hide'))close('비공개로 전환했습니다.');
+          if(await ask({ title: '목차 글 비공개', message: '이 글을 학생 목차에서 숨길까요?', confirmLabel: '비공개로 전환' }) && await author.save('hide'))close('비공개로 전환했습니다.');
         }}>비공개로 전환</button>}
       </div>
       <footer className="notice-compose-actions">

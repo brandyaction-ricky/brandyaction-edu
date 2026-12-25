@@ -1,3 +1,4 @@
+import { chooseInEditorDialog } from './curriculum-confirm';
 import { detailedAuthor } from './helpers/detailed-author';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -198,8 +199,8 @@ test('conflict keeps author changes, prevents overwrite and permits explicit dow
   const stream = await (await downloadPromise).createReadStream();
   const chunks = []; for await (const chunk of stream!) chunks.push(chunk);
   expect(Buffer.concat(chunks).toString()).toContain('보관할 내 편집');
-  page.once('dialog', dialog => dialog.dismiss());
-  await page.getByRole('button', { name: '목록으로', exact: true }).click();
+
+  await page.getByRole('button', { name: '목록으로', exact: true }).click(); await chooseInEditorDialog(page, '취소');
   await expect(heading.getByRole('textbox', { name: '내용' })).toBeVisible();
   expect(server.writes).toHaveLength(1);
 });
@@ -220,17 +221,27 @@ test('failed or forbidden load cannot replace a saved document with an empty one
   expect(forbidden.writes).toHaveLength(0);
 });
 
-test('reorder and removal are saved explicitly and legacy lesson needs no new API while feature is disabled', async ({ page }) => {
+test('reorder and removal are saved explicitly and legacy lesson needs no new API while feature is disabled', async ({ page }, info) => {
+  await page.addInitScript(() => { window.confirm = () => { throw new Error('기본 확인창 사용 금지'); }; });
   const server = await backend(page);
   await page.goto('/lesson-block-author-test');
   await page.getByRole('button', { name: '여러 항목으로 구성하기' }).click();
   await add(page, 'divider');
   await page.getByRole('button', { name: '항목 2 위로' }).click();
-  page.once('dialog', dialog => dialog.dismiss());
+
   await page.getByRole('button', { name: '항목 1 삭제' }).click();
+  await expect(page.getByRole('dialog', { name: '이 항목을 삭제할까요?' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('detailed-delete.png') });
+  await chooseInEditorDialog(page, '취소');
   await expect(page.locator('[data-author-block]')).toHaveCount(2);
-  page.once('dialog', dialog => dialog.accept());
+
+  await page.getByRole('button', { name: '항목 1 삭제' }).click(); await chooseInEditorDialog(page, '삭제');
+  await expect(page.locator('[data-author-block]')).toHaveCount(1);
+  await page.getByRole('button', { name: '실행 취소', exact: true }).click();
+  await expect(page.locator('[data-author-block]')).toHaveCount(2);
+  await expect(page.locator('[data-author-block]').first()).toHaveAttribute('data-block-type', 'divider');
   await page.getByRole('button', { name: '항목 1 삭제' }).click();
+  await chooseInEditorDialog(page, '삭제');
   expect(server.writes).toHaveLength(0);
   await page.getByRole('button', { name: '학습 저장', exact: true }).click();
   await expect.poll(() => server.getDocument()?.blocks.length).toBe(1);
@@ -364,7 +375,7 @@ test('a different account cannot restore the draft and a newer server document i
   const downloadPromise = page.waitForEvent('download'); await page.getByRole('button', { name: '임시저장본 내려받기' }).click();
   const stream = await (await downloadPromise).createReadStream(); const chunks = []; for await (const chunk of stream!) chunks.push(chunk);
   expect(Buffer.concat(chunks).toString()).toContain('내 미저장 내용');
-  page.once('dialog', dialog => dialog.accept()); await page.getByRole('button', { name: '임시저장본 버리기' }).click();
+  await page.getByRole('button', { name: '임시저장본 버리기' }).click(); await chooseInEditorDialog(page, '버리기');
   await expect(page.getByRole('button', { name: '학습 저장', exact: true })).toBeEnabled();
   expect(server.getDocument()?.blocks[0].content).toBe('다른 직원의 최신 내용');
 });
@@ -375,7 +386,7 @@ test('corrupt drafts and unavailable storage are explicit and never replace serv
   await expect(page.getByRole('alert')).toContainText('임시저장본을 읽지 못했습니다');
   await expect(page.getByRole('button', { name: '임시저장본 불러오기' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '학습 저장', exact: true })).toBeDisabled();
-  page.once('dialog', dialog => dialog.accept()); await page.getByRole('button', { name: '임시저장본 버리기' }).click();
+  await page.getByRole('button', { name: '임시저장본 버리기' }).click(); await chooseInEditorDialog(page, '버리기');
   await page.getByRole('button', { name: '여러 항목으로 구성하기' }).click();
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
   await page.getByRole('button', { name: '지금 임시저장' }).click();

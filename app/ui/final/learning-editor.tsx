@@ -1,4 +1,5 @@
 "use client";
+import { useCurriculumConfirm } from './use-curriculum-confirm';
 import { PreviewCount } from './course-preview';
 import { curriculumDay } from '@/lib/curriculum-days';
 import { outlineDraft, type OutlineDraft } from '@/lib/curriculum-outline-draft';
@@ -116,6 +117,7 @@ export function LearningEditor(props: Props) {
 }
 
 function LoadedLearningEditor({ publication, courseId, data, row, pending, send, back, actorId, embedded, sessionRef, onSaved, onOutlineDraft, blockEditingEnabled = process.env.NEXT_PUBLIC_EDU_LESSON_BLOCKS_ENABLED === 'true' }: Props & { publication?: AuthorSession }) {
+  const { ask, confirmation } = useCurriculumConfirm();
   const authorSnapshot = publication?.snapshot;
   useEffect(() => { if (authorSnapshot) onOutlineDraft?.(outlineDraft(authorSnapshot)); }, [authorSnapshot, onOutlineDraft]);
   const content = (data.lesson_contents || []).find(item => item.lesson_id === row?.id);
@@ -221,7 +223,7 @@ function LoadedLearningEditor({ publication, courseId, data, row, pending, send,
     : format === 'link' && externalUrl ? [{ id: 'legacy-link', type: 'link', url: externalUrl, content: '외부 학습 열기' }] : [];
   function changeBasic<K extends keyof typeof basic>(key: K, value: typeof basic[K]) { setBasic(previous => ({ ...previous, [key]: value })); setDirty(true); }
   function changeFormat(value: ContentType) { setFormat(value); setUploadStatus("idle"); setDirty(true); }
-  function close() { if (!(dirty || blockState.dirty || quizDirty) || window.confirm("저장하지 않은 학습 변경사항이 있습니다. 목록으로 이동할까요?")) { draftRef.current?.saveNow(); back(); } }
+  async function close() { if (!(dirty || blockState.dirty || quizDirty) || await ask({ title: '목록으로 이동', message: "저장하지 않은 학습 변경사항이 있습니다. 목록으로 이동할까요?", confirmLabel: '이동' })) { draftRef.current?.saveNow(); back(); } }
   function captureAuthorPayload() {
     return validateAuthorPayload({form:{basic:{...basic},format,bodyText,videoUrl,externalUrl,resourceName,resourcePath},blocks:blockEditingEnabled ? {active:blockState.active,document:blockRef.current?.captureDraft().document || {schemaVersion:1,blocks:[],checklist:[]}} : publication!.snapshot.payload.blocks});
   }
@@ -387,7 +389,7 @@ function LoadedLearningEditor({ publication, courseId, data, row, pending, send,
   }
   async function recoverAuthor(version?:string, latest = false) {
     if(!publication || busy || inFlight.current)return;
-    if(!window.confirm('현재 편집 내용을 내려받거나 초안으로 저장했는지 확인해 주세요. 선택한 내용으로 편집 화면을 바꿀까요? 학생 화면은 그대로입니다.'))return;
+    if(!await ask({ title: '다른 편집본 불러오기', message: '현재 편집 내용을 내려받거나 초안으로 저장했는지 확인해 주세요. 선택한 내용으로 편집 화면을 바꿀까요? 학생 화면은 그대로입니다.', confirmLabel: '불러오기', destructive: true }))return;
     setSaving(true);
     try {
       const fresh=await readAuthor(publication.snapshot.lessonId) as AuthorSnapshot;
@@ -407,7 +409,7 @@ function LoadedLearningEditor({ publication, courseId, data, row, pending, send,
   useEffect(()=>{if(!publication)return;const timer=window.setTimeout(()=>autoLatest.current(),1500);return()=>clearTimeout(timer);},[changeKey,publication,dirty,blockState.dirty]);
   const automaticEnabled=Boolean(publication);
   useEffect(()=>{if(!automaticEnabled)return;const timer=window.setInterval(()=>autoLatest.current(),5000);const online=()=>autoLatest.current();window.addEventListener('online',online);return()=>{clearInterval(timer);window.removeEventListener('online',online);};},[automaticEnabled]);
-  useUnsavedLearningChanges(dirty || blockState.dirty || quizDirty);
+  useUnsavedLearningChanges(dirty || blockState.dirty || quizDirty, false, ask);
   useImperativeHandle(sessionRef, () => ({ dirty: dirty || blockState.dirty || quizDirty, busy, save }));
   function showPreview() {
     if (blockState.active) { setPreviewOnly(false); blockRef.current?.showPreview(); blockSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
@@ -415,6 +417,7 @@ function LoadedLearningEditor({ publication, courseId, data, row, pending, send,
     requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
   return <div className={"learning-editor" + (embedded ? " learning-editor--embedded" : "") + (validationAttempted ? " learning-was-validated" : "")}>
+    {confirmation}
     {embedded ? <header className="studio-document-header adm-box"><div className="studio-document-heading"><p className="studio-step-label">1 · 수업 정보</p><p className="meta">{num(week, "week_number")}주차 · {displayDay}일차</p></div><div className="studio-document-title-row"><label>수업 제목<input form={formId} aria-label="수업 제목" required pattern={".*\\S.*"} maxLength={300} value={basic.title} onChange={event => changeBasic("title", event.target.value)} disabled={busy} /></label><div className="studio-document-actions"><AdminButton variant="outline" onClick={showPreview}>{previewOnly ? "편집으로" : "학습자 미리보기"}</AdminButton><AdminButton variant="primary" type="button" onClick={() => void save()} disabled={saveBlocked} aria-describedby={saveBlocked ? saveStatusId : undefined} loading={busy}>{publication ? "지금 저장" : "학습 저장"}</AdminButton></div></div><p className="meta studio-document-note" role="status">{publication ? `${autosaving ? "서버에 저장 중…" : autoStatus} · 완성되면 ‘학생 화면에 반영’을 눌러 주세요.` : row?.is_published && week?.is_published ? "공개 수업 · 저장하면 수강생 화면에도 반영됩니다." : row?.is_published ? "상위 주차가 비공개여서 수강생에게 보이지 않습니다." : "비공개 수업 · 공개 설정을 바꾸지 않으면 계속 비공개입니다."}</p></header> : <AdminHeading title="학습 콘텐츠 편집" eyebrow="LEARNING EDITOR" description={lessonId ? `Day ${displayDay} · ${t(week, "week_number") || "—"}주차 / ${basic.title}` : "일차별 학습 본문과 확인 퀴즈를 등록합니다."}>
       <AdminButton variant="outline" type="button" onClick={showPreview}>{previewOnly ? "편집으로" : "학습자 미리보기"}</AdminButton><AdminStatusBadge status={basic.is_published ? "published" : "hidden"} label={basic.is_published ? "공개" : "비공개"} />
     </AdminHeading>}

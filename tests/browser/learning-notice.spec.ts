@@ -1,3 +1,4 @@
+import { chooseInEditorDialog } from './curriculum-confirm';
 import { expect, test, type Page } from '@playwright/test';
 const firstRevision = '11111111-1111-4111-8111-111111111111';
 async function backend(page: Page, options: { readFailure?: boolean; responseLost?: boolean } = {}) {
@@ -37,9 +38,9 @@ test('read failure blocks saves; a lost response reuses the original request and
 test('concurrent changes keep unsaved text and ask before reload or leaving the page',async({page})=>{
   const server=await backend(page);await page.goto('/learning-notice-test');const input=page.getByRole('textbox',{name:'공지 문구'});await expect(input).toHaveValue('첫 전체 공지');await input.fill('내가 작성하던 공지');
   server.setStored('다른 직원이 저장한 공지');await page.getByRole('button',{name:'공지 저장',exact:true}).click();await expect(page.getByRole('alert')).toContainText('다른 화면');await expect(input).toHaveValue('내가 작성하던 공지');expect(server.stored().message).toBe('다른 직원이 저장한 공지');
-  page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('link',{name:'다른 화면'}).click();await expect(page).toHaveURL(/learning-notice-test/);
-  page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('button',{name:'저장된 공지 다시 불러오기'}).click();await expect(input).toHaveValue('내가 작성하던 공지');
-  page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'저장된 공지 다시 불러오기'}).click();await expect(input).toHaveValue('다른 직원이 저장한 공지');await expect(page.getByRole('button',{name:'공지 저장',exact:true})).toBeDisabled();
+  await page.getByRole('link',{name:'다른 화면'}).click(); await chooseInEditorDialog(page, '취소');await expect(page).toHaveURL(/learning-notice-test/);
+  await page.getByRole('button',{name:'저장된 공지 다시 불러오기'}).click(); await chooseInEditorDialog(page, '취소');await expect(input).toHaveValue('내가 작성하던 공지');
+  await page.getByRole('button',{name:'저장된 공지 다시 불러오기'}).click(); await chooseInEditorDialog(page, '불러오기');await expect(input).toHaveValue('다른 직원이 저장한 공지');await expect(page.getByRole('button',{name:'공지 저장',exact:true})).toBeDisabled();
 });
 
 test('a timed-out initial read reports an error and a fresh retry cannot be overwritten by the late response',async({page})=>{

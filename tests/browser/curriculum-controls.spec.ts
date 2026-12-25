@@ -1,3 +1,4 @@
+import { chooseInEditorDialog } from './curriculum-confirm';
 import { test, expect, type Page } from '@playwright/test';
 import type { Row } from '../../lib/platform';
 
@@ -150,10 +151,10 @@ test('주차 순서 변경과 삭제 주차 복구는 기존 확인 절차를 �
   expect(h.writes[0]).toMatchObject({ action: 'reorder-weeks', ids: ['w0', 'w2', 'w1'] });
   await page.getByRole('button', { name: '삭제한 항목 복구', exact: true }).click();
   await expect(page.getByRole('button', { name: '주차 복구', exact: true })).toBeVisible();
-  page.once('dialog', event => { expect(event.message()).toContain('이미 사용 중'); return event.dismiss(); });
-  await page.getByRole('button', { name: '주차 복구', exact: true }).click(); expect(h.writes).toHaveLength(1);
-  page.once('dialog', event => event.accept());
-  await page.getByRole('button', { name: '주차 복구', exact: true }).click();
+
+  await page.getByRole('button', { name: '주차 복구', exact: true }).click(); await chooseInEditorDialog(page, '취소', '이미 사용 중'); expect(h.writes).toHaveLength(1);
+
+  await page.getByRole('button', { name: '주차 복구', exact: true }).click(); await chooseInEditorDialog(page, '복구');
   await expect.poll(() => h.writes.length).toBe(2);
   expect(h.writes[1]).toMatchObject({ action: 'set-curriculum-archive', reassignOnConflict: true, archived: false });
 });

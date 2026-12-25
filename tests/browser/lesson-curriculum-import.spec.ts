@@ -1,3 +1,4 @@
+import { chooseInEditorDialog } from './curriculum-confirm';
 import {test,expect,type Page} from '@playwright/test';
 const uid=(n:number)=>`aaaaaaaa-1111-4111-8111-${String(n).padStart(12,'0')}`;
 const course='aaaaaaaa-1111-4111-8111-111111111111';
@@ -29,7 +30,7 @@ test('import preview distinguishes repeating practice from one-time day numbers'
 for(const badJson of [false,true])test(`lost import acknowledgment (${badJson?'malformed success':'server failure'}) preserves identity and recovers without a second write`,async({page})=>{
  const server=await backend(page,{lost:!badJson,badJson});await page.goto('/lesson-import-test');await choose(page);await page.getByRole('button',{name:'주차·파일 연결 확인'}).click();await page.getByRole('checkbox').check();await page.getByRole('button',{name:'비공개 수업으로 가져오기'}).click();
  await expect(page.getByLabel('가져오기 JSON 파일')).toBeDisabled();await expect(page.getByRole('button',{name:'비공개 수업으로 가져오기'})).toBeDisabled();
- page.once('dialog',d=>d.dismiss());await page.getByRole('link',{name:'다른 화면으로'}).click();await expect(page).toHaveURL(/lesson-import-test/);
+ await page.getByRole('link',{name:'다른 화면으로'}).click(); await chooseInEditorDialog(page, '취소');await expect(page).toHaveURL(/lesson-import-test/);
  await page.getByRole('button',{name:'같은 파일로 저장 결과 확인'}).click();await expect(page.getByRole('status').filter({hasText:'비공개 학습 2개를 저장했습니다'})).toBeVisible();expect(server.writes).toHaveLength(1);expect(server.reads[1].requestId).toBe(server.writes[0].requestId);
  await page.reload();await choose(page);await page.getByRole('button',{name:'주차·파일 연결 확인'}).click();await expect(page.getByRole('status').filter({hasText:'비공개 학습 2개를 저장했습니다'})).toBeVisible();expect(server.writes).toHaveLength(1);
 });
