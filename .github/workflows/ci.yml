@@ -36,7 +36,26 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-journey-1225" ]; then
+          if [ "$HEAD_REF" = "codex/edu-curriculum-confirm-1225" ]; then
+            # Review only this UI changeset and the matching Preview isolation.
+            expected_main=499c7a288418334255c342651835d66bdd054a70
+            editor_ui=ea40163982c36edc61abd233f81d39c47531228b
+            preview_scope=5f6a01ac2af33a0d3a9514e2ce1e65482544e3b4
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$editor_ui"
+            test "$(git show -s --format=%P "$editor_ui")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$editor_ui" "$preview_scope")" = "vercel.json"
+            test "$(git diff --name-only "$expected_main" "$editor_ui" | sha256sum | cut -d ' ' -f 1)" = "241d6c438162b1404718196202b3ae26b3ce108505e6567300e357c557c9b69f"
+            git diff --exit-code "$expected_main" "$preview_scope" -- supabase .github
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$expected_main:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified curriculum editor scope and branch-only Preview isolation."
+            exit 0
+          elif [ "$HEAD_REF" = "codex/edu-journey-1225" ]; then
             # Review only this UI changeset and the matching Preview isolation.
             expected_main=691bf5def414fc53fdc066b20bd35dffc336cc72
             journey_ui=5fb97d18e09f614b20eae3c0d123e21048a538cd
