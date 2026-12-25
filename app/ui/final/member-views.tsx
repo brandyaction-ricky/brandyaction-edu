@@ -16,7 +16,8 @@ import { PushSettings } from './push-settings';
 import { LearningProgress } from './learning-progress';
 import { LearningReminderSettings } from './learning-reminder-settings';
 import { AppInstallCard } from './app-install';
-import { CirclePlay } from 'lucide-react';
+import { kstDate } from '@/lib/landing';
+import { ArrowLeft, CirclePlay } from 'lucide-react';
 import { ReplayCard } from '@/app/live-feedback/replays/replay-card';
 import { useReplays } from '@/app/live-feedback/replays/use-replays';
 import type { ReplaySummary } from '@/lib/feedback-replays';
@@ -557,6 +558,15 @@ function Missions({ data, active }: { data: Data; active: Row[] }) {
   ).filter(entry => Boolean(entry.submission) || !isGraduate(entry.enrollment,
     rows(data, 'courses').find(course => course.id === entry.enrollment.course_id),
     rows(data, 'cohorts').find(cohort => cohort.id === entry.enrollment.cohort_id)));
+  if (!enrollmentId && !entries.length) return (
+    <>
+      <Heading title="내 미션" />
+      <Empty title="아직 공개된 미션이 없습니다.">
+        <p>미션이 있는 수업이 열리면 여기에서 제출 상태와 피드백을 확인할 수 있습니다.</p>
+        <Link className="btn" href="/my/classes">내 클래스 보기</Link>
+      </Empty>
+    </>
+  );
   const statuses = [
     "전체",
     "draft",
@@ -571,7 +581,7 @@ function Missions({ data, active }: { data: Data; active: Row[] }) {
         description="공개된 미션의 제출 상태와 다음에 할 일을 확인하세요."
       />
       <section className="member-mission-journey" aria-label="미션 진행 안내"><div><b>1. 미션 작성</b><span>공개된 수업에서 제출</span></div><div><b>2. 검토·보완</b><span>피드백을 확인하고 수정</span></div><div><b>3. 승인 완료</b><span>완료 기록 확인</span></div></section>
-      {entries.length ? <LearningProgress complete={entries.filter(entry => entry.status === "approved").length} total={entries.length} label="현재 공개된 미션 승인"/> : <p className="notice">아직 공개된 미션이 없습니다.</p>}
+      {entries.length ? <LearningProgress complete={entries.filter(entry => entry.status === "approved").length} total={entries.length} label="현재 공개된 미션 승인"/> : null}
       <div className="member-mission-filter">
         <label>
           클래스 · 기수
@@ -681,7 +691,10 @@ function Missions({ data, active }: { data: Data; active: Row[] }) {
             </article>
           ))}
         {!entries.filter((e) => status === "전체" || e.status === status)
-          .length && <Empty title={status === '전체' ? '현재 공개된 미션이 없습니다.' : '이 상태의 미션이 없습니다.'}><p>새 미션은 해당 수업이 공개되면 확인할 수 있습니다.</p></Empty>}
+          .length && <Empty title={status === '전체' ? '현재 공개된 미션이 없습니다.' : '이 상태의 미션이 없습니다.'}>{status === '전체'
+            ? <button className="btn" type="button" onClick={() => setEnrollmentId("")}>전체 클래스 보기</button>
+            : <button className="btn" type="button" onClick={() => setStatus("전체")}>모든 상태 보기</button>}
+          </Empty>}
       </div>
     </>
   );
@@ -800,23 +813,31 @@ function LegacyQuestions({
           {process.env.NEXT_PUBLIC_EDU_QUESTION_THREADS_ENABLED === 'true' && <div className="question-card-actions"><QuestionDeleteControl questionId={String(q.id)} onDeleted={() => setDeletedQuestions(old => [...old, String(q.id)])}/></div>}
         </article>
       ))}
-      {!list.length && <Empty title="이 상태의 질문이 없습니다." />}
+      {!list.length && (filter === "전체"
+        ? <Empty title="아직 등록한 질문이 없습니다."><p>‘질문하기’에서 궁금한 내용을 남겨 주세요.</p></Empty>
+        : <Empty title="이 상태의 질문이 없습니다."><button className="btn" onClick={() => setFilter("전체")}>전체 질문 보기</button></Empty>)}
     </>
   );
+}
+function orderDay(order: Row) {
+  const created = t(order, 'created_at');
+  return Number.isFinite(Date.parse(created)) ? kstDate(created) : '';
 }
 function Orders({ data }: { data: Data }) {
   const [course, setCourse] = useState(""),
     [from, setFrom] = useState(""),
     [to, setTo] = useState("");
   const valid = !from || !to || from <= to;
-  const list = rows(data, "orders").filter(
+  const clearFilters = () => { setCourse(""); setFrom(""); setTo(""); };
+  const orders = rows(data, "orders");
+  const list = orders.filter(
     (o) =>
       (!course ||
         rows(data, "order_items").some(
           (i) => i.order_id === o.id && i.course_id === course,
         )) &&
-      (!from || t(o, "created_at").slice(0, 10) >= from) &&
-      (!to || t(o, "created_at").slice(0, 10) <= to),
+      (!from || orderDay(o) >= from) &&
+      (!to || orderDay(o) <= to),
   );
   return (
     <>
@@ -824,7 +845,7 @@ function Orders({ data }: { data: Data }) {
         title="신청·주문 내역"
         description="클래스 신청부터 결제와 환불 상태까지 확인하세요."
       />
-      <section className="panel mb24">
+      {orders.length > 0 && <section className="panel mb24">
         <div className="panel-body">
           <label className="field">
             상품
@@ -839,7 +860,7 @@ function Orders({ data }: { data: Data }) {
           </label>
           <div className="date-range">
             <label>
-              주문일 시작
+              주문일 시작 (한국 시간)
               <input
                 type="date"
                 value={from}
@@ -848,7 +869,7 @@ function Orders({ data }: { data: Data }) {
             </label>
             <span>–</span>
             <label>
-              주문일 종료
+              주문일 종료 (한국 시간)
               <input
                 type="date"
                 value={to}
@@ -857,11 +878,8 @@ function Orders({ data }: { data: Data }) {
             </label>
             <button
               className="btn"
-              onClick={() => {
-                setCourse("");
-                setFrom("");
-                setTo("");
-              }}
+              disabled={!course && !from && !to}
+              onClick={clearFilters}
             >
               초기화
             </button>
@@ -872,13 +890,13 @@ function Orders({ data }: { data: Data }) {
             </p>
           )}
         </div>
-      </section>
+      </section>}
       {valid &&
         list.map((o) => (
           <article className="order-card" key={o.id}>
             <div className="order-card-head">
               <span>
-                <b>{date(o.created_at)}</b> · {t(o, "order_number")}
+                <b>{date(orderDay(o))}</b> · {t(o, "order_number")}
               </span>
               <Badge color={o.status === "paid" ? "green" : "amber"}>
                 {labels[t(o, "status")] || t(o, "status")}
@@ -938,7 +956,9 @@ function Orders({ data }: { data: Data }) {
             </div>
           </article>
         ))}
-      {valid && !list.length && <Empty title="조회된 주문이 없습니다." />}
+      {valid && !list.length && (orders.length
+        ? <Empty title="조회된 주문이 없습니다."><button className="btn" onClick={clearFilters}>전체 주문 보기</button></Empty>
+        : <Empty title="아직 신청·주문 내역이 없습니다."><Link className="btn" href="/classes">클래스 찾아보기</Link></Empty>)}
     </>
   );
 }
@@ -997,7 +1017,11 @@ function Coupons({ data }: { data: Data }) {
           );
         })}
       </div>
-      {!list.length && <Empty title="해당하는 쿠폰이 없습니다." />}
+      {!list.length && <Empty title={all.length ? '해당하는 쿠폰이 없습니다.' : '아직 받은 쿠폰이 없습니다.'}>
+        {tab !== 'available' && all.some(c => c.status === 'available')
+          ? <button className="btn" onClick={() => setTab('available')}>사용 가능한 쿠폰 보기</button>
+          : <Link className="btn" href="/classes">클래스 찾아보기</Link>}
+      </Empty>}
       <div className="notice mt24">
         {tab === "available" ? "결제 화면에서 쿠폰 코드를 입력하세요. 쿠폰마다 사용 기간과 적용 조건이 다를 수 있으니 결제창에서 할인 금액을 확인해 주세요." : tab === "used" ? "이미 사용한 쿠폰 내역입니다." : "회수된 쿠폰 내역입니다."}
       </div>
@@ -1037,7 +1061,7 @@ function Resources({ data }: { data: Data }) {
     <>
       <Heading
         title="수강 자료·구매 파일"
-        description="신청한 클래스의 자료와 구매한 파일을 한곳에서."
+        description="수업 자료와 구매한 파일을 내려받을 수 있습니다."
       />
       <div className="filter-row">
         <label className="full">
@@ -1066,7 +1090,10 @@ function Resources({ data }: { data: Data }) {
           </div>
         </section>
       ))}
-      {!grouped.length && <Empty title="이용 가능한 자료가 없습니다." />}
+      {!grouped.length && <Empty title="이용 가능한 자료가 없습니다.">
+        {course ? <button className="btn" onClick={() => setCourse("")}>전체 자료 보기</button>
+          : <Link href="/my/classes" className="btn">내 클래스 보기</Link>}
+      </Empty>}
     </>
   );
 }
@@ -1366,6 +1393,8 @@ export function MemberViews({
     default:
       content = <Empty title="페이지를 찾을 수 없습니다." />;
   }
+  const classSection = section === "missions" || section === "resources";
+  const activeRoute = classSection ? "classes" : section === "dashboard" ? "" : section === "messages" ? "questions" : section;
   return (
     <div className={`account-bg ${memberTheme.workspace}`}>
       <div className="wrap account-layout">
@@ -1392,16 +1421,8 @@ export function MemberViews({
                 {links.map(([route, label, Icon]) => (
                   <Link
                     key={route}
-                    className={
-                      (section === "dashboard" ? "" : section === "messages" ? "questions" : section) === route
-                        ? "active"
-                        : ""
-                    }
-                    aria-current={
-                      (section === "dashboard" ? "" : section === "messages" ? "questions" : section) === route
-                        ? "page"
-                        : undefined
-                    }
+                    className={activeRoute === route ? "active" : ""}
+                    aria-current={activeRoute === route ? (classSection ? "location" : "page") : undefined}
                     href={route === "questions" && process.env.NEXT_PUBLIC_EDU_COMMUNITY_ENABLED === 'true' ? "/community" : "/my" + (route ? "/" + route : "")}
                   >
                     <Icon />
@@ -1425,7 +1446,10 @@ export function MemberViews({
           </div>
           </div>
         </aside>
-        <div className="account-main">{content}</div>
+        <div className="account-main">
+          {classSection && <Link className={memberTheme.parentLink} href="/my/classes"><ArrowLeft size={16} aria-hidden="true" />내 클래스</Link>}
+          {content}
+        </div>
       </div>
     </div>
   );

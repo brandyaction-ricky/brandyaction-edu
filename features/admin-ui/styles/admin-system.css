@@ -1163,3 +1163,12 @@
 @media (max-width:720px) {
   .edu-admin .catalog-shortcuts .btn { flex:1 1 140px; padding-inline:8px; font-size:14px; white-space:normal; }
 }
+
+.edu-admin .menu-key-hint { display: none; }
+@media (hover:hover) and (pointer:fine) {
+  .edu-admin .menu-key-hint { display: inline; margin-left: 8px; font-size: 12px; }
+}
+.edu-admin #admin-sidebar nav .nav-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}

@@ -242,6 +242,12 @@ export function Checkout({
       <p className="meta"><Link href="/policies/privacy" target="_blank">개인정보 처리방침 보기</Link></p>
     </div>
   );
+  const paymentHelp = !agreed || pending || processing ? '' : couponLoading
+    ? '할인 금액을 확인하고 있습니다.'
+    : coupon.trim() && !quote ? '쿠폰 등록을 완료해 주세요.'
+    : widgetEnabled && widgetAmount > 0 && !tossWidget.ready
+      ? tossWidget.error ? '결제 수단의 오류 안내를 확인해 주세요.' : '결제 수단을 준비하고 있습니다.'
+      : '';
   const submitButton = (
     <div className={free ? undefined : "checkout-submit"}>
       {!free && <div className="checkout-submit-amount">
@@ -260,7 +266,7 @@ export function Checkout({
             setError("");
           }}
           disabled={pending || processing || (agreed && (couponLoading || (!!coupon.trim() && !quote) || (widgetEnabled && widgetAmount > 0 && !tossWidget.ready)))}
-          aria-describedby={agreed ? undefined : "checkout-agreement-help"}
+          aria-describedby={!agreed ? "checkout-agreement-help" : paymentHelp ? "checkout-payment-help" : undefined}
         >
           {pending || processing
             ? "처리 중..."
@@ -271,6 +277,7 @@ export function Checkout({
                 : "동의하고 결제창 열기"}
           <ArrowRight aria-hidden="true" />
         </button>
+        {paymentHelp && <p role="status" className="meta mt8" id="checkout-payment-help">{paymentHelp}</p>}
         {!agreed && <p className="meta mt8" id="checkout-agreement-help">필수 항목을 먼저 선택하고 다음 버튼으로 진행해 주세요.</p>}
       </div>
       {error && (
@@ -340,7 +347,7 @@ export function Checkout({
             <section className="panel">
               <div className="panel-head">
                 <h2>신청 상품</h2>
-                {course && <Badge>{courseType(course)}</Badge>}
+                {course && <Badge>{courseType({ ...course, list_price: cohort.price })}</Badge>}
               </div>
               <div className="panel-body">
                 {summary}

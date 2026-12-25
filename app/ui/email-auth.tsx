@@ -1,5 +1,6 @@
 "use client";
 import Link from 'next/link';
+import { Eye, EyeOff } from 'lucide-react';
 import { FindEmail } from './find-email';
 import styles from './final/auth-layout.module.css';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -9,6 +10,13 @@ import { afterEmailLogin, emailAddress, emailAuthError, emailCallback, emailConf
 
 export function EmailAuth({ signup, next, disabled = false, supportUrl }: { signup: boolean; next: string; disabled?: boolean; supportUrl: string }) {
   const [panel, setPanel] = useState<'email' | 'password' | 'hint' | null>(null);
+  const [revealed, setRevealed] = useState<'password' | 'confirm' | null>(null);
+  const visibilityButton = (name: 'password' | 'confirm') => (
+    <button type="button" className={styles.reveal} aria-label={`${name === 'confirm' ? '비밀번호 확인' : '비밀번호'} ${revealed === name ? '숨기기' : '보기'}`}
+      onClick={() => setRevealed(revealed === name ? null : name)}>
+      {revealed === name ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+    </button>
+  );
   const forgot = panel === 'password';
   const formRef = useRef<HTMLFormElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -18,6 +26,7 @@ export function EmailAuth({ signup, next, disabled = false, supportUrl }: { sign
     setInvalidField(null);
   }
   function toggle(nextPanel: 'email' | 'password' | 'hint') {
+    setRevealed(null);
     setPanel(panel === nextPanel ? null : nextPanel);
     clearError();
     setNotice('');
@@ -87,13 +96,17 @@ export function EmailAuth({ signup, next, disabled = false, supportUrl }: { sign
     </div>}
     {panel === 'hint' && <FindEmail supportUrl={supportUrl} />}
     {(panel === 'email' || forgot) && <div id="email-auth-form" className="mt24">
-      <form ref={formRef} onSubmit={submit} onChange={clearError}>
+      <form ref={formRef} onSubmit={event => { setRevealed(null); void submit(event); }} onChange={clearError}>
         <h2>{forgot ? '비밀번호 찾기' : signup ? '이메일 회원가입' : '이메일 로그인'}</h2>
         <fieldset disabled={pending || disabled} className="email-auth-fields">
           {signup && !forgot && <label className="field"><span>이름</span><input name="name" autoComplete="name" required maxLength={80} {...fieldError('name')} /></label>}
           <label className="field"><span>이메일</span><input name="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} {...fieldError('email')} /></label>
-          {!forgot && <label className="field"><span>비밀번호</span><input name="password" type="password" aria-label="비밀번호" aria-describedby={signup ? 'signup-password-rule' : undefined} autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? 8 : undefined} maxLength={128} {...fieldError('password')} />{signup && <small id="signup-password-rule">{PASSWORD_REQUIREMENT}</small>}</label>}
-          {signup && !forgot && <label className="field"><span>비밀번호 확인</span><input name="confirm" type="password" autoComplete="new-password" required maxLength={128} {...fieldError('confirm')} /></label>}
+          {!forgot && <div className="field"><label htmlFor="email-password">비밀번호</label>
+            <div className={styles.secret}><input id="email-password" name="password" type={revealed === 'password' ? 'text' : 'password'} spellCheck={false} autoCapitalize="none" aria-label="비밀번호" aria-describedby={signup ? 'signup-password-rule' : undefined} autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? 8 : undefined} maxLength={128} {...fieldError('password')} />{visibilityButton('password')}</div>
+            {signup && <small id="signup-password-rule">{PASSWORD_REQUIREMENT}</small>}</div>}
+          {signup && !forgot && <div className="field"><label htmlFor="email-confirm">비밀번호 확인</label>
+            <div className={styles.secret}><input id="email-confirm" name="confirm" type={revealed === 'confirm' ? 'text' : 'password'} spellCheck={false} autoCapitalize="none" autoComplete="new-password" required maxLength={128} {...fieldError('confirm')} />{visibilityButton('confirm')}</div>
+          </div>}
           <button className="btn primary full" disabled={pending || (forgot && seconds > 0)}>{pending ? '처리 중…' : forgot ? seconds ? `${seconds}초 후 다시 요청` : '재설정 메일 받기' : signup ? '인증 메일 받고 가입하기' : '로그인'}</button>
         </fieldset>
       </form>

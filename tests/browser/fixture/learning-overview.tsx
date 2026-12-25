@@ -50,6 +50,10 @@ export function LearningOverviewFixture() {
     }
     if (alumniLessonRoute) return <main className="edu-front"><Classroom path={location.pathname.split('/').filter(Boolean)} data={withExistingCohortVisibility(data)} loading={false} pending={false} send={async () => ({})} missionId={null} blockLearningEnabled/></main>;
   }
+  if (params.has('orderDays')) data.orders = [
+    { id: 'before', order_number: 'DAY-ONE', created_at: '2026-12-24T14:59:59Z' },
+    { id: 'after', order_number: 'DAY-TWO', created_at: '2026-12-24T15:00:00Z' },
+  ];
   if (params.has('couponStates')) data.customer_coupons = [
     { id: 'available', status: 'available', coupon: { name: '기한 미정 쿠폰', discount_type: 'percentage', discount_value: 10, code: 'SAMPLE' } },
     { id: 'used', status: 'used', coupon: { name: '사용한 쿠폰', discount_type: 'percentage', discount_value: 100, code: 'USED' } },

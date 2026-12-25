@@ -38,3 +38,15 @@
   .page .row { padding: 14px; gap: 8px; }
   .row b { padding: 8px; font-size: 13px; }
 }
+
+.page .reset, .page [role="alert"] button {
+  margin-block: 8px;
+  min-height: 44px;
+  padding-inline: 16px;
+  color: #191d26;
+  background: white;
+  border: 1px solid #bfc7d3;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}

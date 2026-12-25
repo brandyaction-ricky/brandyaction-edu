@@ -6,3 +6,23 @@
   .edu-front .public-site-header .header-inner { gap: 12px; }
   .edu-front .public-site-header .header-user { gap: 0; }
 }
+
+.edu-front .site-header a.brand,
+.edu-front .site-footer-name,
+.edu-front .form-card a.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.edu-front .site-header .profile-menu,
+.edu-front .site-header #member-mobile-navigation {
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.edu-front .site-header .profile-menu { overflow-wrap: anywhere; }
+.edu-front .site-header #member-mobile-navigation > a { min-height: 44px; display: flex; align-items: center; }
+.edu-front .site-header :is(a,button):focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: -2px;
+}

@@ -24,7 +24,7 @@ export function useCatalogLocation(enabled: boolean, counts?: Row) {
     if (replace) router.replace(url, { scroll: false }); else router.push(url, { scroll: false });
   }, [router, source]);
   useEffect(() => {
-    if (!enabled || input === query) return;
+    if (!enabled || input.trim() === query) return;
     const timer = setTimeout(() => navigate({ q: input.trim(), page: '' }, true), 300);
     return () => clearTimeout(timer);
   }, [enabled, input, query, navigate]);
@@ -36,7 +36,10 @@ export function useCatalogLocation(enabled: boolean, counts?: Row) {
     setInput: (value: string) => setDraft({ source, value: value.slice(0, 80) }),
     setType: (value: string) => navigate({ type: value, page: '', q: input.trim() }),
     setPage: (value: number) => navigate({ page: value > 1 ? String(value) : '' }),
-    clear: () => navigate({ type: '', q: '', page: '' }),
+    clear: () => {
+      setDraft({ source, value: '' });
+      navigate({ type: '', q: '', page: '' });
+    },
   };
 }
 

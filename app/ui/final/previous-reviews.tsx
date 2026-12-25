@@ -17,6 +17,7 @@ export function usePreviousReviews(courseId: string) {
       .then(async response => {
         if (!response.ok) throw Error();
         const rows = await response.json();
+        if (!Array.isArray(rows)) throw Error();
         if (!abort.signal.aborted) setState({ key, rows });
       }).catch(() => { if (!abort.signal.aborted) setState({ key, failed: true }); });
     return () => abort.abort();

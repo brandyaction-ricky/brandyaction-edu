@@ -9,7 +9,7 @@ import { catalogTitle } from '@/lib/course-catalog';
 
 const DEFAULT_BANNER = {
   id: "default-main-banner",
-  eyebrow: "BRANDYACTION EDU · LEARN TO ACT",
+  eyebrow: "BRANDYACTION EDU",
   title: "혼자 떠안던 마케팅,\n이제 AI와 나눠 하세요.",
   description:
     "고객 조사부터 콘텐츠와 광고 준비까지.\n내 사업에 맞는 작업 흐름을 배우고 직접 연결해 보세요.",
@@ -50,7 +50,7 @@ function FeaturedFreeClass({ course, open }: { course?: Row; open: boolean }) {
     return (
       <Link className="featured-offer" href="/classes">
         <div className="offer-content">
-          <span className="eyebrow">YOUR NEXT ACTION</span>
+          <span className="eyebrow">클래스 안내</span>
           <h2>
             내 일에 필요한
             <br />
@@ -69,7 +69,7 @@ function FeaturedFreeClass({ course, open }: { course?: Row; open: boolean }) {
     <Link className="featured-offer" href={"/classes/" + t(course, "slug")}>
       <div className="offer-top">
         <span className="eyebrow">
-          {open ? "NOW OPEN / FREE CLASS" : "FREE CLASS / 다음 모집 준비 중"}
+          {open ? "지금 신청 가능" : "다음 모집 준비 중"}
         </span>
         <span className="offer-status">무료 클래스</span>
       </div>
@@ -81,7 +81,7 @@ function FeaturedFreeClass({ course, open }: { course?: Row; open: boolean }) {
       <dl className="offer-spec">
         <div>
           <dt>일정</dt>
-          <dd>{t(course, "schedule_label") || "상세페이지 확인"}</dd>
+          <dd>{t(course, "schedule_label") || "클래스 상세에서 확인"}</dd>
         </div>
         <div>
           <dt>진행</dt>

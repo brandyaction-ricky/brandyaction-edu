@@ -165,6 +165,18 @@ export function AdminShell({
       if (restoreFocus?.isConnected) restoreFocus.focus({ preventScroll: true });
     };
   }, [mobile, setMobile]);
+  const stepThroughMenu = (event: React.KeyboardEvent) => {
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const links = Array.from(sidebarRef.current?.querySelectorAll<HTMLAnchorElement>('nav a.nav-link') ?? []);
+    if (!links.length) return;
+    const index = links.findIndex(link => link === event.target);
+    const next = index < 0
+      ? (event.key === 'ArrowDown' ? links[0] : links.at(-1))
+      : links[index + (event.key === 'ArrowDown' ? 1 : -1)];
+    event.preventDefault();
+    (next ?? menuSearchRef.current)?.focus();
+  };
   const navLink = (key: string) => {
     const item = byKey.get(key);
     const direct = directPaths[key];
@@ -213,6 +225,7 @@ export function AdminShell({
           <Search aria-hidden="true" />
           <input ref={menuSearchRef} type="search" aria-label="관리자 메뉴 찾기" placeholder="메뉴 찾기 · 예) 환불" enterKeyHint="search" value={menuQuery} onChange={event => setMenuQuery(event.target.value)}
             onKeyDown={event => {
+              stepThroughMenu(event);
               if (event.key === 'Enter' && !event.nativeEvent.isComposing && count === 1 && terms.length) {
                 event.preventDefault();
                 sidebarRef.current?.querySelector<HTMLAnchorElement>('nav a.nav-link')?.click();
@@ -220,9 +233,10 @@ export function AdminShell({
             }} />
           {menuQuery && <button type="button" aria-label="메뉴 검색 지우기" onClick={() => { setMenuQuery(''); menuSearchRef.current?.focus(); }}><X aria-hidden="true" /></button>}
         </div>
-        <nav aria-label="관리자 카테고리">
+        <nav aria-label="관리자 카테고리" onKeyDown={stepThroughMenu}>
           {terms.length > 0 && <p className="admin-menu-search-result" role="status">
             {count}개 메뉴{!count && ' · 다른 단어로 검색해 주세요.'}
+            {count > 1 && <span className="menu-key-hint">↑ ↓ 이동 · Enter 열기</span>}
           </p>}
           {showHome && navLink('overview')}
           {matchingGroups.map(([title, keys]) => (

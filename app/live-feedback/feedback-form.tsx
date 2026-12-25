@@ -17,11 +17,12 @@ const driveSteps = [
 ] as const;
 
 function DriveGuide() {
+  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   return <>
-    <button type="button" className={styles.guideButton} aria-haspopup="dialog"
+    <button type="button" ref={trigger} className={styles.guideButton} aria-haspopup="dialog"
       onClick={() => { dialog.current?.showModal(); dialog.current?.scrollTo(0, 0); }}>방법 보기</button>
-    <dialog className={styles.guide} ref={dialog} aria-labelledby="drive-title">
+    <dialog className={styles.guide} ref={dialog} onClose={() => trigger.current?.focus({ preventScroll: true })} aria-labelledby="drive-title">
       <header>
         <h2 id="drive-title">광고 소재 링크 만들기</h2>
         <button type="button" aria-label="안내 닫기" onClick={() => dialog.current?.close()}><X size={22} /></button>
@@ -63,6 +64,7 @@ function validateLinks(input: HTMLTextAreaElement) {
 export function FeedbackForm({ preview = false }: { preview?: boolean }) {
   const last = useRef<{ payload: string; id: string } | null>(null);
   const [pending, setPending] = useState(false);
+  const [filled, setFilled] = useState(0);
   const [received, setReceived] = useState(false);
   const [error, setError] = useState('');
 
@@ -105,7 +107,10 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
     <Link className={styles.primary} href="/my">마이페이지로 돌아가기</Link>
   </section>;
 
-  return <form onSubmit={submit} className={styles.form}>
+  return <form onSubmit={submit} className={styles.form} onInput={event => {
+    const fields = event.currentTarget.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea[required], input[type=text][required]');
+    setFilled(Array.from(fields).filter(field => field.value.trim()).length);
+  }}>
     {preview && <div className={styles.preview} role="note">
       <strong>신청서 미리보기</strong> 입력한 내용은 저장되거나 접수되지 않아요.
     </div>}
@@ -117,17 +122,22 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
     <div className={styles.card}>
       <fieldset disabled={pending}>
         <legend>고객이 구매하기까지의 과정</legend>
+        <div className={styles.progress}>
+          <progress max={6} value={filled} aria-label="답변을 입력한 항목" />
+          <span>{filled} / 6 작성</span>
+        </div>
         <p>여섯 칸을 모두 채워 주세요. 광고 소재, 랜딩페이지, 상품 패키지가 아직 없다면 해당 칸에 ‘없음’이라고 적어 주세요.</p>
         <label>현재 퍼널 상태
           <textarea name="funnel_status" rows={2} required maxLength={1500}
             onChange={({ target }) => target.setCustomValidity(target.value.trim() ? '' : '현재 퍼널 상태를 입력해 주세요.')}
-            placeholder="예) 광고 → DB 입력 → 전화 → 방문 → 무료상품 이용 → 업셀링" />
+            placeholder="예) 광고 클릭 → 상담 신청 → 매장 방문 → 구매" />
         </label>
         <label>퍼널별 숫자
-          <textarea name="funnel_metrics" rows={2} required maxLength={1500}
+          <textarea aria-describedby="metrics-help" name="funnel_metrics" rows={2} required maxLength={1500}
             onChange={({ target }) => target.setCustomValidity(target.value.trim() ? '' : '숫자를 모르는 단계는 모름으로 적어 주세요.')}
-            placeholder='예) 광고 클릭 1,000 → DB 50 → 방문 20 → 업셀링 3 (모르는 단계는 "모름")' />
+            placeholder='예) 클릭 1,000명 → 상담 신청 50명 → 방문 20명 → 구매 3명' />
         </label>
+        <p id="metrics-help">숫자를 모르는 단계는 ‘모름’이라고 적어 주세요.</p>
         <div className={styles.linkRow}>
           <label htmlFor="creative-urls">광고 소재 (구글 드라이브 링크)</label>
           <DriveGuide />
@@ -155,7 +165,7 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
     <div className={styles.card}>
       <fieldset disabled={pending}>
         <legend>콘텐츠 활용 시 공개해도 되는 항목</legend>
-        <p>선택하지 않은 항목은 가려 드려요.</p>
+        <p>공개할 항목만 선택해 주세요. 선택하지 않은 항목은 가려 드려요.</p>
         <div className={styles.options}>
           {feedbackPermissions.map(([field, label]) => <label className={styles.check} key={field}>
             <input type="checkbox" name={field} />{label}
@@ -164,6 +174,7 @@ export function FeedbackForm({ preview = false }: { preview?: boolean }) {
       </fieldset>
       <fieldset disabled={pending}>
         <legend>신청 동의</legend>
+        <p>신청하려면 아래 두 항목에 모두 동의해 주세요.</p>
         <label className={styles.check}>
           <input name="privacy_consent" type="checkbox" required />
           <span>개인정보 수집·이용 동의</span>
