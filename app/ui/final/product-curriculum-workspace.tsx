@@ -1,4 +1,5 @@
 "use client";
+import { useCurriculumConfirm } from './use-curriculum-confirm';
 import { readJson } from '@/lib/read-json';
 import { curriculumDay } from '@/lib/curriculum-days';
 import { draftOutlineLessons, type OutlineDraft } from '@/lib/curriculum-outline-draft';
@@ -56,7 +57,8 @@ function WeekSettings({ week, disabled, send, onSaved, onDirty }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const changed = title.trim() !== t(week, "title") || published !== Boolean(week.is_published);
-  useUnsavedLearningChanges(changed);
+  const { ask, confirmation } = useCurriculumConfirm();
+  useUnsavedLearningChanges(changed, false, ask);
   useEffect(() => { onDirty?.(String(week.id), changed); return () => onDirty?.(String(week.id), false); }, [changed, onDirty, week.id]);
   async function save() {
     if (!title.trim()) { setError("주차 제목을 입력해 주세요."); return; }
@@ -68,6 +70,7 @@ function WeekSettings({ week, disabled, send, onSaved, onDirty }: {
     finally { setBusy(false); }
   }
   return <div className="product-curriculum-settings">
+    {confirmation}
     <label>주차 제목<input value={title} maxLength={300} onChange={event => setTitle(event.target.value)} disabled={disabled || busy} /></label>
     <label className="product-curriculum-publish"><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)} disabled={disabled || busy} />주차 공개</label>
     <button className="btn small" type="button" onClick={() => void save()} disabled={disabled || busy || !changed || !title.trim()}>{busy ? "저장 중…" : "주차 저장"}</button>
@@ -89,7 +92,8 @@ function LessonSettings({ lesson, hasContent, disabled, send, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const changed = title.trim() !== t(lesson, "title") || published !== Boolean(lesson.is_published);
-  useUnsavedLearningChanges(changed);
+  const { ask, confirmation } = useCurriculumConfirm();
+  useUnsavedLearningChanges(changed, false, ask);
   async function save() {
     if (!title.trim()) { setError("일차 제목을 입력해 주세요."); return; }
     if (published && !hasContent) { setError("콘텐츠를 저장한 뒤 일차를 공개해 주세요."); return; }
@@ -101,6 +105,7 @@ function LessonSettings({ lesson, hasContent, disabled, send, onSaved }: {
     finally { setBusy(false); }
   }
   return <div className="product-curriculum-settings">
+    {confirmation}
     <label>일차 제목<input value={title} maxLength={300} onChange={event => setTitle(event.target.value)} disabled={disabled || busy} /></label>
     <label className="product-curriculum-publish"><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)} disabled={disabled || busy} />일차 공개</label>
     <button className="btn small" type="button" onClick={() => void save()} disabled={disabled || busy || !changed || !title.trim()}>{busy ? "저장 중…" : "일차 저장"}</button>
@@ -257,24 +262,25 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
       setLoading(true); setReadVersion(value=>value+1);
     } finally { reordering.current=false; setBusy(false); }
   }
+  const { ask, confirmation } = useCurriculumConfirm();
   const navigationDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (nextNavigation) navigationDialog.current?.showModal(); else navigationDialog.current?.close(); }, [nextNavigation]);
-  function requestNavigation(next: () => void, keepDrafts = false) {
+  async function requestNavigation(next: () => void, keepDrafts = false) {
     if (saving || editorSession.current?.busy) { setError("불러오기·저장·파일 업로드가 끝난 뒤 이동해 주세요."); return; }
     if (weekDrafts.current.size) { setError("변경한 주차 설정을 먼저 저장해 주세요."); openWeekSettings([...weekDrafts.current][0]); return; }
     if (editorSession.current?.dirty) { setNextNavigation({ run: next }); return; }
-    if (!keepDrafts && (weekTitle.trim() || lessonTitle.trim()) && !window.confirm("입력 중인 새 주차·수업 제목이 있습니다. 추가하지 않고 이동할까요?")) return;
+    if (!keepDrafts && (weekTitle.trim() || lessonTitle.trim()) && !await ask({ title: '작성 중인 제목', message: "입력 중인 새 주차·수업 제목이 있습니다. 추가하지 않고 이동할까요?", confirmLabel: '이동', destructive: true })) return;
     next();
   }
   useImperativeHandle(studio?.navigationRef, () => ({ leave: requestNavigation }));
   useEffect(() => { if (studio && lessonId) studio.onLessonChange(lessonId); }, [studio, lessonId]);
   const contentDraft = JSON.stringify([contentType, contentValue, resourceName]);
   const contentDirty = !studio && Boolean(lessonId) && contentDraft !== savedContentDraft;
-  useUnsavedLearningChanges(contentDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim()));
-  function selectLesson(lesson: Row) {
+  useUnsavedLearningChanges(contentDirty || Boolean(weekTitle.trim()) || Boolean(lessonTitle.trim()), false, ask);
+  async function selectLesson(lesson: Row) {
     if (studio) { requestNavigation(() => { setLessonId(String(lesson.id)); setError(""); }); return; }
     if (lesson.id === lessonId) return;
-    if (contentDirty && !window.confirm("저장하지 않은 학습 내용이 있습니다. 다른 학습으로 이동할까요?")) return;
+    if (contentDirty && !await ask({ title: '다른 학습으로 이동', message: "저장하지 않은 학습 내용이 있습니다. 다른 학습으로 이동할까요?", confirmLabel: '이동', destructive: true })) return;
     const content = (curriculum.lesson_contents || []).find((item) => item.lesson_id === lesson.id);
     const type = (t(lesson, "content_type") || "text") as ContentType;
     setLessonId(String(lesson.id));
@@ -307,7 +313,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
 
   function createLesson() { if (studio) requestNavigation(() => { void createLessonNow(); }, true); else void createLessonNow(); }
   async function createLessonNow() {
-    if (contentDirty && !window.confirm("저장하지 않은 학습 내용이 있습니다. 새 학습을 추가할까요?")) return;
+    if (contentDirty && !await ask({ title: '새 학습 추가', message: "저장하지 않은 학습 내용이 있습니다. 새 학습을 추가할까요?", confirmLabel: '추가' })) return;
     const title = lessonTitle.trim();
     if (!selectedWeekId || !title) { setError("주차를 선택하고 일차 제목을 입력해 주세요."); return; }
     setError(""); setBusy(true);
@@ -370,11 +376,15 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
     const selectedIsAffected = Boolean(lessonId) && (kind === "week"
       ? String(selectedLesson?.week_id) === affectedWeek
       : String(selectedLesson?.id) === String(row.id));
-    if (archived && selectedIsAffected && contentDirty && !window.confirm("저장하지 않은 학습 내용이 있습니다. 목록에서 삭제하면 이 변경사항은 버려집니다. 계속할까요?")) return;
+
     const label = kind === "week" ? `${num(row, "week_number")}주차 · ${t(row, "title")}` : `Day ${curriculumDay(curriculum, row)} · ${t(row, "title")}`;
-    if (archived && !window.confirm(`「${label}」을 현재 커리큘럼 목록에서 삭제할까요? 학습 진도·미션 제출 기록·자료는 지우지 않고 보관하며, 삭제한 항목에서 복구할 수 있습니다.${kind === "week" ? " 주차 안의 학습도 함께 숨겨집니다." : ""}`)) return;
+    if (archived && !await ask({
+      title: kind === 'week' ? '주차를 삭제할까요?' : '수업을 삭제할까요?',
+      message: `「${label}」을 현재 커리큘럼 목록에서 빼고, 학습 진도·미션 제출 기록·자료는 지우지 않고 보관합니다. 삭제한 항목에서 복구할 수 있습니다.${kind === 'week' ? ' 주차 안의 학습도 함께 숨겨집니다.' : ''}${selectedIsAffected && contentDirty ? ' 저장하지 않은 학습 변경사항은 사라집니다.' : ''}`,
+      confirmLabel: '삭제', destructive: true,
+    })) return;
     const numberInUse = kind === "week" && !archived && weeks.some(week => String(week.id) !== String(row.id) && num(week, "week_number") === num(row, "week_number"));
-    const reassignOnConflict = Boolean(numberInUse && window.confirm(`복구하려는 ${num(row, "week_number")}주차 번호는 이미 사용 중입니다. 다른 빈 주차 번호로 옮겨 복구할까요? 학습 기록과 연결은 그대로 유지됩니다.`));
+    const reassignOnConflict = Boolean(numberInUse && await ask({ title: '다른 주차 번호로 복구', message: `복구하려는 ${num(row, "week_number")}주차 번호는 이미 사용 중입니다. 다른 빈 주차 번호로 옮겨 복구할까요? 학습 기록과 연결은 그대로 유지됩니다.`, confirmLabel: '복구' }));
     if (numberInUse && !reassignOnConflict) return;
     setBusy(true);
     setError("");
@@ -388,7 +398,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
       } catch (cause) {
         const racedRestore = kind === "week" && !archived && !reassignOnConflict && cause instanceof Error && cause.message.includes("주차 번호가 이미 사용 중입니다");
         if (!racedRestore) throw cause;
-        const confirmed = window.confirm(`복구 중 ${num(row, "week_number")}주차 번호가 다른 주차에 배정되었습니다. 다른 빈 주차 번호로 옮겨 복구할까요? 학습 기록과 연결은 그대로 유지됩니다.`);
+        const confirmed = await ask({ title: '다른 주차 번호로 복구', message: `복구 중 ${num(row, "week_number")}주차 번호가 다른 주차에 배정되었습니다. 다른 빈 주차 번호로 옮겨 복구할까요? 학습 기록과 연결은 그대로 유지됩니다.`, confirmLabel: '복구' });
         if (!confirmed) { setError("복구를 취소했습니다. 기존 주차와 학습 기록은 보관 상태로 유지됩니다."); return; }
         await request(true);
       }
@@ -412,6 +422,7 @@ export function ProductCurriculumWorkspace({ course, pending, send, commonResour
   if (!course?.id) return <div className="section-pad"><p className="notice">상품을 먼저 저장하면 같은 화면에서 주차·일차·콘텐츠를 등록할 수 있습니다.</p></div>;
 
   return <div className={"section-pad product-curriculum-workspace" + (studio ? " curriculum-workspace--direct" : "") + (focusMode ? " studio-focus-mode" : "")}>
+    {confirmation}
     {!studio && <header className="curriculum-task-heading"><h2>커리큘럼</h2><Link href={`/admin/learning?course=${encodeURIComponent(String(course.id))}`}>전용 편집 화면 열기 ↗</Link></header>}
     {!focusMode && <div className="curriculum-task-nav" role="group" aria-label="커리큘럼 작업 선택">
       {([['edit', '수업 편집'], ['assign', '기수별 수업 연결'], ['share', '변경 내용 공유']] as const).map(([id, label]) =>

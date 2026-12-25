@@ -222,19 +222,22 @@ test('공개 필독글과 비공개 부록을 목록과 수정 창에서 확인 
   await week.locator('summary').first().click();
   const listDelete=week.getByRole('button',{name:'공개 안내 삭제',exact:true});
   const messages: string[] = [];
-  page.on('dialog', async dialog=>{
-    messages.push(dialog.message());
-    if(messages.length===1) await dialog.dismiss();
-    else await dialog.accept();
-  });
+  async function chooseDeletion(button: string) {
+    const dialog = page.getByRole('dialog', { name: '목차 글 삭제' });
+    messages.push(await dialog.locator('.admin-dialog-body').textContent() ?? '');
+    await dialog.getByRole('button', { name: button, exact: true }).click();
+  }
   await listDelete.click();
+  await chooseDeletion('취소');
   await expect(listDelete).toBeVisible();
   expect(deletes).toEqual([]);
   await listDelete.click();
+  await chooseDeletion('삭제');
   await expect(listDelete).toHaveCount(0);
   await week.getByRole('button',{name:'주말 부록 · 비공개 비공개 읽을거리',exact:true}).click();
   const editor=page.getByRole('dialog',{name:'목차 글 작성'});
   await editor.getByRole('button',{name:'삭제',exact:true}).click();
+  await chooseDeletion('삭제');
   await expect(editor).toHaveCount(0);
   await expect(week.getByText('비공개 읽을거리',{exact:true})).toHaveCount(0);
   await expect(week.locator('[data-reorder-id="l"]')).toContainText('1일차');

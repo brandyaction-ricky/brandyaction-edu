@@ -1,3 +1,4 @@
+import { chooseInEditorDialog } from './curriculum-confirm';
 import {expect,test,type Page} from '@playwright/test';
 const id=(n:number)=>`aaaaaaac-1111-4111-8111-${String(n).padStart(12,'0')}`;
 async function studentBackend(page:Page, { longLesson = false } = {}){
@@ -83,7 +84,7 @@ test('settings preserve a conflicting choice until explicit reload and never sav
  });
  await page.goto('/lesson-progression-test?settings');await page.getByRole('combobox',{name:'설정할 기수'}).selectOption(id(3));await expect(page.getByRole('alert')).toContainText('조회 실패');await expect(page.getByRole('button',{name:'자동승인 설정 저장'})).toHaveCount(0);
  readError=false;await page.getByRole('button',{name:'설정 조회 다시 시도'}).click();await page.getByRole('combobox',{name:'데일리 미션 자동승인 범위'}).selectOption('2');await page.getByRole('button',{name:'자동승인 설정 저장'}).click();await expect(page.getByRole('alert')).toContainText('다른 화면');await expect(page.getByRole('combobox',{name:'데일리 미션 자동승인 범위'})).toHaveValue('2');await expect(page.getByRole('button',{name:'자동승인 설정 저장'})).toBeDisabled();
- page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'저장된 설정 다시 불러오기'}).click();await expect(page.getByRole('combobox',{name:'데일리 미션 자동승인 범위'})).toHaveValue('1');expect(writes).toHaveLength(1);
+ await page.getByRole('button',{name:'저장된 설정 다시 불러오기'}).click(); await chooseInEditorDialog(page, '불러오기');await expect(page.getByRole('combobox',{name:'데일리 미션 자동승인 범위'})).toHaveValue('1');expect(writes).toHaveLength(1);
 });
 
 test('legacy orientation stays reachable beside both imported learning tracks',async({page})=>{

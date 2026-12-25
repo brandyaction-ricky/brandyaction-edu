@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/edu-curriculum-confirm-1225": false,
       "codex/edu-journey-1225": false,
       "codex/edu50-reader-1223": false,
       "codex/edu-feedback-status-1223": false,

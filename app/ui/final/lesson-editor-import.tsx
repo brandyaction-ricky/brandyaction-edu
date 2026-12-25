@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurriculumConfirm } from './use-curriculum-confirm';
 import { useEffect, useRef, useState } from 'react';
 import { AdminModal } from '@/features/admin-ui';
 import { validateLessonBlocks, type LessonBlockDocument } from '@/lib/lesson-blocks';
@@ -22,12 +23,14 @@ export function TextLessonImport({ onClose, onApply }: { onClose: () => void; on
     } catch (cause) { if (ticket === request.current) setError(cause instanceof TypeError ? 'UTF-8 텍스트 파일로 저장한 뒤 다시 가져와 주세요.' : (cause as Error).message); }
     finally { if (ticket === request.current) setReading(false); }
   }
-  function apply(mode: 'append' | 'replace') {
+  const { ask, confirmation } = useCurriculumConfirm();
+  async function apply(mode: 'append' | 'replace') {
     if (!parsed) return;
-    if (mode === 'replace' && !window.confirm('현재 편집 중인 카드 전체를 교체할까요? 가져온 체크리스트가 있으면 체크리스트도 교체합니다. 학습 저장 전까지 되돌릴 수 있습니다.')) return;
+    if (mode === 'replace' && !await ask({ title: '학습 카드 전체 교체', message: '현재 편집 중인 카드 전체를 교체할까요? 가져온 체크리스트가 있으면 체크리스트도 교체합니다. 학습 저장 전까지 되돌릴 수 있습니다.', confirmLabel: '전체 교체', destructive: true })) return;
     try { onApply(parsed, mode); onClose(); } catch (cause) { setError((cause as Error).message); }
   }
   return <AdminModal title="텍스트로 학습 가져오기" onClose={onClose} className="lei-modal">
+    {confirmation}
     <div className="admin-dialog-body">
       {!parsed ? <>
         <p>텍스트 파일을 선택하거나 본문을 붙여넣으세요. 미리 확인한 뒤 편집 화면에 추가합니다.</p>

@@ -1,3 +1,4 @@
+import { chooseInEditorDialog } from './curriculum-confirm';
 import {expect,test,type Page} from '@playwright/test';
 import {detailedAuthor} from './helpers/detailed-author';
 import type {AuthorPayload} from '../../lib/lesson-author-drafts';
@@ -91,7 +92,7 @@ test('server draft survives reopening and publishes only after explicit action; 
  const server=await backend(page);await open(page);await page.getByLabel('제목 *',{exact:true}).fill('편집한 제목');await save(page).click();await expect(page.getByText('서버에 초안을 저장했습니다. 학생 화면은 바뀌지 않았습니다.',{exact:true})).toBeVisible();expect(server.get().public.payload.form.basic.title).toBe('공개된 수업');
  await page.getByRole('button',{name:'편집 다시 열기'}).click();await expect(page.getByLabel('제목 *',{exact:true})).toHaveValue('편집한 제목');await expect(page.getByLabel('기본 정보 저장 횟수')).toHaveText('0');await expect(page.getByLabel('기존 본문 변경 횟수')).toHaveText('0');
  await publish(page).click();await expect(page.getByText('학생 화면에 반영했습니다. 공개 범위는 선택한 설정을 따릅니다.',{exact:true})).toBeVisible();expect(server.get().public.payload.form.basic.title).toBe('편집한 제목');
- await page.getByText('저장 기록 · 이전 편집본 복구',{exact:true}).click();await page.getByText(/^이전 초안·반영 이력/).click();await page.locator('.lesson-author-history').filter({hasText:'기존 공개본'}).getByRole('button').click();await expect(page.getByLabel('제목 *',{exact:true})).toHaveValue('공개된 수업');expect(server.get().public.payload.form.basic.title).toBe('편집한 제목');await save(page).click();await expect(save(page)).toBeEnabled();expect(server.get().public.payload.form.basic.title).toBe('편집한 제목');
+ await page.getByText('저장 기록 · 이전 편집본 복구',{exact:true}).click();await page.getByText(/^이전 초안·반영 이력/).click();await page.locator('.lesson-author-history').filter({hasText:'기존 공개본'}).getByRole('button').click();await chooseInEditorDialog(page, '불러오기');await expect(page.getByLabel('제목 *',{exact:true})).toHaveValue('공개된 수업');expect(server.get().public.payload.form.basic.title).toBe('편집한 제목');await save(page).click();await expect(save(page)).toBeEnabled();expect(server.get().public.payload.form.basic.title).toBe('편집한 제목');
  await page.locator('.lesson-publication-panel').scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('lesson-draft-history.png'),fullPage:false});
 });
 test('unfinished questions can be saved and reopened, but cannot be published',async({page})=>{
@@ -114,7 +115,7 @@ test('reopening a browser backup restores the unsaved content automatically with
 
 test('changed publication permits saving but explains the comparison needed before publishing',async({page})=>{
  const server=await backend(page);server.get().revision=id(80);server.get().public.stamp='c'.repeat(32);await page.goto('/lesson-block-author-test?serverDraft=1');await expect(save(page)).toBeEnabled();await expect(publish(page)).toBeDisabled();
- await expect(page.getByText('학생에게 공개된 내용이 다른 곳에서 바뀌었습니다.',{exact:false})).toBeVisible();await page.getByRole('button',{name:'공개본 비교하기'}).click();await page.getByRole('button',{name:'현재 공개본 불러오기',exact:true}).click();
+ await expect(page.getByText('학생에게 공개된 내용이 다른 곳에서 바뀌었습니다.',{exact:false})).toBeVisible();await page.getByRole('button',{name:'공개본 비교하기'}).click();await page.getByRole('button',{name:'현재 공개본 불러오기',exact:true}).click();await chooseInEditorDialog(page, '불러오기');
  await expect(save(page)).toBeEnabled();expect(server.get().public.payload.form.basic.title).toBe('공개된 수업');
 });
 test('rejected publication retains acknowledged draft so correcting it does not cause a false conflict',async({page})=>{
@@ -123,7 +124,7 @@ test('rejected publication retains acknowledged draft so correcting it does not 
 
 test('after recovering the latest server draft, browser backup still restores later unsaved work',async({page})=>{
  const server=await backend(page);await open(page);server.failSave(503);await page.getByLabel('제목 *',{exact:true}).fill('서버에 남은 초안');await save(page).click();await expect(save(page)).toBeEnabled();
- await page.getByText('저장 기록 · 이전 편집본 복구',{exact:true}).click();await page.getByRole('button',{name:'서버 초안 다시 불러오기'}).click();await expect(save(page)).toBeEnabled();
+ await page.getByText('저장 기록 · 이전 편집본 복구',{exact:true}).click();await page.getByRole('button',{name:'서버 초안 다시 불러오기'}).click();await chooseInEditorDialog(page, '불러오기');await expect(save(page)).toBeEnabled();
  await page.getByRole('textbox',{name:'학생에게 표시할 태그'}).fill('복구 후 편집');await page.getByRole('button',{name:'지금 임시저장',exact:true}).click();await page.getByRole('button',{name:'편집 다시 열기'}).click();await expect(page.getByRole('textbox',{name:'학생에게 표시할 태그'})).toHaveValue('복구 후 편집');
 });
 test('new lesson keeps one stable identity after saving an unfinished server draft',async({page})=>{

@@ -1,4 +1,5 @@
 "use client";
+import { useCurriculumConfirm } from './use-curriculum-confirm';
 import { ongoingLabels } from '@/lib/ongoing-lessons';
 import { useRef, useState } from 'react';
 import { lessonImportLimit, validateLessonImportBatch, type LessonImportBatch, type LessonImportReceipt } from '@/lib/lesson-curriculum-import';
@@ -8,8 +9,9 @@ export function LessonCurriculumImport({ courseId, disabled = false, onImported 
   const [input, setInput] = useState<{ requestId: string; batch: LessonImportBatch } | null>(null);
   const [preview, setPreview] = useState<LessonImportReceipt | null>(null);
   const [acknowledged, setAcknowledged] = useState(false), [busy, setBusy] = useState(false), [uncertain, setUncertain] = useState(false), [error, setError] = useState('');
+  const { ask, confirmation } = useCurriculumConfirm();
   const flight = useRef(false);
-  useUnsavedLearningChanges(busy || uncertain);
+  useUnsavedLearningChanges(busy || uncertain, false, ask);
   async function select(file?: File) {
     if (!file || flight.current || uncertain || disabled) return;
     flight.current = true; setBusy(true); setInput(null); setPreview(null); setAcknowledged(false); setError('');
@@ -45,6 +47,7 @@ export function LessonCurriculumImport({ courseId, disabled = false, onImported 
   const finished = preview?.applied === true, locked = disabled || busy;
   const externalChecks = input?.batch.lessons.reduce((count, lesson) => count + (Array.isArray((lesson.provenance.review as { externalMedia?: unknown[] } | undefined)?.externalMedia) ? (lesson.provenance.review as { externalMedia: unknown[] }).externalMedia.length : 0), 0) || 0;
   return <section className="product-curriculum-guide" aria-label="외부 커리큘럼 가져오기">
+    {confirmation}
     <h3>외부 커리큘럼 가져오기</h3>
     <p>준비된 파일의 내용을 확인한 뒤 비공개 수업으로 추가합니다. 기존 수업과 학생 기록은 유지됩니다.</p>
     <label>가져오기 JSON 파일<input type="file" accept=".json,application/json" disabled={locked || uncertain || finished} onChange={event => void select(event.target.files?.[0])} /></label>

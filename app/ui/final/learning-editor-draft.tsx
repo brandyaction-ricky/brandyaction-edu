@@ -1,4 +1,5 @@
 "use client";
+import { useCurriculumConfirm } from './use-curriculum-confirm';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { LearningDraftStore, learningDraftKey, parseLearningEditorDraft, type LearningEditorDraft } from '@/lib/learning-editor-draft';
@@ -13,6 +14,7 @@ export function LearningEditorDraftPanel({ actorId, lessonId, dirty, ready, capt
   const [savedAt, setSavedAt] = useState(''), [error, setError] = useState('');
   const [recovery, setRecovery] = useState<{ raw: string; draft?: LearningEditorDraft } | null>(null);
   const [available, setAvailable] = useState(false);
+  const { ask, confirmation } = useCurriculumConfirm();
   const router = useRouter();
   const store = useRef<LearningDraftStore | null>(null);
   const latest = useRef({ capture, restore, dirty, ready, recovery });
@@ -82,13 +84,14 @@ export function LearningEditorDraftPanel({ actorId, lessonId, dirty, ready, capt
       ? <button className="btn small" type="button" disabled={!ready} onClick={openRegisteredLesson}>등록된 학습에서 복구하기</button>
       : <button className="btn small" type="button" disabled={!ready} onClick={load}>임시저장본 불러오기</button>)}
     <button className="btn small" type="button" onClick={() => download(recovery.raw)}>임시저장본 내려받기</button>
-    <button className="btn small" type="button" onClick={() => { if (window.confirm('브라우저의 임시저장본을 버릴까요? 서버에 저장된 학습은 그대로 유지됩니다.')) clear(); }}>임시저장본 버리기</button>
+    <button className="btn small" type="button" onClick={async () => { if (await ask({ title: '임시저장본 삭제', message: '브라우저의 임시저장본을 버릴까요? 서버에 저장된 학습은 그대로 유지됩니다.', confirmLabel: '버리기', destructive: true })) clear(); }}>임시저장본 버리기</button>
   </>;
   else actions = <>
     <button className="btn small" type="button" disabled={!available || !ready || !dirty} onClick={() => saveNow()}>지금 임시저장</button>
     <button className="btn small" type="button" disabled={!ready} onClick={() => download()}>편집 내용 내려받기</button>
   </>;
   return <section className="learning-local-draft notice" aria-label="편집 임시저장">
+    {confirmation}
     <p>작성 중인 제목·본문·학습 구성은 이 브라우저에 30초마다 임시저장됩니다. {serverDrafts ? '서버에 보관하려면 ‘초안 저장’, 학생에게 보여 주려면 ‘학생 화면에 반영’을 눌러 주세요.' : '학생에게 반영하려면 ‘학습 저장’을 눌러 주세요.'}</p>
     {savedAt && <p role="status">브라우저 임시저장: {new Date(savedAt).toLocaleString('ko-KR')}</p>}
     {error && <p role="alert">{error}</p>}

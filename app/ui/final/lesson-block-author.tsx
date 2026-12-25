@@ -1,5 +1,6 @@
 "use client";
 
+import { useCurriculumConfirm } from './use-curriculum-confirm';
 import { LessonPages } from './lesson-pages';
 import { forwardRef, lazy, Suspense, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import { defaultBlockCompletion, gradeBlockQuiz, assessBlockCompletion, publicLessonBlocks, validateLessonBlocks, type BlockField, type LessonBlock, type LessonBlockDocument, type LessonBlockType } from '@/lib/lesson-blocks';
@@ -119,8 +120,10 @@ const LoadedAuthor = forwardRef<BlockAuthorHandle, Props & { snapshot: Snapshot 
   const [previewValues, setPreviewValues] = useState({ blocks: {}, checklist: [] } as import('@/lib/lesson-blocks').LessonBlockAnswers);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [importMode, setImportMode] = useState<'text' | 'cards' | null>(null);
+  const [deleteUndo, setDeleteUndo] = useState<{ index: number; before: LessonBlock[]; after: LessonBlock[] } | null>(null);
   const [importUndo, setImportUndo] = useState<{ before: LessonBlockDocument; after: string } | null>(null);
   const [writer, setWriter] = useState(() => new LessonDocumentWriter(snapshot.revision, snapshot.document, saveDocument));
+  const { ask, confirmation } = useCurriculumConfirm();
   const root = useRef<HTMLDivElement>(null);
   const [issueTarget, setIssueTarget] = useState<{ blockId?: string; field?: HTMLElement; settings?: boolean } | null>(null);
   const visibleInvalidItems = invalid ? invalidItems.filter(item => {
@@ -246,7 +249,18 @@ const LoadedAuthor = forwardRef<BlockAuthorHandle, Props & { snapshot: Snapshot 
   }
   function renderBlock(block: LessonBlock, index: number) { const problem = visibleInvalidItems.find(item => item.id === block.id); return <article className={`lba-block${blockDrag.overId === block.id ? ' reorder-item-over' : ''}`} key={block.id} data-author-block={block.id} data-validation-error={problem ? true : undefined} aria-describedby={problem ? `lesson-issue-${block.id}` : undefined} data-block-type={block.type} {...blockDrag.row(block.id)}>
         {problem && <p className="lesson-validation-error" id={`lesson-issue-${block.id}`}>{problem.label}</p>}
-        <div className="lba-actions">{blockDrag.handle(block.id, `항목 ${index + 1}`)}<h3>{index + 1}. {choices.find(item => item.type === block.type)?.label || block.type}</h3><button type="button" className="btn small" aria-label={`항목 ${index + 1} 위로`} disabled={uploadIds.includes(block.id) || index === 0} onClick={() => move(index, -1)}>↑</button><button type="button" className="btn small" aria-label={`항목 ${index + 1} 아래로`} disabled={uploadIds.includes(block.id) || index === document.blocks.length - 1} onClick={() => move(index, 1)}>↓</button><button type="button" className="btn small" aria-label={`항목 ${index + 1} 삭제`} disabled={uploadIds.includes(block.id)} onClick={() => { if (window.confirm('이 항목을 편집 목록에서 삭제할까요? 저장한 뒤 반영되며 이전 학생 답변은 보관됩니다.')) setDocument(previous => ({ ...previous, blocks: removeLessonImageReference(previous.blocks.filter((_, i) => i !== index), block.id) })); }}>삭제</button></div>
+        <div className="lba-actions">{blockDrag.handle(block.id, `항목 ${index + 1}`)}<h3>{index + 1}. {choices.find(item => item.type === block.type)?.label || block.type}</h3><button type="button" className="btn small" aria-label={`항목 ${index + 1} 위로`} disabled={uploadIds.includes(block.id) || index === 0} onClick={() => move(index, -1)}>↑</button><button type="button" className="btn small" aria-label={`항목 ${index + 1} 아래로`} disabled={uploadIds.includes(block.id) || index === document.blocks.length - 1} onClick={() => move(index, 1)}>↓</button><button type="button" className="btn small" aria-label={`항목 ${index + 1} 삭제`} disabled={uploadIds.includes(block.id)} onClick={async () => {
+          if (!await ask({
+            title: '이 항목을 삭제할까요?',
+            message: `${index + 1}. ${choices.find(item => item.type === block.type)?.label || block.type} 항목을 삭제합니다. 실행 취소로 되돌릴 수 있고, 이전 학생 답변은 보관됩니다.`,
+            confirmLabel: '삭제', destructive: true,
+          })) return;
+          if (uploads.current.has(block.id)) return;
+          const before = document.blocks;
+          const after = removeLessonImageReference(before.filter(item => item.id !== block.id), block.id);
+          if (detailed) setDeleteUndo({ index, before, after });
+          setDocument(previous => previous.blocks === before ? { ...previous, blocks: after } : previous);
+        }}>삭제</button></div>
         {block.type === 'text' ? editingTextId === block.id
           ? <LessonBodyEditor label={`항목 ${index + 1} 본문`} value={block.content || ''} disabled={disabled || conflict} onChange={content => update(block.id, { content })} />
           : <div><div className="lba-text-preview"><LessonText text={serializeLessonDocument(lessonDocumentForEditor(block.content || '본문을 입력해 주세요.'))} /></div><button type="button" className="btn small" onClick={() => setEditingTextId(block.id)} aria-label={`항목 ${index + 1} 본문 편집`}>본문 편집</button></div>
@@ -270,7 +284,7 @@ const LoadedAuthor = forwardRef<BlockAuthorHandle, Props & { snapshot: Snapshot 
         </>}
         {['image', 'audio', 'video', 'file', 'link'].includes(block.type) && !positionedIds.includes(block.id) && <fieldset className="lba-media-fields" disabled={uploadIds.includes(block.id)}>
           {block.type !== 'link' && <LessonMediaUpload courseId={courseId} kind={block.type as LessonMediaKind} assetId={block.assetId} disabled={disabled || conflict || uploadIds.includes(block.id)} onReady={id => attach(block.id, id)} onPending={pending => uploadPending(block.id, pending)} />}
-          {block.type !== 'file' && (block.assetId ? <button type="button" className="btn small" onClick={() => { if (window.confirm('파일 연결을 지우고 외부 주소를 입력할까요? 기존 저장본의 파일은 보관됩니다.')) setDocument(previous => ({ ...previous, blocks: previous.blocks.map(item => { if (item.id !== block.id) return item; const next = { ...item, url: '' }; delete next.assetId; return next; }) })); }}>외부 주소로 바꾸기</button>
+          {block.type !== 'file' && (block.assetId ? <button type="button" className="btn small" onClick={async () => { if (await ask({ title: '파일 연결 변경', message: '파일 연결을 지우고 외부 주소를 입력할까요? 기존 저장본의 파일은 보관됩니다.', confirmLabel: '외부 주소로 바꾸기', destructive: true })) setDocument(previous => ({ ...previous, blocks: previous.blocks.map(item => { if (item.id !== block.id) return item; const next = { ...item, url: '' }; delete next.assetId; return next; }) })); }}>외부 주소로 바꾸기</button>
             : <Field label="주소 *" hint={block.type !== 'link' ? '파일을 올리거나 HTTPS 주소를 입력해 주세요.' : undefined}><input required type="url" pattern="https://.*" maxLength={4000} value={block.url || ''} placeholder="https://" onChange={event => update(block.id, { url: event.target.value })} /></Field>)}<Field label={block.type === 'link' ? '링크에 표시할 문구' : '설명'}><input value={block.content || ''} maxLength={5000} onChange={event => update(block.id, { content: event.target.value })} /></Field>{block.type === 'image' && <Field label="이미지 대체 설명"><input maxLength={1000} value={block.alt || ''} onChange={event => update(block.id, { alt: event.target.value })} /></Field>}</fieldset>}
         {block.type === 'link' && <LessonLinkPreview key={block.id + ':' + (block.url || '')} url={block.url || ''} onApply={content => update(block.id, { content })}/>}
         {block.type === 'question' && <><Field label="질문 문구 *"><textarea required rows={3} maxLength={5000} value={block.question?.label || ''} onChange={event => update(block.id, { question: { ...block.question!, label: event.target.value } })} /></Field><label className="lb-choice"><input type="checkbox" checked={block.question?.required || false} onChange={event => update(block.id, { question: { ...block.question!, required: event.target.checked } })} />필수 답변</label><Field label="답변 유형"><select value={block.question?.kind || 'text'} onChange={event => update(block.id, { question: { ...block.question!, kind: event.target.value as 'text' | 'image' | 'file' } })}><option value="text">텍스트</option><option value="image">이미지</option><option value="file">압축파일</option></select></Field></>}
@@ -286,10 +300,26 @@ const LoadedAuthor = forwardRef<BlockAuthorHandle, Props & { snapshot: Snapshot 
   if (!snapshot.editable) return <p role="alert">이 학습을 편집할 권한이 없습니다.</p>;
   if (!active) return <div className="lba-intro"><p>본문 사이에 질문·영상·생성기를 넣을 수 있습니다. 기존 내용은 첫 항목으로 가져옵니다.</p><button type="button" className="btn" disabled={disabled} onClick={() => { setDocument({ ...empty(), blocks: structuredClone(legacyBlocks) }); setActive(true); }}>여러 항목으로 구성하기</button></div>;
   if (notice) return <div ref={root} className="lb-author notice-block-author">
+    {confirmation}
     {canvas}
     {(message || canvasError) && <p role="status">{canvasError || message}</p>}
   </div>;
+  function detailedBlocks() {
+    const rows = document.blocks.map(renderBlock);
+    if (deleteUndo && document.blocks === deleteUndo.after) {
+      // Keep undo at the deleted row, even when the lesson is hundreds of items long.
+      rows.splice(deleteUndo.index, 0, <div key="undo:removed" className="notice curriculum-delete-undo" role="status">
+        {deleteUndo.index + 1}번 항목을 삭제했습니다.
+        <button type="button" className="btn small" disabled={uploading} onClick={() => {
+          setDocument(previous => previous.blocks === deleteUndo.after ? { ...previous, blocks: deleteUndo.before } : previous);
+          setDeleteUndo(null);
+        }}>실행 취소</button>
+      </div>);
+    }
+    return rows;
+  }
   return <div ref={root} className={'lb-author' + (invalid ? ' was-validated' : '')}>
+    {confirmation}
     <div className="lba-actions"><strong>수업 문서 편집</strong><button type="button" className="btn small" onClick={() => setPreview(value => !value)}>{preview ? '편집 화면으로' : '구성 미리보기'}</button><span>항목 {document.blocks.length}개</span><button type="button" className="btn small" onClick={() => setDetailed(value => !value)}>{detailed ? '문서로 편집' : '항목별 상세 설정'}</button></div>
     <p className="meta">{autosave ? "작성 내용은 자동저장됩니다. 이전 학생 답변도 유지됩니다." : "아래 저장 버튼을 누르면 기본 정보와 함께 저장됩니다. 이전 학생 답변은 해당 수업 버전과 함께 보관됩니다."}</p>
     {invalid && issueTarget && !issueTarget.blockId && !issueTarget.field && !issueTarget.settings && <p className="lesson-validation-error lba-document-error">{message}</p>}
@@ -324,7 +354,7 @@ const LoadedAuthor = forwardRef<BlockAuthorHandle, Props & { snapshot: Snapshot 
       {detailed && <>
       <p className="meta">이미지를 원하는 문단 사이로 끌어 넣으세요. 파란 선 위치에 들어갑니다. 본문에 붙여 넣으면 현재 문단 다음에 들어갑니다. 등록된 이미지는 이동 손잡이나 ↑·↓ 버튼으로 옮길 수 있습니다.</p>
       <LessonImageLayout blocks={document.blocks} disabled={disabled || conflict} uploading={uploading} onMove={positionImage} onFiles={(files, position) => { void insertImage(files, position); }}>
-      {document.blocks.map(renderBlock)}
+      {detailedBlocks()}
       </LessonImageLayout>
       <div className="lba-actions"><label>추가할 항목 <select value={type} onChange={event => setType(event.target.value as LessonBlockType)}>{choices.map(choice => <option key={choice.type} value={choice.type}>{choice.label}</option>)}</select></label><button type="button" className="btn" disabled={document.blocks.length >= 1000} onClick={() => { const block = newBlock(type); setDocument(previous => ({ ...previous, blocks: [...previous.blocks, block] })); if (type === 'text') setEditingTextId(block.id); }}>항목 추가</button></div>
       </>}
