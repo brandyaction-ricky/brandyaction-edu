@@ -36,7 +36,23 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-curriculum-confirm-1225" ]; then
+          if [ "$HEAD_REF" = "codex/n6-54-reader-1228" ]; then
+            expected_main=b969ccbe788af2aff0efe552797d1eee0f761bd3
+            reader_patch=c36fa4a0bf1027bf93aefe11f1293c979942346d
+            preview_scope=8d43a8829d7c118a5649ba7d7f5704f64ca0b5c9
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$preview_scope"
+            test "$(git show -s --format=%P "$preview_scope")" = "$reader_patch"
+            test "$(git show -s --format=%P "$reader_patch")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$preview_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$expected_main" "$reader_patch")" = "$(printf '%s\n' app/ui/final/diagnosis-report-reader.tsx lib/precisionReaderAssist.ts tests/browser/diagnosis-report.spec.ts)"
+            test "$(git diff --name-only "$reader_patch" "$preview_scope")" = "vercel.json"
+            git show "$preview_scope:vercel.json" | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$reader_patch:vercel.json" | jq -S .) <(git show "$preview_scope:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified N6 5.4 reader and regression test on the pinned base."
+          elif [ "$HEAD_REF" = "codex/edu-curriculum-confirm-1225" ]; then
             # Review only this UI changeset and the matching Preview isolation.
             expected_main=499c7a288418334255c342651835d66bdd054a70
             editor_ui=ea40163982c36edc61abd233f81d39c47531228b
