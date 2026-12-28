@@ -64,6 +64,11 @@ export function attachReaderAssist(doc: Document): () => void {
     let saved: string | null = null;
     if (key) try { saved = window.localStorage.getItem(key); } catch { /* storage off */ }
     const edition5 = !!doc.querySelector('section#c1');
+    const jump = (section: Element) => {
+      const margin = parseFloat(win.getComputedStyle(section).scrollMarginTop) || 0;
+      const bar = doc.querySelector('.report-topbar')?.getBoundingClientRect().height || 0;
+      win.scrollTo({ top: section.getBoundingClientRect().top + win.scrollY - Math.max(margin, bar) });
+    };
     const canResume = saved && SECTION.test(saved) && !(edition5 ? ['c1'] : ['s0', 's1']).includes(saved);
     const target = saved && canResume ? doc.getElementById(saved) : null;
     // Opening a second view starts at the top. Keep the saved chapter until the reader moves.
@@ -78,7 +83,7 @@ export function attachReaderAssist(doc: Document): () => void {
       const go = Object.assign(doc.createElement('a'), { href: `about:srcdoc#${saved}`, textContent: '이어 읽기' });
       go.addEventListener('click', event => {
         event.preventDefault(); event.stopPropagation();
-        win.scrollTo({ top: target.getBoundingClientRect().top + win.scrollY - (parseFloat(win.getComputedStyle(target).scrollMarginTop) || 0) });
+        jump(target);
         chip.remove();
       });
       chip.append(label, go);
@@ -101,7 +106,7 @@ export function attachReaderAssist(doc: Document): () => void {
           Object.assign(doc.createElement('span'), { className: 'nx-t', textContent: ` ${title} →` }));
         link.addEventListener('click', event => {
           event.preventDefault(); event.stopPropagation();
-          win.scrollTo({ top: next.getBoundingClientRect().top + win.scrollY - (parseFloat(win.getComputedStyle(next).scrollMarginTop) || 0) });
+          jump(next);
         });
         box.append(link); section.append(box); undo.push(() => box.remove());
       });
@@ -151,7 +156,7 @@ export function attachReaderAssist(doc: Document): () => void {
     if (numbered.length > 1 && !doc.getElementById(PROGRESS_ID)) { doc.head.append(pillStyle); doc.body.append(pill); undo.push(() => { pill.remove(); pillStyle.remove(); }); }
     const io = new IntersectionObserver(entries => {
       for (const e of entries) if (e.isIntersecting) {
-        const section = e.target.parentElement, id = section?.id;
+        const section = e.target.closest('section[id]'), id = section?.id;
         if (!id || !SECTION.test(id)) continue;
         if (id !== 'c1') keepPrevious = false;
         if (key && !keepPrevious) try { window.localStorage.setItem(key, id); } catch { /* storage off */ }
@@ -159,7 +164,7 @@ export function attachReaderAssist(doc: Document): () => void {
         pill.textContent = edition5 && id === 's0' ? '부록' : id === 'my-question' ? '내 질문에 대한 답' : no === '00' ? '들어가기' : /^\d{2}$/.test(no) ? `${Number(no)} / ${lastNo}장` : pill.textContent;
       }
     }, { rootMargin: '0px 0px -66% 0px' });
-    doc.querySelectorAll('section[id] > h2').forEach(h => io.observe(h));
+    doc.querySelectorAll('section[id] > h2, section[id] > .r-open > h2').forEach(h => io.observe(h));
     undo.push(() => io.disconnect());
   } catch { cleanup(); }
   return cleanup;

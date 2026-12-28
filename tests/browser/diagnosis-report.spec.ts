@@ -291,3 +291,44 @@ test('readable view stays unavailable before ready and revocation clears all rep
   await expect(page.getByRole('alert')).toContainText('구매·수강 정보를 확인');
   await expect(open).toHaveCount(0);await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('5.4 drawer opens, closes in place and takes the reader to the selected chapter', async ({page}) => {
+ await page.setViewportSize({width:390,height:844});
+ await session(page);
+ const html=`<!doctype html><html lang="ko"><head><meta name="report-id" content="n6-reader-test-54"><style data-design1223>
+ body{margin:0}.report-topbar{position:sticky;top:0;background:white}.v-sidebar{display:none}
+ .v-sidebar:target{display:block;position:fixed;inset:0 auto 0 0;background:white;z-index:2}
+ .v-sidebar a,.v-mobile-toc{padding:14px;display:block}section{height:1400px}
+ </style></head><body><nav class="report-topbar"><div class="topbar-inner">
+ <div class="topbar-links"><a href="#c2">단축 링크</a></div><a class="v-mobile-toc" href="#toc-drawer">목차</a></div></nav>
+ <aside class="v-sidebar" id="toc-drawer"><a class="f52-close" href="#toc-closed">닫기</a><a href="#c2">두 번째 장</a></aside>
+ <span id="toc-closed" style="position:fixed;top:0"></span><section class="section" id="c1"><div class="r-open"><h2>시작</h2></div></section><section class="section" id="c2"><div class="r-open"><h2>두 번째 장 본문</h2></div></section></body></html>`;
+ await page.route('**/api/platform/diagnosis/report*',r=>new URL(r.request().url()).searchParams.has('html')?r.fulfill({contentType:'text/html',body:html}):r.fulfill({json:report('ready')}));
+ await page.goto('/diagnosis-test?reports');
+ await page.getByRole('button',{name:'보고서 열기',exact:true}).click();
+ const frame=page.frameLocator('iframe[title="나의 N6 정밀 보고서"]');
+ const open=frame.locator('.v-mobile-toc'), drawer=frame.locator('#toc-drawer');
+ await expect(open).toHaveAttribute('href','about:srcdoc#toc-drawer');
+ await expect(frame.locator('.topbar-links')).toBeHidden();
+ expect(await frame.locator('head').evaluate(head=>head.textContent?.includes('.spec-body:not(:has(.slider))'))).toBe(false);
+ await open.click();
+ await expect(drawer).toBeVisible();
+ await drawer.getByText('두 번째 장').click();
+ await expect(drawer).toBeHidden();
+ const position=()=>frame.locator('#c2').evaluate(el=>el.getBoundingClientRect().top);
+ await expect.poll(position).toBeLessThan(110);
+ expect(await position()).toBeGreaterThanOrEqual(0);
+ const before=await position();
+ const box=await open.boundingBox();
+ if (!box) throw Error('Missing contents link');
+ await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+ await drawer.getByText('닫기').click();
+ await expect(drawer).toBeHidden();
+ await expect.poll(position).toBeCloseTo(before,0);
+ await expect.poll(()=>page.evaluate(()=>localStorage.getItem('myin_reader_last:n6-reader-test-54'))).toBe('c2');
+ await page.getByRole('button',{name:'보고서 닫기'}).click();
+ await page.getByRole('button',{name:'보고서 열기',exact:true}).click();
+ await frame.getByRole('link',{name:'이어 읽기'}).click();
+ await expect.poll(position).toBeLessThan(110);
+ await expect(frame.getByRole('heading',{name:'두 번째 장 본문'})).toBeInViewport();
+});

@@ -15,8 +15,13 @@ const policy = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'
 const FINAL_DESIGN = '<meta name="design-version" content="myin-precision-final-design-v1">';
 const FINAL_FIXES = '.e-mission:empty{display:none}.e-mission{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 18px;margin:0 0 24px}.e-mission>div{display:flex;align-items:baseline;gap:3px}.e-mission b{font-size:34px;line-height:1.1;font-weight:800;color:var(--blue-t)}.e-mission span{font-size:19px;font-weight:700;color:var(--ink)}.e-mission i{font-style:normal;font-size:22px;font-weight:700;color:var(--ink-2)}.e-sequence{flex-wrap:nowrap!important;align-items:stretch!important}.e-sequence span{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;word-break:keep-all}.e-sequence i{align-self:center}@media(max-width:640px){.e-mission{gap:6px 12px;justify-content:flex-start}.e-mission b{font-size:28px}.e-mission span{font-size:17px}.e-sequence{flex-direction:column!important;align-items:flex-start!important}.e-sequence span{flex:none}.e-sequence i{align-self:auto;display:inline-block;transform:rotate(90deg);margin:0 0 0 18px}}';
 export function diagnosisReaderDocument(html: string) {
-  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer"><style>.print-btn{display:none!important}${READER_LAYOUT_CSS}${html.includes(FINAL_DESIGN) ? FINAL_FIXES : ''}
+  // Design 5.4 ships its own screen and print styles. Keep corrections for older files only.
+  const olderFixes = html.includes('<style data-design1223>') ? '' : `${READER_LAYOUT_CSS}${html.includes(FINAL_DESIGN) ? FINAL_FIXES : ''}
 @media screen and (max-width:900px){.report-topbar .topbar-inner{height:auto!important;min-height:60px;flex-wrap:wrap;gap:8px!important;padding-top:12px;padding-bottom:10px}.report-topbar .topbar-links{display:flex!important;flex:0 0 100%;overflow-x:auto;gap:18px!important;margin:0!important;padding:4px 0}.report-topbar .topbar-links a{white-space:nowrap;display:flex;align-items:center;min-height:36px}}
+`;
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer"><style>.print-btn{display:none!important}${olderFixes}
+@media screen and (max-width:900px){.report-topbar .topbar-inner:has(.v-mobile-toc[href$="#toc-drawer"]) .topbar-links{display:none!important}}
+html:has(#toc-drawer){scroll-behavior:auto!important}
 </style>${html}`;
 }
 
@@ -48,15 +53,37 @@ export function DiagnosisReportReader({ html, error, onClose, onError }: { html:
       const fragment = link.getAttribute('href');
       link.href = 'about:srcdoc' + (fragment === '#top' ? '#' : fragment);
     });
+    // 5.2 and later use :target in the downloaded file. In the embedded reader, the
+    // same styles must also work without fragment jumps or extra history.
+    const drawer = document?.getElementById('toc-drawer');
+    const trigger = document?.querySelector<HTMLAnchorElement>('a[href="about:srcdoc#toc-drawer"]');
+    const sheet = document?.querySelector('style[data-design1223],style[data-staff1224]');
+    if (drawer && sheet?.textContent) {
+      sheet.textContent = sheet.textContent.replaceAll('.v-sidebar:target', '.v-sidebar:is(:target,[data-reader-open])');
+    }
+    function setMenu(open: boolean) {
+      drawer?.toggleAttribute('data-reader-open', open);
+      trigger?.setAttribute('aria-expanded', String(open));
+      const focus = open ? drawer?.querySelector<HTMLAnchorElement>('.f52-close') : trigger;
+      focus?.focus({ preventScroll: true });
+    }
     // Keyboard events in the isolated report do not bubble to the parent page.
     document?.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      if (drawer?.hasAttribute('data-reader-open')) setMenu(false);
+      else onClose();
     });
     document?.addEventListener('click', event => {
       const link = (event.target as Element | null)?.closest?.('a[href]');
       if (!link) return;
       event.preventDefault();
       const href = link.getAttribute('href') || '';
+      if (drawer && trigger && sheet) {
+        if (link === trigger) return setMenu(true);
+        if (drawer.hasAttribute('data-reader-open')) setMenu(false);
+        if (href === 'about:srcdoc#toc-closed') return;
+      }
       if (href.startsWith('#') || href.startsWith('about:srcdoc#')) {
         try {
           const id = decodeURIComponent(href.slice(href.indexOf('#') + 1));
