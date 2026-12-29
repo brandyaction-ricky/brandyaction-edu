@@ -31,7 +31,7 @@ export function orderDateRange(preset: typeof orderDatePresets[number]['value'],
   return { from, to: preset === 'yesterday' ? from : today };
 }
 const statuses = ['paid', 'pending', 'payment_failed', 'partially_refunded', 'refunded', 'cancelled'];
-const quickStates = ['all', 'failed', 'refund', 'access'];
+const quickStates = ['all', 'failed', 'refund', 'access', 'bank', 'evidence'];
 
 export function parseOrderListScope(params: URLSearchParams): OrderListScope {
   const scope = Object.fromEntries(Object.entries(emptyOrderListScope).map(([key, fallback]) => [key, params.get(key) ?? fallback])) as OrderListScope;
@@ -49,6 +49,7 @@ export function parseOrderListScope(params: URLSearchParams): OrderListScope {
 // duplicate orders or inflate the exact count. Apply all filters before range.
 export function adminOrderQuery(db: SupabaseClient, scope: OrderListScope, quick = scope.quick, head = false) {
   const embeds: string[] = [];
+  if (quick === 'evidence') embeds.push('proof:edu_bank_deposits!inner()');
   if (scope.course) embeds.push('course_items:order_items()');
   if (scope.q) embeds.push('search_items:order_items()');
   if (quick === 'refund') embeds.push('refund_payments:payments(edu_refund_requests!inner())');
@@ -69,6 +70,8 @@ export function adminOrderQuery(db: SupabaseClient, scope: OrderListScope, quick
       'search_items.not.is.null',
     ].join(','));
   }
+  if (quick === 'bank') query = query.eq('status','pending').like('order_number','BAE-BANK-%').gt('expires_at',new Date().toISOString());
+  if (quick === 'evidence') query = query.in('status',['paid','partially_refunded']).not('proof.confirmed_at','is',null).is('proof.issued_at',null).neq('proof.kind','none');
   if (quick === 'failed') query = query.eq('status', 'payment_failed');
   if (quick === 'refund') query = query.eq('refund_payments.edu_refund_requests.status', 'processing').not('refund_payments', 'is', null);
   if (quick === 'access') query = query.eq('status', 'paid').eq('active_items.enrollments.status', 'active').is('active_items', null);

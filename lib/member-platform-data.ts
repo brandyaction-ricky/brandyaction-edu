@@ -1,3 +1,4 @@
+import { attachBankDetails } from './bank-deposit-server';
 import { curriculumDayNumbers } from '@/lib/curriculum-days';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -70,6 +71,7 @@ export async function readMemberPlatformData(userId: string, view: MemberView, e
   if (view === 'coupons') data.customer_coupons = await readCoupons();
   if (view === 'orders' || view === 'order-result') {
     data.orders = checked(await db.from('orders').select('id,order_number,user_id,status,subtotal,discount_amount,total_amount,customer_name,customer_email,customer_phone,paid_at,cancelled_at,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(limit), '주문');
+    await attachBankDetails(admin,data.orders,userId);
     const orderIds = data.orders.map(order => order.id);
     if (orderIds.length) {
       const [items, payments] = await Promise.all([

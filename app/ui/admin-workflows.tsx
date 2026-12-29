@@ -1,4 +1,6 @@
 "use client";
+import {AdminBankDeposit} from './admin-bank-deposit';
+import {bankTime, type BankDetails} from '@/lib/bank-deposit';
 import {CampusAnalyticsPanel} from '@/features/campus/analytics/panel';
 import {ArrivalAnalyticsPanel} from '@/features/campus/arrival/analytics-panel';
 import usability from './final/usability.module.css';
@@ -2070,7 +2072,7 @@ function OrdersPanel({
         appliedSummary={`요약·목록 적용 기간: ${orderScope.from || "전체 시작일"} ~ ${orderScope.to || "전체 종료일"} · 주문일/KST, 종료일 포함 · 목록은 전체 주문에서 검색 · 한 페이지 최대 100건`}
       />
       <section className="admin-pilot-workspace" aria-label="주문 목록" aria-busy={loading}>
-        <AdminQuickFilter label="주문 예외 빠른 필터" value={quickStatus} onChange={value => { changeScope({ quick: value }); }} items={[{ value: "all", label: "전체", count: Number(quickCounts?.all || 0) }, { value: "failed", label: "결제 실패", count: Number(quickCounts?.failed || 0) }, { value: "refund", label: "환불 확인", count: Number(quickCounts?.refund || 0) }, { value: "access", label: "수강권 확인", count: Number(quickCounts?.access || 0) }]} />
+        <AdminQuickFilter label="주문 예외 빠른 필터" value={quickStatus} onChange={value => { changeScope({ quick: value }); }} items={[{ value: "all", label: "전체", count: Number(quickCounts?.all || 0) }, { value: "bank", label: "입금 대기", count: Number(quickCounts?.bank || 0) }, { value: "evidence", label: "증빙 발급 대기", count: Number(quickCounts?.evidence || 0) }, { value: "failed", label: "결제 실패", count: Number(quickCounts?.failed || 0) }, { value: "refund", label: "환불 확인", count: Number(quickCounts?.refund || 0) }, { value: "access", label: "수강권 확인", count: Number(quickCounts?.access || 0) }]} />
         <AdminDataTable label="주문·결제·환불·수강권 연결 목록" tableClassName="admin-mobile-cards" density="standard" loading={loading}>
             <thead>
               <tr>
@@ -2090,6 +2092,8 @@ function OrdersPanel({
             </thead>
             <tbody>
               {orders.map((order) => {
+                const bank = order.bank as BankDetails|undefined;
+                const waiting = !!bank && order.status==="pending";
                 const orderItems = rows(data, "order_items").filter(item => item.order_id === order.id);
                 const orderPayments = rows(data, "payments").filter(payment => payment.order_id === order.id);
                 const approvedAmount = orderPayments.reduce((sum, payment) => sum + Number(payment.approved_amount || 0), 0);
@@ -2112,12 +2116,13 @@ function OrdersPanel({
                   </td>
                   <td data-label="유입">{entrySourceLabels[t(order, 'entry_src')] || '미기록'}</td>
                   <td data-label="결제액">
-                    <b>{money(approvedAmount)}</b>
-                    <p>{[...new Set(orderPayments.map(payment => t(payment, "method")).filter(Boolean))].join(" · ") || (Number(order.total_amount) === 0 ? "무료 신청" : "승인 내역 없음")}</p>
+                    <b>{waiting ? money(Number(order.total_amount)) : money(approvedAmount)}</b>
+                    {waiting && bank && <small>입금 예정 · {bank.depositor}<br/>{bankTime(bank.due_at)}까지</small>}
+                    <p>{[...new Set(orderPayments.map(payment => t(payment, "method")).filter(Boolean))].join(" · ") || (bank ? "무통장입금" : Number(order.total_amount) === 0 ? "무료 신청" : "승인 내역 없음")}</p>
                     {Number(order.discount_amount) > 0 && <p>할인 {money(Number(order.discount_amount))}</p>}
                   </td>
                   <td data-label="결제 상태">
-                    <AdminStatusBadge status={t(order, "status")} label={labels[t(order, "status")] || t(order, "status")} />
+                    <AdminStatusBadge status={t(order, "status")} label={waiting ? "입금 대기" : labels[t(order, "status")] || t(order, "status")} />
                   </td>
                   <td data-label="환불 상태"><AdminStatusBadge status={checkingRefund ? "pending" : cancelledAmount > 0 ? "refunded" : "inactive"} label={refundLabel} tone={checkingRefund ? "warning" : "neutral"} />{cancelledAmount > 0 && <p>{money(cancelledAmount)}</p>}</td>
                   <td data-label="수강 권한">{accessLabels.join(" · ") || "부여 내역 없음"}</td>
@@ -2144,7 +2149,7 @@ function OrdersPanel({
               <p className="meta mt8">{timeLabel(selectedOrder.created_at)} · {t(selectedOrder, "customer_name") || "이름 미등록"}</p>
               <p className="meta mt8">유입 경로: {entrySourceLabels[t(selectedOrder, 'entry_src')] || '미기록'}</p>
               <div className="order-detail-badges mt16">
-                <AdminStatusBadge status={t(selectedOrder, 'status')} label={labels[t(selectedOrder, 'status')] || t(selectedOrder, 'status')}/>
+                <AdminStatusBadge status={t(selectedOrder, 'status')} label={selectedOrder.bank && selectedOrder.status==="pending" ? "입금 대기" : labels[t(selectedOrder, 'status')] || t(selectedOrder, 'status')}/>
                 <AdminStatusBadge status={selectedCancelled > 0 ? selectedRemaining ? 'partially_refunded' : 'refunded' : 'neutral'} label={selectedCancelled > 0 ? selectedRemaining ? '부분 환불' : '환불 완료' : '환불 없음'}/>
                 <AdminStatusBadge status={selectedEnrollments.some(enrollment => enrollment.status === 'active') ? 'active' : 'not_configured'} label={selectedEnrollments.some(enrollment => enrollment.status === 'active') ? '수강 가능' : '수강 권한 없음'}/>
               </div>
@@ -2158,13 +2163,14 @@ function OrdersPanel({
                   </div>;
                 })}
                 {!selectedItems.length && <p className="meta">연결된 주문 상품이 없습니다.</p>}
-                <dl className="order-detail-money">
+                {!!selectedOrder.bank&&<AdminBankDeposit key={selectedOrder.id} order={selectedOrder} pending={pending} send={send} admin={!!canCancelZeroOrder} refunded={selectedCancelled}/>}
+                {!(selectedOrder.bank && selectedOrder.status==="pending") && <dl className="order-detail-money">
                   <div><dt>상품 금액</dt><dd>{money(Number(selectedOrder.subtotal))}</dd></div>
                   <div><dt>쿠폰 할인</dt><dd>-{money(Number(selectedOrder.discount_amount || 0))}</dd></div>
                   <div><dt>결제 완료</dt><dd>{money(selectedApproved)}</dd></div>
                   <div><dt>환불 완료</dt><dd>-{money(selectedCancelled)}</dd></div>
                   <div className="total"><dt>남은 결제액</dt><dd>{money(selectedRemaining)}</dd></div>
-                </dl>
+                </dl>}
               </section>
               <AnalyticsExclusion key={selectedOrder.id} kind="order" id={selectedOrder.id} onChanged={onOrderChanged}/>
               <section className="order-detail-section">
@@ -2189,7 +2195,7 @@ function OrdersPanel({
                   <ZeroOrderCancel key={selectedOrder.id} order={selectedOrder} onChanged={onOrderChanged}/>}
                 {!selectedEnrollments.length && <p className="order-detail-notice mt16">결제 실패·입금 대기에는 수강 권한을 부여하지 않습니다. 결제 완료와 권한 회수 결과도 각각 확인할 수 있습니다.</p>}
               </section>
-              {selectedPayments.map(payment => <RefundAction key={payment.id} payment={payment} requests={rows(data, "edu_refund_requests")} send={send} pending={pending} />)}
+              {!selectedOrder.bank && selectedPayments.map(payment => <RefundAction key={payment.id} payment={payment} requests={rows(data, "edu_refund_requests")} send={send} pending={pending} />)}
             </AdminDialogBody>
             <AdminDialogFooter>
               {selectedPayments.map(payment => safeUrl(payment.receipt_url) ? <AdminLinkButton href={safeUrl(payment.receipt_url)} target="_blank" rel="noreferrer" key={payment.id}>영수증</AdminLinkButton> : null)}

@@ -1,4 +1,5 @@
 "use client";
+import { BankSummary } from "../bank-deposit";
 import { PurchaseCompletionGuide } from '../purchase-completion-guide';
 import { isMoonshotClass } from '@/lib/purchase-onboarding';
 import { CurriculumEditionLink } from './curriculum-edition-link';
@@ -823,6 +824,7 @@ function orderDay(order: Row) {
   const created = t(order, 'created_at');
   return Number.isFinite(Date.parse(created)) ? kstDate(created) : '';
 }
+
 function Orders({ data }: { data: Data }) {
   const [course, setCourse] = useState(""),
     [from, setFrom] = useState(""),
@@ -899,7 +901,7 @@ function Orders({ data }: { data: Data }) {
                 <b>{date(orderDay(o))}</b> · {t(o, "order_number")}
               </span>
               <Badge color={o.status === "paid" ? "green" : "amber"}>
-                {labels[t(o, "status")] || t(o, "status")}
+                {o.bank && o.status==="pending" ? "입금 대기" : labels[t(o, "status")] || t(o, "status")}
               </Badge>
             </div>
             <div className="order-card-body">
@@ -917,12 +919,13 @@ function Orders({ data }: { data: Data }) {
               <span className="spacer" />
               <strong className="price">{money(num(o, "total_amount"))}</strong>
             </div>
+            {!!o.bank&&<BankSummary order={o}/>}
             <div className="order-card-actions">
               <Link
                 className="btn small"
                 href={"/order-complete?order=" + o.id}
               >
-                주문 상세
+                {o.bank && o.status==="paid" ? "교육 시작 안내 보기" : "주문 상세"}
               </Link>
               {rows(data, "payments")
                 .filter((p) => p.order_id === o.id && safeUrl(p.receipt_url))

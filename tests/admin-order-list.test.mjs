@@ -119,3 +119,18 @@ test('empty and one-sided periods return zero and query failures do not produce 
   });
   await assert.rejects(readOrderPeriodSummary(failed, { from: '2026-11-05', to: '' }));
 });
+
+test('bank filters apply to counts and rows without selecting personal evidence in the join', () => {
+  for (const head of [true, false]) {
+    const bank = adminOrderQuery(db, emptyOrderListScope, 'bank', head).url.searchParams;
+    assert.equal(bank.get('status'), 'eq.pending');
+    assert.equal(bank.get('order_number'), 'like.BAE-BANK-%');
+    assert.match(bank.get('expires_at'), /^gt\./);
+    const evidence = adminOrderQuery(db, emptyOrderListScope, 'evidence', head).url.searchParams;
+    assert.match(evidence.get('select'), /proof:edu_bank_deposits!inner\(\)/);
+    assert.equal(evidence.get('status'), 'in.(paid,partially_refunded)');
+    assert.equal(evidence.get('proof.confirmed_at'), 'not.is.null');
+    assert.equal(evidence.get('proof.issued_at'), 'is.null');
+    assert.equal(evidence.get('proof.kind'), 'neq.none');
+  }
+});

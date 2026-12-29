@@ -23,6 +23,7 @@ export async function POST(request: Request) {
             return Response.json({ error: '결제 정보를 확인해 주세요.' }, { status: 400 });
         const paymentKey = body.paymentKey.trim();
         const orderId = body.orderId.trim();
+        if (orderId.startsWith('BAE-BANK-')) return Response.json({error:'무통장입금은 관리자 확인 후 완료됩니다.'},{status:409});
         const db = createAdminClient();
         const { data: order, error: orderError } = await db.from('orders').select('id,status,total_amount').eq('order_number', orderId).eq('user_id', user.id).maybeSingle();
         if (orderError) throw orderError;

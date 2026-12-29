@@ -10,7 +10,10 @@ function load(path, dependencies = {}) {
   const source = fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
-  new Function('exports', 'require', compiled)(exports, name => { if (name === '@/lib/question-learning-context-server') return questionContexts; if (name === '@/lib/question-deletion-server') return { questionDeletionReady: async () => false }; if (name === '@/lib/cohort-curriculum-server') return { isLessonVisibleToCohort: async () => true }; if (name === '@/lib/cohort-curriculum-visibility') return { cohortLessonVisible: () => true, cohortWeekVisible: () => true }; if (name === '@/lib/alumni-access-server') return { assertParticipationOpen: async () => {} }; if (name === '@/lib/admin-order-list') return load('lib/admin-order-list.ts'); if (name === '@/lib/crm-purchase-contact') return load('lib/crm-purchase-contact.ts'); if (name === '@/lib/coupon-rules') return load('lib/coupon-rules.ts'); if (name === '@/lib/product-visibility') return productVisibility; if (name === '@/lib/member-directory') return load('lib/member-directory.ts'); if (name === '@/lib/submission-review') return submissionReview; if (name === '@/lib/public-platform-data') return { getPublicPlatformData: async () => ({ data: {}, pagination: null }), getPublicSupport: async () => ({}) }; if (name === '@/lib/public-platform-plan') return { PUBLIC_CACHE_TAG: 'test' }; if (name === '@/lib/member-platform-data') return { readMemberPlatformData: async () => ({}) }; if (name === 'next/cache') return { revalidateTag: () => {} }; if (!(name in dependencies)) throw Error(name); return dependencies[name]; });
+  new Function('exports', 'require', compiled)(exports, name => {
+    if (name === '@/lib/bank-deposit') return load('lib/bank-deposit.ts');
+    if (name === '@/lib/bank-deposit-server') return load('lib/bank-deposit-server.ts');
+    if (name === '@/lib/question-learning-context-server') return questionContexts; if (name === '@/lib/question-deletion-server') return { questionDeletionReady: async () => false }; if (name === '@/lib/cohort-curriculum-server') return { isLessonVisibleToCohort: async () => true }; if (name === '@/lib/cohort-curriculum-visibility') return { cohortLessonVisible: () => true, cohortWeekVisible: () => true }; if (name === '@/lib/alumni-access-server') return { assertParticipationOpen: async () => {} }; if (name === '@/lib/admin-order-list') return load('lib/admin-order-list.ts'); if (name === '@/lib/crm-purchase-contact') return load('lib/crm-purchase-contact.ts'); if (name === '@/lib/coupon-rules') return load('lib/coupon-rules.ts'); if (name === '@/lib/product-visibility') return productVisibility; if (name === '@/lib/member-directory') return load('lib/member-directory.ts'); if (name === '@/lib/submission-review') return submissionReview; if (name === '@/lib/public-platform-data') return { getPublicPlatformData: async () => ({ data: {}, pagination: null }), getPublicSupport: async () => ({}) }; if (name === '@/lib/public-platform-plan') return { PUBLIC_CACHE_TAG: 'test' }; if (name === '@/lib/member-platform-data') return { readMemberPlatformData: async () => ({}) }; if (name === 'next/cache') return { revalidateTag: () => {} }; if (!(name in dependencies)) throw Error(name); return dependencies[name]; });
   return exports;
 }
 const rules = load('lib/qa-rules.ts');
@@ -188,4 +191,46 @@ test('guarded publication validates input and retains operator permissions',asyn
  const base={action:'save',section:'learning',id:crypto.randomUUID(),expectedUpdatedAt:'2026-09-30T01:00:00Z',values:{is_published:true}};
  for(const body of [{...base,expectedUpdatedAt:''},{...base,values:{is_published:true,day_number:8}},{...base,section:'products'}])assert.equal((await h.POST(request(body))).status,400);
  assert.equal((await handler({...admin,role:'student'},{}).POST(request(base))).status,403);
+});
+
+test('bank API validates evidence, drops hidden fields and binds the operation to the signed-in operator', async () => {
+  const member = {id: crypto.randomUUID(),role:'member',email:'student@example.invalid'};
+  const orderId=crypto.randomUUID(), cohortId=crypto.randomUUID(), calls=[];
+  const db={
+    from(table){
+      assert.equal(table,'cohorts');
+      return {select(){return this;},eq(){return this;},async single(){return {data:{
+        id:cohortId,price:1950000,recruitment_end_at:'2099-12-31T00:00:00Z',course_id:'course',
+        courses:{id:'course',category:'paid_class',status:'published',description:'상품 상세',duration_label:'6주',schedule_label:'월요일'},
+      }};}};
+    },
+    async rpc(name,args){calls.push({name,args});return {data:{bank:true,orderId}};},
+  };
+  const {POST}=handler(member,db);
+  const order={action:'order',cohortId,agreed:true,name:'가상',phone:'01000000000',amount:1950000};
+  const apply=(kind,evidence)=>POST(request({...order,bank:{depositor:'입금자',kind,evidence}}));
+  for(const [kind,data] of [['personal',{phone:'000'}],['business',{registration:'1234567890'}],['invoice',{}],['toString',{}]]){
+    assert.equal((await apply(kind,data)).status,400);
+  }
+  const confirm={action:'bank-manage',operation:'confirm',orderId,amount:order.amount,actor:admin.id};
+  assert.equal((await POST(request(confirm))).status,403);
+  assert.equal(calls.length,0);
+  assert.equal((await apply('personal',{phone:'010-0000-0000',registration:'1234567891'})).status,200);
+  assert.equal(calls[0].name,'edu_bank_checkout');
+  assert.equal(calls[0].args.p_user_id,member.id);
+  assert.deepEqual(calls[0].args.p_bank.evidence,{phone:'01000000000'});
+  assert.equal((await handler(admin,db).POST(request({...confirm,actor:member.id}))).status,200);
+  assert.equal(calls[1].name,'edu_bank_manage');
+  assert.equal(calls[1].args.p_actor,admin.id);
+});
+
+test('bank evidence read never requests another student or legacy order', async () => {
+  const {attachBankDetails}=load('lib/bank-deposit-server.ts');
+  const orders=['a','b','c'].map((id,i)=>({id,user_id:i===1?'other':'self',order_number:i===2?'BAE-1':'BAE-BANK-'+id}));
+  const db={from(table){
+    assert.equal(table,'edu_bank_deposits');
+    return {select(){return this;},in(key,ids){assert.deepEqual(ids,['a']);return {data:[{order_id:'a',kind:'personal'}]};}};
+  }};
+  await attachBankDetails(db,orders,'self');
+  assert.deepEqual(orders.map(o=>!!o.bank),[true,false,false]);
 });

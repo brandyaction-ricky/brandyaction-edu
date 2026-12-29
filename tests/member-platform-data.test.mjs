@@ -44,6 +44,12 @@ function harness(fixtures = {}, waitForRead = () => {}, rpcRead = async () => ({
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
   new Function('exports', 'require', compiled)(exports, name => {
+    if (name === './bank-deposit-server') {
+      const bank = {};
+      const code = fs.readFileSync(new URL('../lib/bank-deposit-server.ts', import.meta.url), 'utf8');
+      new Function('exports', ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(bank);
+      return bank;
+    }
     if (name === '@/lib/supabase/server') return { createClient: async () => db };
     if (name === '@/lib/supabase/admin') return { createAdminClient: () => db };
     if (name === '@/lib/platform-rules') return ruleExports;

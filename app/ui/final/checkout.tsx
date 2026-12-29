@@ -2,7 +2,7 @@
 import { installmentMinimum, installmentHeading, installmentTerms, installmentCheck } from "@/lib/edu-card-installment";
 import { money, number as num, text as t, type User } from "@/lib/platform";
 import { cohortPeriod } from "@/lib/qa-rules";
-import { ArrowLeft, ArrowRight, Check, Copy, CreditCard, Landmark } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CreditCard, Landmark } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -10,44 +10,12 @@ import { type Data, type WorkflowSend } from "../learning-workflows";
 import { Badge, Empty, Heading, courseType } from "./primitives";
 import { parseEntrySource, withEntrySource } from '@/lib/entry-source';
 import { CheckoutCouponRegistration, useCheckoutCouponRegistration } from "@/features/commerce/ui";
-import { MOONSHOT_SUPPORT_URL } from "@/lib/purchase-onboarding";
+import { DepositForm, readDeposit } from "../bank-deposit";
+import type { Field } from "@/lib/bank-deposit";
 import "./checkout.css";
 import { useTossCheckoutWidget } from "./toss-checkout-widget";
 
 type PaymentMethod = "CARD" | "TRANSFER";
-
-function BankTransferHelp() {
-  const [copyMessage, setCopyMessage] = useState("");
-  async function copyAccount() {
-    try {
-      await navigator.clipboard.writeText("954201-00-094916");
-      setCopyMessage("계좌번호를 복사했습니다.");
-    } catch {
-      setCopyMessage("계좌번호를 길게 누르거나 선택해 복사해 주세요.");
-    }
-  }
-  return <section className="panel checkout-bank-transfer" aria-labelledby="checkout-transfer-title">
-    <div className="panel-head">
-      <h2 id="checkout-transfer-title"><Landmark aria-hidden="true" /> 계좌이체로 수강하시려면</h2>
-      <span className="checkout-transfer-label">직접 입금</span>
-    </div>
-    <div className="panel-body">
-      <p className="meta">아래 계좌로 입금한 뒤 카카오톡 채널에 알려 주세요.</p>
-      <div className="checkout-transfer-details">
-        <dl className="checkout-transfer-account">
-          <div><dt>입금 계좌</dt><dd>KB국민은행 <strong>954201-00-094916</strong></dd></div>
-          <div><dt>예금주</dt><dd>주식회사 브랜디액션</dd></div>
-        </dl>
-        <button className="btn btn-outline checkout-transfer-copy" type="button" onClick={() => void copyAccount()}><Copy aria-hidden="true" /> 계좌번호 복사</button>
-      </div>
-      {copyMessage && <p className="meta checkout-transfer-copy-status" role="status">{copyMessage}</p>}
-      <p className="meta">입금 후 카카오톡 채널로 문의해 주시면 계산서 발급과 수강 절차를 안내해 드리겠습니다.</p>
-      <a className="btn btn-outline checkout-transfer-contact" href={MOONSHOT_SUPPORT_URL} target="_blank" rel="noopener noreferrer">
-        입금 후 카카오톡 채널 문의 <ArrowRight aria-hidden="true" />
-      </a>
-    </div>
-  </section>;
-}
 
 export function Checkout({
   data,
@@ -84,8 +52,19 @@ export function Checkout({
   const coupon = couponRegistration.appliedCode;
   const quote = couponRegistration.quote;
   const couponLoading = couponRegistration.loading;
-  const widgetEnabled = process.env.NEXT_PUBLIC_TOSS_WIDGET_ENABLED === "true" && !!user && !!cohort && !free;
+  const [manual,setManual] = useState(false);
+  const [bankErrors,setBankErrors] = useState<Partial<Record<Field,string>>>({});
+  const [typedName,setApplicantName] = useState<string>();
+  const applicantName=typedName??user?.full_name??'';
+  const [typedPhone,setApplicantPhone] = useState<string>();
+  const applicantPhone=typedPhone??user?.phone??'';
+  const existing = data.pending_deposit?.find(row=>row.cohort_id===cohortId);
+  useEffect(()=>{
+    if(existing?.id && !lock.current) router.replace("/order-complete?order="+existing.id);
+  },[existing?.id,router]);
+  const widgetEnabled = !existing && process.env.NEXT_PUBLIC_TOSS_WIDGET_ENABLED === "true" && !!user && !!cohort && !free;
   const widgetAmount = quote?.totalAmount ?? num(cohort, "price");
+  const bankMode = manual && !free && widgetAmount>0;
   const installmentNotice = widgetAmount >= installmentMinimum && (
     <div className="notice mt8">
       <strong>{installmentHeading}</strong>
@@ -102,19 +81,28 @@ export function Checkout({
       setError("필수 약관에 동의해 주세요.");
       return;
     }
-    if (widgetEnabled && widgetAmount > 0 && !tossWidget.ready) {
+    if (!bankMode && widgetEnabled && widgetAmount > 0 && !tossWidget.ready) {
       setError("결제 수단을 확인한 후 다시 시도해 주세요.");
+      return;
+    }
+    const f = new FormData(e.currentTarget);
+    const validation = bankMode ? readDeposit(f) : null;
+    if (validation && !validation.bank) {
+      setBankErrors(validation.errors);
+      const key = Object.keys(validation.errors)[0];
+      const input = e.currentTarget.elements.namedItem(key==='depositor'?key:'proof-'+key);
+      if(input instanceof HTMLInputElement) input.focus();
       return;
     }
     if (lock.current) return;
     lock.current = true;
     setProcessing(true);
     setError("");
-    const f = new FormData(e.currentTarget);
     try {
       const result = await send(
         {
           action: "order",
+          ...(validation?.bank ? { bank: validation.bank, amount: widgetAmount } : {}),
           cohortId,
           entrySource,
           name: f.get("name"),
@@ -124,6 +112,11 @@ export function Checkout({
         },
         "신청 정보를 확인했습니다.",
       );
+      if (result.bank) {
+        router.replace("/order-complete?order="+encodeURIComponent(String(result.orderId)));
+        return;
+      }
+      if (bankMode) throw new Error("무통장입금 신청 내역을 확인해 주세요.");
       if (result.free) {
         router.push("/applied?order=" + result.orderId);
         return;
@@ -192,7 +185,7 @@ export function Checkout({
           <input
             name="name"
             autoComplete="name"
-            defaultValue={user?.full_name || ""}
+            value={applicantName} onChange={e=>setApplicantName(e.target.value)}
             required
           />
         </label>
@@ -205,7 +198,7 @@ export function Checkout({
             inputMode="tel"
             pattern="0[0-9 ()-]{8,15}"
             title="예: 010-1234-5678"
-            defaultValue={user?.phone || ""}
+            value={applicantPhone} onChange={e=>setApplicantPhone(e.target.value)}
             placeholder="010-1234-5678"
             required
           />
@@ -245,7 +238,7 @@ export function Checkout({
   const paymentHelp = !agreed || pending || processing ? '' : couponLoading
     ? '할인 금액을 확인하고 있습니다.'
     : coupon.trim() && !quote ? '쿠폰 등록을 완료해 주세요.'
-    : widgetEnabled && widgetAmount > 0 && !tossWidget.ready
+    : !bankMode && widgetEnabled && widgetAmount > 0 && !tossWidget.ready
       ? tossWidget.error ? '결제 수단의 오류 안내를 확인해 주세요.' : '결제 수단을 준비하고 있습니다.'
       : '';
   const submitButton = (
@@ -265,7 +258,7 @@ export function Checkout({
             setAgreed(true);
             setError("");
           }}
-          disabled={pending || processing || (agreed && (couponLoading || (!!coupon.trim() && !quote) || (widgetEnabled && widgetAmount > 0 && !tossWidget.ready)))}
+          disabled={pending || processing || (agreed && (couponLoading || (!!coupon.trim() && !quote) || (!bankMode && widgetEnabled && widgetAmount > 0 && !tossWidget.ready)))}
           aria-describedby={!agreed ? "checkout-agreement-help" : paymentHelp ? "checkout-payment-help" : undefined}
         >
           {pending || processing
@@ -274,7 +267,7 @@ export function Checkout({
               ? "필수 항목 한 번에 선택"
               : free || quote?.totalAmount === 0
                 ? "동의하고 무료 신청하기"
-                : "동의하고 결제창 열기"}
+                : bankMode ? "동의하고 입금 신청하기" : "동의하고 결제창 열기"}
           <ArrowRight aria-hidden="true" />
         </button>
         {paymentHelp && <p role="status" className="meta mt8" id="checkout-payment-help">{paymentHelp}</p>}
@@ -313,6 +306,10 @@ export function Checkout({
         </Empty>
       </div>
     );
+  if (existing) return <div className="wrap ba-deposit-page">
+    <Heading title="입금 대기 중인 신청이 있습니다" description="이미 접수된 주문의 계좌와 입금 기한을 확인해 주세요."/>
+    <Link className="btn primary" href={"/order-complete?order="+existing.id}>입금 대기 화면 보기</Link>
+  </div>;
   if (free)
     return (
       <div className="form-page">
@@ -380,21 +377,22 @@ export function Checkout({
                 <CheckoutCouponRegistration controller={couponRegistration} />
               </div>
             </section>
-            {widgetEnabled && <section className="panel" hidden={quote?.totalAmount === 0}>
+            <section className="panel" hidden={widgetAmount===0}>
               <div className="panel-head"><h2>결제 수단</h2></div>
               <div className="panel-body">
+                <fieldset className="ba-deposit-choice ba-deposit-switch" aria-label="결제 방법" disabled={pending||processing}>
+                  <div>{['카드·간편결제·실시간 계좌이체','무통장입금'].map((label,index)=>
+                    <label key={label}><input type="radio" name="channel" value={index?'bank':'toss'} checked={manual===Boolean(index)}
+                      onChange={()=>{setManual(Boolean(index));setBankErrors({});setError('');}}/>{label}</label>)}</div>
+                </fieldset>
+                <div hidden={bankMode}>
+                {widgetEnabled ? <>
                 <div id="toss-payment-methods" />
                 {installmentNotice}
                 <p className="meta">실시간 계좌이체에서 개인계좌를 선택하면 퀵계좌이체를 이용할 수 있어요.</p>
                 <div id="toss-payment-agreement" />
                 {tossWidget.error && <p role="alert" className="form-error">{tossWidget.error}</p>}
-              </div>
-            </section>}
-            {quote?.totalAmount === 0 ? <section className="panel"><div className="panel-body">최종 금액 0원 · 결제창 없이 신청을 완료합니다.</div></section> : !widgetEnabled && <section className="panel">
-              <div className="panel-head">
-                <h2>결제 수단</h2>
-              </div>
-              <div className="panel-body">
+                </> : <>
                 <p className="meta checkout-payment-intro">원하는 결제 방법을 선택해 주세요.</p>
                 <div className="checkout-payment-options" role="radiogroup" aria-label="결제 수단">
                   {paymentMethods.map((method) => (
@@ -425,9 +423,14 @@ export function Checkout({
                   <h3>결제 수단은 결제창에서 최종 선택합니다</h3>
                   <p>필수 항목을 선택한 뒤 ‘동의하고 결제창 열기’를 눌러 주세요. {paymentMethod === "CARD" ? "결제창에서 카드나 간편결제를 선택해 주세요." : "이용 가능한 계좌이체 방식과 인증 절차는 결제창에서 확인해 주세요. 현금영수증도 결제창에서 신청할 수 있어요."}</p>
                 </div>
+                </>}
+                </div>
               </div>
-            </section>}
-            {quote?.totalAmount !== 0 && <BankTransferHelp />}
+            </section>
+            {widgetAmount===0 && <section className="panel"><div className="panel-body">최종 금액 0원 · 결제창 없이 신청을 완료합니다.</div></section>}
+            {bankMode && <DepositForm amount={widgetAmount} errors={bankErrors}
+              clear={key=>setBankErrors(prev=>key ? {...prev,[key]:undefined} : {})}
+              defaults={{depositor:applicantName,contact:applicantName,contactPhone:applicantPhone,email:user.contact_email||user.email}}/>}
           </div>
           <aside className="product-aside">
             <div className="purchase-card checkout-payment-summary">
@@ -448,7 +451,7 @@ export function Checkout({
               </div>
               {agreement}
               {submitButton}
-              <p className="meta">결제 완료 후 내 클래스에서 확인하세요.</p>
+              <p className="meta">{bankMode?"입금 확인 후 내 클래스에서 수강할 수 있습니다.":"결제 완료 후 내 클래스에서 확인하세요."}</p>
             </div>
           </aside>
         </div>
