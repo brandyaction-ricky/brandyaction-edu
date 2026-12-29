@@ -10,6 +10,8 @@ function load(path, dependencies = {}) {
   const code = ts.transpileModule(fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
   new Function('exports', 'require', code)(exports, name => {
+    if (name === 'next/server') return dependencies[name] || { after: () => assert.fail('unexpected background job') };
+    if (name === '@/lib/bank-evidence-notice') return dependencies[name] || load('lib/bank-evidence-notice.ts');
     if (name === '@/lib/bank-deposit') return load('lib/bank-deposit.ts');
     if (name === '@/lib/bank-deposit-server') return load('lib/bank-deposit-server.ts');
 

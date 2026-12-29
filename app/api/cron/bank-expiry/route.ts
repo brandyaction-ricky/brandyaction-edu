@@ -1,3 +1,4 @@
+import { notifyBankEvidence } from '@/lib/bank-evidence-notice';
 import { timingSafeEqual } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 export const maxDuration = 30;
@@ -11,8 +12,10 @@ export async function GET(request: Request) {
   if (!key || supplied.length !== expected.length || !timingSafeEqual(supplied, expected))
     return new Response(null, { status: 401 });
   try {
-    const r = await createAdminClient().rpc('edu_expire_bank_deposits').abortSignal(AbortSignal.timeout(15000));
+    const db = createAdminClient();
+    const r = await db.rpc('edu_expire_bank_deposits').abortSignal(AbortSignal.timeout(15000));
     if (r.error) throw r.error;
+    await notifyBankEvidence(db);
     return Response.json({ expired: r.data }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return new Response(null, { status: 503 });

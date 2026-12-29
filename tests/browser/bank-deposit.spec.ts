@@ -21,6 +21,7 @@ test('bank reservation to confirmation and invoice receipt on the same order', a
     });
     let orderId = '';
     let payments = 0;
+    let loggedOut = false;
     await page.route('**/fixture/toss', (route) => {
       payments++;
       return route.abort();
@@ -47,6 +48,7 @@ test('bank reservation to confirmation and invoice receipt on the same order', a
         return route.fulfill({ json: { ok: true } });
       }
       const isAdmin = page.url().includes('/admin/');
+      if (loggedOut && isAdmin) return route.fulfill({ status: 401, json: { user: null, error: '로그인이 필요합니다.' } });
       const user = isAdmin
         ? { role: 'admin', id: admin, full_name: '관리자', email: 'admin@example.invalid' }
         : {
@@ -150,6 +152,24 @@ test('bank reservation to confirmation and invoice receipt on the same order', a
     await button('입금 확인 확정').click();
     await expect(button('발급 완료')).toBeVisible();
     expect(await rows("select id from enrollments where status='active'")).toHaveLength(1);
+    const link = '/admin/orders?order=' + orderId;
+    loggedOut = true;
+    await page.goto(link);
+    const login = page.getByRole('link', {name: '로그인하기', exact: true});
+    await expect(login).toHaveAttribute('href', '/login?next=' + encodeURIComponent(link));
+    await expect(drawer).toHaveCount(0);
+    loggedOut = false;
+    await Promise.all([
+      page.waitForRequest(req => req.url().includes('/api/platform') && new URL(req.url()).searchParams.get('order') === orderId),
+      page.goto(link),
+    ]);
+    await expect(drawer).toContainText('세금계산서');
+    await expect(drawer.getByText('123-45-67891')).toBeHidden();
+    await drawer.getByRole('button', { name: '닫기', exact: true }).last().click();
+    await expect(page).toHaveURL(/\/admin\/orders$/);
+    await expect(drawer).toHaveCount(0);
+    await page.goto(link);
+    await expect(button('발급 완료')).toBeVisible();
     await drawer.getByText('신청 정보 보기').click();
     await expect(drawer).toContainText('123-45-67891');
     await page.locator('.ba-bank-admin').evaluate((el) => el.scrollIntoView({ block: 'center' }));

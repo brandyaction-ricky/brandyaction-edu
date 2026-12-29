@@ -63,6 +63,8 @@ export async function bankDatabase() {
     ),
   );
   await db.exec(sql('20261229044000_bank_deposits'));
+  await db.exec('alter table public.orders add column if not exists is_test_order boolean not null default false');
+  await db.exec(sql('20261229070000_bank_evidence_notice'));
   await db.exec(`
     insert into auth.users(id,email,raw_user_meta_data) values
     ('${admin}','admin@example.invalid','{}'),('${student}','student@example.invalid','{}'),('${staff}','staff@example.invalid','{}');

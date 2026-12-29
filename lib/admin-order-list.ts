@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type OrderListScope = { q: string; status: string; course: string; from: string; to: string; quick: string };
+export type OrderListScope = { order?: string; q: string; status: string; course: string; from: string; to: string; quick: string };
 export const emptyOrderListScope: OrderListScope = { q: '', status: '', course: '', from: '', to: '', quick: 'all' };
 export const ORDER_PAGE_SIZE = 100;
 export const orderDatePresets = [
@@ -35,6 +35,12 @@ const quickStates = ['all', 'failed', 'refund', 'access', 'bank', 'evidence'];
 
 export function parseOrderListScope(params: URLSearchParams): OrderListScope {
   const scope = Object.fromEntries(Object.entries(emptyOrderListScope).map(([key, fallback]) => [key, params.get(key) ?? fallback])) as OrderListScope;
+  const order = params.get('order');
+  if (order) {
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(order))
+      throw Object.assign(new Error('주문 링크를 확인해 주세요.'), { status: 400 });
+    scope.order = order.toLowerCase();
+  }
   scope.q = scope.q.trim().slice(0, 100);
   const dateValid = (value: string) => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value);
   if ((scope.status && !statuses.includes(scope.status)) || !quickStates.includes(scope.quick)
@@ -56,6 +62,7 @@ export function adminOrderQuery(db: SupabaseClient, scope: OrderListScope, quick
   if (quick === 'access') embeds.push('active_items:order_items(enrollments!inner())');
   const columns = 'id,order_number,user_id,status,subtotal,discount_amount,total_amount,entry_src,is_test_order,customer_name,customer_email,customer_phone,created_at,analytics_member:profiles!orders_user_id_fkey(role,status,is_internal,deleted_at)';
   let query = db.from('orders').select([head ? 'id' : columns, ...embeds].join(','), { count: 'exact', head });
+  if (scope.order) query = query.eq('id', scope.order);
   if (scope.status) query = query.eq('status', scope.status);
   if (scope.from) query = query.gte('created_at', scope.from + 'T00:00:00+09:00');
   if (scope.to) query = query.lt('created_at', new Date(Date.parse(scope.to + 'T00:00:00+09:00') + 86400000).toISOString());
