@@ -80,13 +80,18 @@ jobs:
             expected_main=b969ccbe788af2aff0efe552797d1eee0f761bd3
             bank_patch=5935e616314017e244c4e461ab71e71e51b5e22c
             bank_scope=d8ed36799dd303c370d39768d264104c4aaf23f9
+            bank_qa=30bf8ccb5699ba61c73cf12ff830264832ebcbeb
             jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
             test "$(git rev-parse HEAD^1)" = "$expected_main"
-            test "$(git show -s --format=%P HEAD^2)" = "$bank_scope"
+            test "$(git show -s --format=%P HEAD^2)" = "$bank_qa"
+            test "$(git show -s --format=%P "$bank_qa")" = "420c26f5f0167416fb6842a662f03a54e117d2ba"
+            test "$(git show -s --format=%P 420c26f5f0167416fb6842a662f03a54e117d2ba)" = "$bank_scope"
+            test "$(git diff --name-only "$bank_scope" 420c26f5f0167416fb6842a662f03a54e117d2ba)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only 420c26f5f0167416fb6842a662f03a54e117d2ba "$bank_qa")" = "$(printf '%s\n' tests/browser/bank-deposit.spec.ts tests/browser/fixture/app.tsx)"
             test "$(git show -s --format=%P "$bank_scope")" = "$bank_patch"
             test "$(git show -s --format=%P "$bank_patch")" = "$expected_main"
             git diff --exit-code HEAD^2 HEAD
-            test "$(git diff --name-only "$bank_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$bank_qa" HEAD)" = ".github/workflows/ci.yml"
             test "$(git diff --name-only "$bank_patch" "$bank_scope")" = "vercel.json"
             test "$(git diff --name-only "$expected_main" "$bank_scope" | sha256sum | cut -d ' ' -f 1)" = "09d7d9b9a299c2f2784e4ac5e1c69e01ed74922328fee85c3c9517cbe7608f70"
             git diff --exit-code "$expected_main" "$bank_scope" -- .github
