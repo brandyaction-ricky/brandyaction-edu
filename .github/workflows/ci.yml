@@ -76,6 +76,22 @@ jobs:
             diff -u <(git show "$expected_main:vercel.json" | jq -S .) <(git show "$journey_final:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
             echo "Verified EDU UI scope and branch-only Preview isolation."
             exit 0
+          elif [ "$HEAD_REF" = "codex/edu-bank-notice-1229" ]; then
+            expected_main=3803cb1a867ba42893c0c6a571c15e5101560fbd
+            notice_patch=85c2ecfe34c61d932443f0152eb69def058bffba
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$notice_patch"
+            test "$(git show -s --format=%P "$notice_patch")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$notice_patch" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$expected_main" "$notice_patch" | sha256sum | cut -d ' ' -f 1)" = "edd668e565cbe75030fbe8cbc5d7c3fd73916e0bb81feeacbb28e49516b2ac9e"
+            git diff --exit-code "$expected_main" "$notice_patch" -- .github
+            test "$(git diff --name-only "$expected_main" "$notice_patch" -- supabase)" = "supabase/migrations/20261229070000_bank_evidence_notice.sql"
+            echo 'd546229789b9707adfdc5d851c751fdfed7e056b620d21b96a62c6cc08876578  supabase/migrations/20261229070000_bank_evidence_notice.sql' | sha256sum --check
+            diff -u <(git show "$expected_main:vercel.json" | jq -S --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] = false') <(git show "$notice_patch:vercel.json" | jq -S .)
+            echo "Verified bank notice scope, new migration and branch Preview isolation."
+            exit 0
           elif [ "$HEAD_REF" = "codex/edu-bank-1229" ]; then
             expected_main=b969ccbe788af2aff0efe552797d1eee0f761bd3
             bank_patch=5935e616314017e244c4e461ab71e71e51b5e22c
