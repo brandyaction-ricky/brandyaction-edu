@@ -4,6 +4,7 @@ alter table public.edu_bank_deposits
  add column notice_state text not null default 'pending'
    check (notice_state in ('pending','preparing','sending','sent','unknown','failed')),
  add column notice_attempt integer not null default 0,
+ add column notice_retries integer not null default 0,
  add column notice_after timestamptz,
  add column notice_message_id bigint;
 
@@ -36,7 +37,7 @@ returns jsonb language sql security definer set search_path = '' as $$
  with started as (
    update public.edu_bank_deposits d set notice_state='sending',notice_after=now()
    from public.orders o join public.payments p on p.order_id=o.id
-   where d.order_id=p_order_id and d.notice_state='preparing' and d.notice_attempt=p_attempt
+   where d.order_id=p_order_id and d.notice_state='preparing' and d.notice_attempt=p_attempt and d.notice_after>now()
     and d.confirmed_at is not null and d.issued_at is null and d.kind in ('invoice','business')
     and o.id=d.order_id and o.status in ('paid','partially_refunded') and o.is_test_order is false
     and p.provider='bank_transfer' and p.status in ('done','partial_cancelled') and p.approved_amount>0
@@ -48,12 +49,15 @@ create function public.edu_finish_bank_notice(p_order_id uuid,p_attempt integer,
 returns boolean language sql security definer set search_path = '' as $$
  with finished as (
   update public.edu_bank_deposits d set
-   notice_state=case when p_result='retry' then case when p_attempt>=5 then 'failed' else 'pending' end else p_result end,
-   notice_after=case when p_result='retry' and p_attempt<5 then now()+make_interval(secs=>greatest(60,p_delay)) end,
+   notice_state=case when p_result='waiting' then 'pending'
+                     when p_result='retry' then case when notice_retries>=4 then 'failed' else 'pending' end else p_result end,
+   notice_retries=notice_retries+case when p_result='retry' then 1 else 0 end,
+   notice_after=case when p_result='waiting' then now()+interval '15 minutes'
+                     when p_result='retry' and notice_retries<4 then now()+make_interval(secs=>greatest(60,p_delay)) end,
    notice_message_id=p_message_id
   where order_id=p_order_id and notice_attempt=p_attempt and
     ((notice_state='sending' and p_result in ('sent','unknown','retry','failed'))
-      or (notice_state='preparing' and p_result in ('retry','failed')))
+      or (notice_state='preparing' and p_result='waiting'))
     and ((p_result='sent' and p_message_id>0) or (p_result<>'sent' and p_message_id is null))
   returning 1
  ) select exists(select 1 from finished)
