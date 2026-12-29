@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { notifyBankEvidence } from '@/lib/bank-evidence-notice';
 import { validateBank } from '@/lib/bank-deposit';
 import { attachBankDetails } from '@/lib/bank-deposit-server';
 import { questionLearningContexts } from '@/lib/question-learning-context-server';
@@ -1155,6 +1157,10 @@ export async function POST(request: Request) {
             const r=await db.rpc('edu_bank_manage',{p_actor:user.id,p_order:body.orderId,p_action:body.operation,
                 p_amount:refund||body.operation==='confirm'?body.amount:null,p_date:refund?body.date:null,p_expected:refund?body.expected:null});
             if(r.error) fail(refund?'주문 내역을 새로고침하고 환불 가능 금액과 실제 이체일을 확인해 주세요.':'입금 기한이나 주문 상태가 변경됐습니다. 새로고침 후 다시 확인해 주세요.',409);
+            if (body.operation === 'confirm') {
+                const orderId = String(body.orderId);
+                after(() => notifyBankEvidence(db, orderId));
+            }
             return reply({ok:true});
         }
         if (action === 'order') {

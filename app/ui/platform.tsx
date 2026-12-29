@@ -52,6 +52,7 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
+  useMemo,
   useEffect,
   useRef,
   useState,
@@ -257,18 +258,23 @@ export function Platform({
   const [publicSearch, setPublicSearch] = useState("");
   const [publicPage, setPublicPage] = useState(1);
   const [adminPaging, setAdminPaging] = useState({ section: "", page: 1 });
-  const [orderScope, setOrderScope] = useState<OrderListScope>(emptyOrderListScope);
+  const searchParams = useSearchParams();
+  const linkedOrder = path[0] === "admin" && path[1] === "orders" ? searchParams.get("order")?.toLowerCase() : "";
+  const [orderFilters, setOrderScope] = useState<OrderListScope>(emptyOrderListScope);
+  const orderScope = useMemo(() => linkedOrder ? { ...emptyOrderListScope, order: linkedOrder } : orderFilters, [linkedOrder, orderFilters]);
   const changeOrderScope = useCallback((scope: OrderListScope) => {
-    setOrderScope(scope);
+    const filters = { ...scope };
+    delete filters.order;
+    setOrderScope(filters);
     setAdminPaging({ section: '', page: 1 });
-  }, []);
+    if (linkedOrder) router.replace("/admin/orders");
+  }, [linkedOrder, router]);
   const [pagination, setPagination] = useState<{
     page: number;
     pageSize: number;
     total: number;
   } | null>(null);
   const [loadedReadKey, setLoadedReadKey] = useState("");
-  const searchParams = useSearchParams();
   const routeKey = path.join("/") + "?" + searchParams.toString();
   const classList = path[0] === 'classes' && path.length === 1;
   const catalogLocation = useCatalogLocation(classList, loadedData.catalog_counts?.[0]);
@@ -1162,7 +1168,7 @@ export function Platform({
             </AdminHeading>}
             {standaloneAdmin.includes(section.key) ? (
               <AdminWorkflows
-                key={section.key + (section.key === 'orders' ? '' : scopeQuery) + (section.key === 'members' ? searchParams.toString() : '')}
+                key={section.key + (section.key === 'orders' ? (linkedOrder || '') : scopeQuery) + (section.key === 'members' ? searchParams.toString() : '')}
                 section={section.key}
                 data={data}
                 send={send}
