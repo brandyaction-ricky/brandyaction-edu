@@ -79,16 +79,23 @@ jobs:
           elif [ "$HEAD_REF" = "codex/edu-bank-notice-1229" ]; then
             expected_main=3803cb1a867ba42893c0c6a571c15e5101560fbd
             notice_patch=85c2ecfe34c61d932443f0152eb69def058bffba
+            notice_scope=c3a0a38d5528f48ea658cf6f1dba4ccaf62fa39e
+            notice_relay=bb63efd358cc3a8d0f71aa6d48af248b76a5d4da
             jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
             test "$(git rev-parse HEAD^1)" = "$expected_main"
-            test "$(git show -s --format=%P HEAD^2)" = "$notice_patch"
+            test "$(git show -s --format=%P HEAD^2)" = "$notice_relay"
+            test "$(git show -s --format=%P "$notice_relay")" = "$notice_scope"
+            test "$(git show -s --format=%P "$notice_scope")" = "$notice_patch"
+            test "$(git diff --name-only "$notice_scope" "$notice_relay" | sha256sum | cut -d ' ' -f 1)" = "f3dc9be9eede897e3a7e256a0e965da650eb61a215f2b30284e8e93ccc65405d"
+            test "$(git diff --name-only "$notice_patch" "$notice_scope")" = ".github/workflows/ci.yml"
+            git diff --exit-code "$notice_scope" "$notice_relay" -- .github vercel.json
             test "$(git show -s --format=%P "$notice_patch")" = "$expected_main"
             git diff --exit-code HEAD^2 HEAD
-            test "$(git diff --name-only "$notice_patch" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$notice_relay" HEAD)" = ".github/workflows/ci.yml"
             test "$(git diff --name-only "$expected_main" "$notice_patch" | sha256sum | cut -d ' ' -f 1)" = "edd668e565cbe75030fbe8cbc5d7c3fd73916e0bb81feeacbb28e49516b2ac9e"
             git diff --exit-code "$expected_main" "$notice_patch" -- .github
-            test "$(git diff --name-only "$expected_main" "$notice_patch" -- supabase)" = "supabase/migrations/20261229070000_bank_evidence_notice.sql"
-            echo 'd546229789b9707adfdc5d851c751fdfed7e056b620d21b96a62c6cc08876578  supabase/migrations/20261229070000_bank_evidence_notice.sql' | sha256sum --check
+            test "$(git diff --name-only "$expected_main" "$notice_relay" -- supabase)" = "supabase/migrations/20261229070000_bank_evidence_notice.sql"
+            echo 'd7d9389068d61f48d58b8506fecd31d81a993aac36a6101834782816f6516c09  supabase/migrations/20261229070000_bank_evidence_notice.sql' | sha256sum --check
             diff -u <(git show "$expected_main:vercel.json" | jq -S --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] = false') <(git show "$notice_patch:vercel.json" | jq -S .)
             echo "Verified bank notice scope, new migration and branch Preview isolation."
             exit 0
