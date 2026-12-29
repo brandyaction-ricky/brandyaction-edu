@@ -16,7 +16,9 @@ test('bank reservation to confirmation and invoice receipt on the same order', a
           animations: 'disabled',
         });
     };
-    await page.addInitScript(() => sessionStorage.setItem('bank-test', '1'));
+    await page.addInitScript(() => {
+      (window as Window & { bankCheckoutFixture?: boolean }).bankCheckoutFixture = true;
+    });
     let orderId = '';
     let payments = 0;
     await page.route('**/fixture/toss', (route) => {
