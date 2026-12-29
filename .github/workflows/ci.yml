@@ -76,6 +76,25 @@ jobs:
             diff -u <(git show "$expected_main:vercel.json" | jq -S .) <(git show "$journey_final:vercel.json" | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
             echo "Verified EDU UI scope and branch-only Preview isolation."
             exit 0
+          elif [ "$HEAD_REF" = "codex/edu-bank-1229" ]; then
+            expected_main=b969ccbe788af2aff0efe552797d1eee0f761bd3
+            bank_patch=5935e616314017e244c4e461ab71e71e51b5e22c
+            bank_scope=d8ed36799dd303c370d39768d264104c4aaf23f9
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$bank_scope"
+            test "$(git show -s --format=%P "$bank_scope")" = "$bank_patch"
+            test "$(git show -s --format=%P "$bank_patch")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$bank_scope" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$bank_patch" "$bank_scope")" = "vercel.json"
+            test "$(git diff --name-only "$expected_main" "$bank_scope" | sha256sum | cut -d ' ' -f 1)" = "09d7d9b9a299c2f2784e4ac5e1c69e01ed74922328fee85c3c9517cbe7608f70"
+            git diff --exit-code "$expected_main" "$bank_scope" -- .github
+            test "$(git diff --name-only "$expected_main" "$bank_scope" -- supabase)" = "supabase/migrations/20261229044000_bank_deposits.sql"
+            echo '4adf70ae4ae2f9bd0d1e0db92664bfadd5b55a5602b3dd3ac1e7685bd09113f8  supabase/migrations/20261229044000_bank_deposits.sql' | sha256sum --check
+            diff -u <(git show "$expected_main:vercel.json" | jq -S --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] = false | .crons = ([{"path":"/api/cron/bank-expiry","schedule":"* * * * *"}] + .crons)') <(git show "$bank_scope:vercel.json" | jq -S .)
+            echo "Verified bank checkout, SQL, expiry schedule and branch Preview isolation."
+            exit 0
           elif [ "$HEAD_REF" = "codex/edu50-reader-1223" ]; then
             # N6 5.0 reader and regression test, pinned to the current base.
             expected_main=1252dcb266b30fa673116ac06ae372c8a6edf105
