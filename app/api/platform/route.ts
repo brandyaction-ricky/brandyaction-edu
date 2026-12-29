@@ -1,3 +1,5 @@
+import { validateBank } from '@/lib/bank-deposit';
+import { attachBankDetails } from '@/lib/bank-deposit-server';
 import { questionLearningContexts } from '@/lib/question-learning-context-server';
 import { memberDirectoryScope } from '@/lib/member-directory';
 import { questionDeletionReady } from '@/lib/question-deletion-server';
@@ -73,6 +75,13 @@ export async function GET(request: Request) {
             const publicFilter = (params.get('filter') || '').slice(0, 80);
             const snapshot = await getPublicPlatformData(view as PublicView, slug, cohortId, publicPage, publicQuery, publicFilter);
             const data = { ...snapshot.data };
+            if (view==='checkout' && user) {
+                const existing=await createAdminClient().from('orders').select('id,order_items!inner(cohort_id)')
+                    .eq('user_id',user.id).eq('order_items.cohort_id',cohortId).eq('status','pending')
+                    .like('order_number','BAE-BANK-%').gt('expires_at',new Date().toISOString()).limit(1);
+                if(existing.error)throw existing.error;
+                data.pending_deposit=(existing.data||[]).map(row=>({id:row.id,cohort_id:cohortId}));
+            }
             if (view === 'home' && data.site_banners) {
                 const now = Date.now();
                 data.site_banners = data.site_banners.filter(banner => (!banner.starts_at || Date.parse(String(banner.starts_at)) <= now) && (!banner.ends_at || Date.parse(String(banner.ends_at)) > now)
@@ -278,18 +287,19 @@ export async function GET(request: Request) {
                 }
                 if (adminMode && sectionKey === 'orders' && table === 'orders') {
                     const scope = parseOrderListScope(params);
-                    const [result, all, failed, refund, access] = await Promise.all([
+                    const [result, all, failed, refund, access, bank, evidence] = await Promise.all([
                         adminOrderQuery(db, scope).order('created_at', { ascending: false }).order('id').range((page - 1) * pageSize, page * pageSize - 1),
-                        ...['all', 'failed', 'refund', 'access'].map(quick => adminOrderQuery(db, scope, quick, true)),
+                        ...['all', 'failed', 'refund', 'access', 'bank', 'evidence'].map(quick => adminOrderQuery(db, scope, quick, true)),
                     ]);
-                    for (const item of [result, all, failed, refund, access]) if (item.error) throw item.error;
+                    for (const item of [result, all, failed, refund, access, bank, evidence]) if (item.error) throw item.error;
                     data.orders = ((result.data || []) as unknown as Row[]).map(row => {
                         const member = Array.isArray(row.analytics_member) ? row.analytics_member[0] : row.analytics_member;
                         const clean: Row = { ...row, analytics_exclusion: orderExclusionLabel(row, member as Row | null) };
                         for (const key of ['course_items', 'search_items', 'refund_payments', 'active_items', 'analytics_member']) delete clean[key];
                         return clean;
                     });
-                    data.order_filter_counts = [{ id: 'order-filter-counts', all: all.count || 0, failed: failed.count || 0, refund: refund.count || 0, access: access.count || 0 }];
+                    await attachBankDetails(db,data.orders);
+                    data.order_filter_counts = [{ id: 'order-filter-counts', bank: bank.count || 0, evidence: evidence.count || 0, all: all.count || 0, failed: failed.count || 0, refund: refund.count || 0, access: access.count || 0 }];
                     pagination = { page, pageSize, total: result.count || 0 };
                     return;
                 }
@@ -1136,6 +1146,17 @@ export async function POST(request: Request) {
             if (r.error) throw r.error;
             return reply({ ok: true });
         }
+        if (action === 'bank-manage') {
+            if (!await getOperatorUser('orders',user) || (body.operation==='refund' && user.role!=='admin')) fail('주문 처리 권한이 필요합니다.',403);
+            if (!uid(body.orderId) || !['confirm','cancel','issue','refund'].includes(String(body.operation))) fail('처리할 주문을 확인해 주세요.');
+            const refund=body.operation==='refund';
+            if ((refund || body.operation==='confirm') && (!Number.isSafeInteger(body.amount)||Number(body.amount)<=0)) fail('처리할 금액을 확인해 주세요.');
+            if (refund && (!Number.isSafeInteger(body.expected)||!/^\d{4}-\d{2}-\d{2}$/.test(String(body.date)))) fail('환불 금액과 날짜를 확인해 주세요.');
+            const r=await db.rpc('edu_bank_manage',{p_actor:user.id,p_order:body.orderId,p_action:body.operation,
+                p_amount:refund||body.operation==='confirm'?body.amount:null,p_date:refund?body.date:null,p_expected:refund?body.expected:null});
+            if(r.error) fail(refund?'주문 내역을 새로고침하고 환불 가능 금액과 실제 이체일을 확인해 주세요.':'입금 기한이나 주문 상태가 변경됐습니다. 새로고침 후 다시 확인해 주세요.',409);
+            return reply({ok:true});
+        }
         if (action === 'order') {
             if (!uid(body.cohortId) || body.agreed !== true) fail('상품과 필수 동의를 확인해 주세요.');
             const offer = await db.from('cohorts').select('*,courses!inner(*)').eq('id', body.cohortId).single();
@@ -1157,7 +1178,9 @@ export async function POST(request: Request) {
             }
             if (!phone || !String(body.name || '').trim()) fail('신청자 이름과 연락처를 확인해 주세요.');
             if (body.couponId) fail('쿠폰 코드를 입력해 주세요.');
-            const r = await db.rpc('edu_checkout_with_source', {
+            const bank=body.bank===undefined ? null : validateBank(body.bank).bank;
+            if (body.bank!==undefined && (!bank || !Number.isSafeInteger(body.amount) || Number(body.amount)<=0)) fail('입금자명과 증빙서류 정보를 확인해 주세요.');
+            const args = {
                 p_user_id: user.id,
                 p_cohort_id: body.cohortId,
                 p_customer_name: String(body.name).trim(),
@@ -1168,13 +1191,18 @@ export async function POST(request: Request) {
                 p_refund_policy_version: POLICY_VERSION,
                 p_code: String(body.coupon || '').trim().toUpperCase(),
                 p_entry_src: typeof body.entrySource === 'string' && ['paid','organic','alumni','youtube'].includes(body.entrySource) ? body.entrySource : null,
-            });
+            };
+            const r = bank ? await db.rpc('edu_bank_checkout',{...args,p_bank:bank,p_amount:body.amount}) : await db.rpc('edu_checkout_with_source', args);
             if (r.error) {
                 const msg = r.error.message;
+                if(msg.includes('BANK_ALREADY_PENDING')) fail('이미 신청한 무통장입금 주문이 있습니다. 마이페이지의 신청·주문 내역을 확인해 주세요.',409);
+                if(msg.includes('CARD_ALREADY_PENDING')) fail('기존 결제창의 주문이 대기 중입니다. 기존 결제를 마치거나 주문 후 30분이 지나면 다시 신청해 주세요.',409);
+                if(msg.includes('BANK_AMOUNT_CHANGED')) fail('입금 금액이 변경됐습니다. 새로고침 후 다시 확인해 주세요.',409);
                 if (msg.includes('COUPON_')) fail(couponError(msg), 409);
                 fail(msg.includes('ALREADY_ENROLLED') ? '이미 신청한 클래스입니다.' : msg.includes('RECRUIT') ? '현재 모집 중인 클래스가 아닙니다.' : msg.includes('CAPACITY') ? '모집 정원이 마감되었습니다.' : '주문을 만들지 못했습니다. 상품 모집 설정을 확인해 주세요.', 409);
             }
             const result = r.data as Record<string, unknown>;
+            if (result.bank === true) return reply(result);
             if (result.free === true && Number(result.totalAmount) === 0) return reply(result);
             if (!process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY) fail('결제 서비스 연결을 확인하고 있습니다.', 503);
             return reply(result);

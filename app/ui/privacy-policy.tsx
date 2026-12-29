@@ -20,6 +20,10 @@ export function PrivacyPolicy({ version }: { version?: string }) {
     </aside>
     <AdPreferences/>
     <div className="privacy-policy-copy">
+      {!version && <section className="reading-copy privacy-policy-section" aria-labelledby="bank-privacy-title">
+        <h2 id="bank-privacy-title">무통장입금과 증빙서류 신청</h2>
+        <p>무통장입금 주문은 입금 확인을 위해 입금자명을 수집합니다. 현금영수증 신청 시 용도에 따라 휴대폰 번호 또는 사업자등록번호를, 세금계산서 신청 시 사업자등록번호, 상호, 대표자명, 담당자 이름과 연락처, 발급받을 이메일을 수집합니다. 신청 정보는 입금 확인과 증빙 발급을 위해 주문에 연결해 보관하며 본인과 주문 관리 권한이 있는 담당자만 조회할 수 있습니다.</p>
+      </section>}
       {!version && <section className="reading-copy privacy-policy-section" aria-labelledby="moonshot-industry-title">
         <h2 id="moonshot-industry-title">문샷 수강생 업종</h2>
         <p>문샷 수업 준비와 기수별 업종 현황 파악을 위해 업종과 세부 업종을 수강 계정에 연결해 저장합니다. 마이페이지의 시작 안내에서 수정할 수 있습니다.</p>
