@@ -6,6 +6,7 @@
       "codex/n6-54-reader-1228": false,
       "codex/edu-curriculum-confirm-1225": false,
       "codex/edu-journey-1225": false,
+      "codex/edu-bank-1229": false,
       "codex/edu50-reader-1223": false,
       "codex/edu-feedback-status-1223": false,
       "codex/edu-feedback-replays-1222": false,
@@ -166,6 +167,7 @@
     "icn1"
   ],
   "crons": [
+    { "path": "/api/cron/bank-expiry", "schedule": "* * * * *" },
     {
       "path": "/api/cron/member-erasure",
       "schedule": "*/5 * * * *"

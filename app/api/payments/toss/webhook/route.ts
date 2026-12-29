@@ -103,6 +103,7 @@ async function queryPayment(type: string, hint: JsonObject, secret: string) {
 
 function verifiedIdentity(type: string, hint: JsonObject, payment: JsonObject) {
   if (!nonEmpty(payment.paymentKey, 200) || !nonEmpty(payment.orderId, 64) || !nonEmpty(payment.status, 40)) return false;
+  if (String(payment.orderId).startsWith('BAE-BANK-')) return false;
   if (type === 'PAYMENT_STATUS_CHANGED' && payment.paymentKey !== hint.paymentKey) return false;
   if (type === 'DEPOSIT_CALLBACK' && payment.orderId !== hint.orderId) return false;
   return Number.isSafeInteger(payment.totalAmount) && Number(payment.totalAmount) >= 0 && payment.currency === 'KRW';

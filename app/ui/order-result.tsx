@@ -9,6 +9,7 @@ import { money, labels, type Row } from "@/lib/platform";
 import type { CompletionGuideSettings } from "@/lib/purchase-onboarding";
 import { PurchaseCompletionGuide } from "./purchase-completion-guide";
 import "./order-result.css";
+import { BankSummary, WaitingDeposit } from "./bank-deposit";
 
 type VirtualAccount = {
   accountNumber: string | null;
@@ -95,6 +96,7 @@ export function OrderResult({
     const timer = setTimeout(() => void confirm(), 0);
     return () => clearTimeout(timer);
   }, [confirm]);
+  if (order?.bank && order.status!=='paid') return <WaitingDeposit order={order} title={String(data.order_items?.find(i=>i.order_id===order.id)?.item_name||'')}/>;
   const title = complete
     ? order?.total_amount === 0
       ? "무료 클래스 신청이 완료되었습니다."
@@ -169,6 +171,7 @@ export function OrderResult({
               </p>
             </div>
           </div>
+          {!!order?.bank && <BankSummary order={order}/>}
           {order && (
             <dl className="info-lines order-complete-details">
               <div>

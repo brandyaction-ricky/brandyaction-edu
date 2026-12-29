@@ -7,8 +7,10 @@ test('manual deposit stays available with the widget and copying the account nev
   let orders = 0;
   await page.route('**/fixture/order', async route => { orders++; await route.fulfill({json:{error:'No order expected'}}); });
   await page.goto('/coupon-checkout-test?cohort='+cohort);
-  await expect(page.getByRole('heading',{name:'계좌이체로 수강하시려면',exact:true})).toBeVisible();
-  await expect(page.getByRole('link',{name:'입금 후 카카오톡 채널 문의'})).toHaveAttribute('href','http://pf.kakao.com/_ydxjhxj/chat');
+  await page.getByRole('radio',{name:'무통장입금'}).check();
+  await expect(page.getByRole('heading',{name:'무통장입금 정보',exact:true})).toBeVisible();
+  await expect(page.getByText('테스트 결제수단')).toBeHidden();
+  await expect(page.getByRole('link',{name:'입금 후 카카오톡 채널 문의'})).toHaveCount(0);
   await page.getByRole('button',{name:'계좌번호 복사',exact:true}).click();
   await expect(page.getByRole('status')).toHaveText('계좌번호를 복사했습니다.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('954201-00-094916');
