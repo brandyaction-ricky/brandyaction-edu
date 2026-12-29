@@ -308,6 +308,7 @@ test('5.4 drawer opens, closes in place and takes the reader to the selected cha
  await page.getByRole('button',{name:'보고서 열기',exact:true}).click();
  const frame=page.frameLocator('iframe[title="나의 N6 정밀 보고서"]');
  const open=frame.locator('.v-mobile-toc'), drawer=frame.locator('#toc-drawer');
+ await expect(frame.locator('.myin-next')).toHaveCount(1);
  await expect(open).toHaveAttribute('href','about:srcdoc#toc-drawer');
  await expect(frame.locator('.topbar-links')).toBeHidden();
  expect(await frame.locator('head').evaluate(head=>head.textContent?.includes('.spec-body:not(:has(.slider))'))).toBe(false);
@@ -328,6 +329,8 @@ test('5.4 drawer opens, closes in place and takes the reader to the selected cha
  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('myin_reader_last:n6-reader-test-54'))).toBe('c2');
  await page.getByRole('button',{name:'보고서 닫기'}).click();
  await page.getByRole('button',{name:'보고서 열기',exact:true}).click();
+ await expect(frame.locator('.myin-next')).toHaveCount(1);
+ await expect(frame.locator('#myin-resume')).toHaveCount(1);
  await frame.getByRole('link',{name:'이어 읽기'}).click();
  await expect.poll(position).toBeLessThan(110);
  await expect(frame.getByRole('heading',{name:'두 번째 장 본문'})).toBeInViewport();
