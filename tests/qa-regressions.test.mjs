@@ -11,6 +11,8 @@ function load(path, dependencies = {}) {
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
   new Function('exports', 'require', compiled)(exports, name => {
+    if (name === 'next/server') return dependencies[name] || { after: () => assert.fail('unexpected background job') };
+    if (name === '@/lib/bank-evidence-notice') return dependencies[name] || load('lib/bank-evidence-notice.ts');
     if (name === '@/lib/bank-deposit') return load('lib/bank-deposit.ts');
     if (name === '@/lib/bank-deposit-server') return load('lib/bank-deposit-server.ts');
     if (name === '@/lib/question-learning-context-server') return questionContexts; if (name === '@/lib/question-deletion-server') return { questionDeletionReady: async () => false }; if (name === '@/lib/cohort-curriculum-server') return { isLessonVisibleToCohort: async () => true }; if (name === '@/lib/cohort-curriculum-visibility') return { cohortLessonVisible: () => true, cohortWeekVisible: () => true }; if (name === '@/lib/alumni-access-server') return { assertParticipationOpen: async () => {} }; if (name === '@/lib/admin-order-list') return load('lib/admin-order-list.ts'); if (name === '@/lib/crm-purchase-contact') return load('lib/crm-purchase-contact.ts'); if (name === '@/lib/coupon-rules') return load('lib/coupon-rules.ts'); if (name === '@/lib/product-visibility') return productVisibility; if (name === '@/lib/member-directory') return load('lib/member-directory.ts'); if (name === '@/lib/submission-review') return submissionReview; if (name === '@/lib/public-platform-data') return { getPublicPlatformData: async () => ({ data: {}, pagination: null }), getPublicSupport: async () => ({}) }; if (name === '@/lib/public-platform-plan') return { PUBLIC_CACHE_TAG: 'test' }; if (name === '@/lib/member-platform-data') return { readMemberPlatformData: async () => ({}) }; if (name === 'next/cache') return { revalidateTag: () => {} }; if (!(name in dependencies)) throw Error(name); return dependencies[name]; });
@@ -102,8 +104,9 @@ test('F-15 image validation rejects text, traversal and script URLs', () => {
   for (const value of ['edu/test.png', 'site/banners/test.webp', 'https://cdn.example/image']) assert.equal(rules.validImage(value), true);
 });
 
-function handler(user, database) {
+function handler(user, database, overrides = {}) {
   return load('app/api/platform/route.ts', {
+    ...overrides,
     '@/lib/server-auth': { getAuthenticatedUser: async () => user },
     '@/lib/supabase/admin': { createAdminClient: () => database },
     '@/lib/supabase/server': { createClient: async () => database },
@@ -219,7 +222,18 @@ test('bank API validates evidence, drops hidden fields and binds the operation t
   assert.equal(calls[0].name,'edu_bank_checkout');
   assert.equal(calls[0].args.p_user_id,member.id);
   assert.deepEqual(calls[0].args.p_bank.evidence,{phone:'01000000000'});
-  assert.equal((await handler(admin,db).POST(request({...confirm,actor:member.id}))).status,200);
+  const deferred = [], notified = [];
+  const operator = handler(admin,db,{
+    'next/server': {after: fn => deferred.push(fn)},
+    '@/lib/bank-evidence-notice': {notifyBankEvidence: (client,id) => { assert.equal(client,db); notified.push(id); }},
+  });
+  assert.equal((await operator.POST(request({...confirm,actor:member.id}))).status,200);
+  assert.equal(deferred.length,1);
+  assert.deepEqual(notified,[]);
+  await deferred[0]();
+  assert.deepEqual(notified,[orderId]);
+  assert.equal((await operator.POST(request({...confirm,operation:'issue'}))).status,200);
+  assert.equal(deferred.length,1);
   assert.equal(calls[1].name,'edu_bank_manage');
   assert.equal(calls[1].args.p_actor,admin.id);
 });

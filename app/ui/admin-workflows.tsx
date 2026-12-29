@@ -1977,7 +1977,11 @@ function OrdersPanel({
   orderScope = emptyOrderListScope, onOrderScopeChange, onOrderChanged, canCancelZeroOrder,
 }: Props) {
   const entrySourceLabels: Record<string, string> = { paid: '광고', organic: '오가닉', alumni: '기존 수강생', youtube: '유튜브' };
-  const [opened, setOpened] = useState("");
+  const [opened, setOpened] = useState(orderScope.order || "");
+  function closeOrder() {
+    setOpened("");
+    if (orderScope.order) onOrderScopeChange?.(emptyOrderListScope);
+  }
   const [query, setQuery] = useState(orderScope.q);
   const { status, quick: quickStatus, course } = orderScope;
   const [from, setFrom] = useState(orderScope.from);
@@ -2143,7 +2147,7 @@ function OrdersPanel({
         {loading && <div className="pad"><AdminLoadingState title="주문 내역을 불러오는 중입니다." description="결제·환불·수강권 연결 상태를 함께 확인하고 있습니다."/></div>}
         <div className="table-foot"><span>검색 결과 {pagination?.total ?? orders.length}건 중 {orders.length}건 표시 · 한 페이지 최대 100건</span><span>정산·회계 매출은 결제액과 별도</span></div>
       </section>
-      {selectedOrder && <AdminDrawer title="주문 상세" onClose={() => setOpened("")} size="large" className="order-detail-drawer">
+      {selectedOrder && <AdminDrawer title="주문 상세" onClose={closeOrder} size="large" className="order-detail-drawer">
             <AdminDialogBody>
               <h3 className="order-detail-number">{t(selectedOrder, "order_number")}</h3>
               <p className="meta mt8">{timeLabel(selectedOrder.created_at)} · {t(selectedOrder, "customer_name") || "이름 미등록"}</p>
@@ -2199,7 +2203,7 @@ function OrdersPanel({
             </AdminDialogBody>
             <AdminDialogFooter>
               {selectedPayments.map(payment => safeUrl(payment.receipt_url) ? <AdminLinkButton href={safeUrl(payment.receipt_url)} target="_blank" rel="noreferrer" key={payment.id}>영수증</AdminLinkButton> : null)}
-              <AdminButton variant="outline" onClick={() => setOpened("")}>닫기</AdminButton>
+              <AdminButton variant="outline" onClick={closeOrder}>닫기</AdminButton>
             </AdminDialogFooter>
       </AdminDrawer>}
       {pagination && pagination.total > pagination.pageSize && (

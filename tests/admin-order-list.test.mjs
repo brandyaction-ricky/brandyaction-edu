@@ -134,3 +134,10 @@ test('bank filters apply to counts and rows without selecting personal evidence 
     assert.equal(evidence.get('proof.kind'), 'neq.none');
   }
 });
+
+test('accounting links select exactly one UUID before pagination', () => {
+  const id = '98765432-1000-4000-8000-123456789abc';
+  const scope = parseOrderListScope(new URLSearchParams({ order: id }));
+  assert.equal(adminOrderQuery(db, scope).url.searchParams.get('id'), 'eq.' + id);
+  assert.throws(() => parseOrderListScope(new URLSearchParams({order: 'or(id.is.not.null)'})), {status:400});
+});
