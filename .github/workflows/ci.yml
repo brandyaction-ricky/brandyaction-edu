@@ -36,21 +36,24 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-live-7-1231" ]; then
-            # Pin this review to the January applicant page and its deletion schedule.
+          if [ "$HEAD_REF" = "codex/n6-54-reader-1228" ]; then
             expected_main=5d1bb162c50138f76d0e7e54949b2b5e00736963
-            applicant_patch=ac8e070bc4a99eb7a4801e34d0efdc5e95a43805
+            previous_reader=53d1776a6c9062b6eab1149816a73e99ad7726a4
+            integrated=26e500b63880d12257feb83bfef79ae14c89aa76
+            reader_patch=e447a6dc1c22d261f95ee0f4a171d9d0c1a03a38
             jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
             test "$(git rev-parse HEAD^1)" = "$expected_main"
-            test "$(git show -s --format=%P HEAD^2)" = "$applicant_patch"
-            test "$(git show -s --format=%P "$applicant_patch")" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$reader_patch"
+            test "$(git show -s --format=%P "$reader_patch")" = "$integrated"
+            test "$(git show -s --format=%P "$integrated")" = "$previous_reader $expected_main"
+            test "$(git diff --name-only "$reader_patch" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$integrated" "$reader_patch")" = "$(printf '%s\n' app/ui/final/diagnosis-report-reader.tsx tests/browser/diagnosis-report.spec.ts)"
             git diff --exit-code HEAD^2 HEAD
-            test "$(git diff --name-only "$applicant_patch" HEAD)" = ".github/workflows/ci.yml"
-            test "$(git diff --name-only "$expected_main" "$applicant_patch" | sha256sum | cut -d ' ' -f 1)" = "e8f85f9eda63e2fc45db87c4356c7c729ad7e71509fcc3868887a722fa87f489"
-            git diff --exit-code "$expected_main" "$applicant_patch" -- supabase .github
-            diff -u <(git show "$expected_main:vercel.json" | jq -S --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] = false | (.crons[] | select(.path == "/api/cron/moonshot-live-reminder") | .schedule) = "0,5,15,30 15 19 1 *"') <(git show "$applicant_patch:vercel.json" | jq -S .)
-            echo "Verified applicant page, manual reminder retention schedule and preview isolation."
-            exit 0
+            test "$(git diff --name-only "$expected_main" HEAD)" = "$(printf '%s\n' .github/workflows/ci.yml app/ui/final/diagnosis-report-reader.tsx lib/precisionReaderAssist.ts tests/browser/diagnosis-report.spec.ts vercel.json)"
+            git diff --exit-code "$previous_reader" "$integrated" -- app/ui/final/diagnosis-report-reader.tsx lib/precisionReaderAssist.ts tests/browser/diagnosis-report.spec.ts
+            git show HEAD:vercel.json | jq -e --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] == false' >/dev/null
+            diff -u <(git show "$expected_main:vercel.json" | jq -S .) <(git show HEAD:vercel.json | jq -S --arg branch "$HEAD_REF" 'del(.git.deploymentEnabled[$branch])')
+            echo "Verified the approved N6 5.4 reader and regression test against the latest main."
           elif [ "$HEAD_REF" = "codex/edu-curriculum-confirm-1225" ]; then
             # Review only this UI changeset and the matching Preview isolation.
             expected_main=499c7a288418334255c342651835d66bdd054a70

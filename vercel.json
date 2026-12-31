@@ -4,6 +4,7 @@
   "git": {
     "deploymentEnabled": {
       "codex/edu-live-7-1231": false,
+      "codex/n6-54-reader-1228": false,
       "codex/edu-curriculum-confirm-1225": false,
       "codex/edu-journey-1225": false,
       "codex/edu-bank-1229": false,
