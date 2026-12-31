@@ -1,7 +1,7 @@
 import {readSpaceJson} from '@/features/campus/space/body';
 import {arrivalLiveReminderConsentVersion} from '@/features/campus/arrival/live-reminder-consent';
 import {
-  arrivalLiveReminderEnabled, arrivalLiveReminderOpen, normalizeArrivalReminderPhone, registerArrivalLiveReminder,
+  arrivalLiveReminderEnabled, arrivalLiveReminderOpen, arrivalLiveReminderReady, normalizeArrivalReminderPhone, registerArrivalLiveReminder,
 } from '@/features/campus/arrival/live-reminder-server';
 
 function reply(data: {registered:true} | {error:string}, status = 200) {
@@ -24,6 +24,9 @@ export async function POST(request: Request) {
   if (!phone || body.consent !== true) return reply({error:'invalid'}, 400);
   if (body.consentVersion !== arrivalLiveReminderConsentVersion) return reply({error:'refresh'}, 409);
   if (Object.keys(body).length !== 3) return reply({error:'invalid'}, 400);
+  // Never collect production numbers if the agreed purge cannot run. Recheck after reading the body.
+  if (!arrivalLiveReminderReady()) return reply({error:'unavailable'}, 503);
+  if (!arrivalLiveReminderOpen()) return reply({error:'closed'}, 410);
   try {
     await registerArrivalLiveReminder(phone);
     return reply({registered:true});

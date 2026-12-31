@@ -1,20 +1,13 @@
-import {arrivalLiveEvent, DEFAULT_ARRIVAL} from '@/features/campus/arrival/config';
-import {arrivalPublicationEnabled, arrivalRequiresPublication} from '@/features/campus/arrival/preview-gate';
-import {calendarIcs} from '@/features/campus/arrival/model';
-import {readPublishedArrival} from '@/features/campus/arrival/publication-server';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
 
-export const dynamic = 'force-dynamic';
+export const dynamic = 'force-static';
 
 export async function GET() {
-  const publication = arrivalPublicationEnabled(process.env) ? await readPublishedArrival() : null;
-  if (!publication && arrivalRequiresPublication(process.env)) return new Response(null, {status: 404});
-  const event = arrivalLiveEvent(publication?.config ?? DEFAULT_ARRIVAL);
-  const file = calendarIcs(event);
-  if (!file) return new Response(null, {status: 404});
-  return new Response(file, {headers: {
+  const calendar = await readFile(join(process.cwd(), 'app/experience/moonshot/live-0119.ics'), 'utf8');
+  return new Response(calendar.replace(/\r?\n/g, '\r\n'), {headers: {
     'Content-Type': 'text/calendar; charset=utf-8',
-    'Content-Disposition': `inline; filename="${event.id}.ics"`,
-    'Cache-Control': 'private, no-store',
+    'Content-Disposition': 'inline; filename="live-0119.ics"',
     'X-Robots-Tag': 'noindex',
   }});
 }

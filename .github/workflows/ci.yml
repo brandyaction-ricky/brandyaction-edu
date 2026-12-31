@@ -36,7 +36,29 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/n6-54-reader-1228" ]; then
+          if [ "$HEAD_REF" = "codex/edu-live-7-1231" ]; then
+            # Pin this review to the January applicant page, deletion schedule and scoped export.
+            expected_main=49365d0c4ab1de59581fe729137128e700cd78e2
+            applicant_patch=557cecb2667e7465ffa611b60524c0d8001b3fae
+            applicant_review=8b9a68ecfdb7fa8c247830459871af9e63626392
+            excel_patch=32960590501ebc65e55be2447c09babed3f9f887
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$excel_patch"
+            test "$(git show -s --format=%P "$excel_patch")" = "$applicant_review"
+            test "$(git show -s --format=%P "$applicant_review")" = "$applicant_patch"
+            test "$(git show -s --format=%P "$applicant_patch")" = "a6a89f26a58e59d4680fd1e36f5ef78028c3ce47 $expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$excel_patch" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$applicant_patch" "$applicant_review")" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$applicant_review" "$excel_patch" | sha256sum | cut -d ' ' -f 1)" = "3a7c98b075c02111cb370048ab9336b10091f35bf1cb40f860bd0df9ccfcbb9a"
+            git diff --exit-code "$applicant_review" "$excel_patch" -- supabase .github vercel.json
+            test "$(git diff --name-only "$expected_main" "$applicant_patch" | sha256sum | cut -d ' ' -f 1)" = "e8f85f9eda63e2fc45db87c4356c7c729ad7e71509fcc3868887a722fa87f489"
+            git diff --exit-code "$expected_main" "$applicant_patch" -- supabase .github
+            diff -u <(git show "$expected_main:vercel.json" | jq -S --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] = false | (.crons[] | select(.path == "/api/cron/moonshot-live-reminder") | .schedule) = "0,5,15,30 15 19 1 *"') <(git show "$applicant_patch:vercel.json" | jq -S .)
+            echo "Verified applicant page, recipient export, retention schedule and preview isolation."
+            exit 0
+          elif [ "$HEAD_REF" = "codex/n6-54-reader-1228" ]; then
             expected_main=5d1bb162c50138f76d0e7e54949b2b5e00736963
             previous_reader=53d1776a6c9062b6eab1149816a73e99ad7726a4
             integrated=26e500b63880d12257feb83bfef79ae14c89aa76

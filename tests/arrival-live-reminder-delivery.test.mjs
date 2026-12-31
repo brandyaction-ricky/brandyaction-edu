@@ -5,12 +5,14 @@ import test from 'node:test';
 import {PGlite} from '@electric-sql/pglite';
 import ts from 'typescript';
 
-const event = 'moonshot-live-20261207';
-const startsAt = '2026-12-07T12:00:00Z';
-const proposedSendAt = '2026-12-07T11:30:00Z';
-const purgeAt = '2026-12-10T23:59:00+09:00';
+import * as consent from '../features/campus/arrival/live-reminder-consent.ts';
+
+const event = 'moonshot-live-20270119';
+const startsAt = '2027-01-19T12:00:00Z';
+const proposedSendAt = '2027-01-19T11:00:00Z';
+const purgeAt = '2027-01-20T00:00:00+09:00';
 const message = '검수 메시지';
-const consentVersion = 2;
+const consentVersion = 3;
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const sql = name => read(`supabase/migrations/${name}.sql`);
 const phone = n => '0100000' + n.toString().padStart(4, '0');
@@ -24,7 +26,7 @@ test('deployed intake stays compatible, and claims, receipt and purge stay event
   await db.exec('create role anon; create role authenticated; create role service_role bypassrls;');
   await db.exec(oldMigration);
   await db.exec('set role service_role');
-  const intake = (id, number, version = 1, cutoff = '2026-12-07T11:59:58Z') => db.query(
+  const intake = (id, number, version = 1, cutoff = '2027-01-19T11:59:58Z') => db.query(
     'insert into edu_campus_arrival_live_reminders (event_id,phone,consent_version,consented_at) values ($1,$2,$3,$4) on conflict (event_id,phone) do nothing',
     [id, number, version, cutoff],
   );
@@ -56,11 +58,11 @@ test('deployed intake stays compatible, and claims, receipt and purge stay event
   await refresh();
   assert.deepEqual((await db.query('select consented_at from edu_campus_arrival_live_reminders where phone=$1',[phone(1)])).rows[0].consented_at, firstRenewal);
   // The synthetic campaign window is fixed even when run after the real event.
-  await db.query('update edu_campus_arrival_live_reminders set consented_at=$1 where phone=$2', ['2026-12-07T11:59:58Z', phone(1)]);
+  await db.query('update edu_campus_arrival_live_reminders set consented_at=$1 where phone=$2', ['2027-01-19T11:59:58Z', phone(1)]);
   const id = randomUUID();
   assert.deepEqual((await claim(1, id)).rows, [{phone: phone(1)}]);
   assert.equal((await claim(1)).rows.length, 0);
-  await intake(event, phone(5), consentVersion, '2026-12-07T11:59:59Z'); // follows first claim
+  await intake(event, phone(5), consentVersion, '2027-01-19T11:59:59Z'); // follows first claim
   assert.deepEqual((await claim(10)).rows, [{phone: phone(5)}]);
   await db.query(`update edu_campus_arrival_reminder_batches set status='accepted', provider_group_id=$2,
     accepted_count=1 where id=$1`, [id, providerGroup(1)]);
@@ -91,7 +93,7 @@ function load(path, modules, env, fetch) {
   return exports;
 }
 
-function harness({recipientCount = 0, outcome = 'accepted', env = {}, publicationStarts = startsAt} = {}) {
+function harness({automaticDelivery = true, recipientCount = 0, outcome = 'accepted', env = {}, publicationStarts = startsAt} = {}) {
   const queued = Array.from({length: recipientCount}, (_, index) => ({phone: phone(index)}));
   const posts = [], calls = [], batches = [];
   const config = {
@@ -100,11 +102,11 @@ function harness({recipientCount = 0, outcome = 'accepted', env = {}, publicatio
   };
   const modules = {
     'node:crypto': {createHmac, randomBytes, randomUUID},
-    './live-reminder-consent': {arrivalLiveReminderConsentVersion: consentVersion, arrivalLiveReminderRetentionAt: purgeAt},
+    './live-reminder-consent': consent,
     './live-reminder-server': {
       arrivalLiveReminderEvent: {id: event},
       arrivalLiveReminderProduction: () => env.production !== false,
-      liveReminderPreview: {liveStartsAt: startsAt, proposedSendAt, message},
+      liveReminderPreview: {automaticDelivery, liveStartsAt: startsAt, proposedSendAt, message},
     },
     './publication-server': {readPublishedArrival: async () => ({config: {startsAt: publicationStarts}})},
     '@/lib/crm-sms-settings': {loadSmsSettings: async () => ({transactionalEnabled: true, senderPhone: '0212345678'})},
@@ -201,7 +203,7 @@ test('calling before the window, with production mismatch or with sending paused
   const wrongDate = harness({recipientCount: 2, publicationStarts: '2026-12-08T12:00:00Z'});
   await assert.rejects(wrongDate.runArrivalLiveReminderDelivery(() => Date.parse(proposedSendAt)), /time mismatch/);
   assert.equal(wrongDate.posts.length, 0);
-  for (const invalidTime of ['', '2026-12-07T23:30:00+09:00', '2026-12-10T23:59:59+09:00', '2026-12-11T00:00:00+09:00']) {
+  for (const invalidTime of ['', '2027-01-19T23:30:00+09:00', '2026-12-10T23:59:59+09:00', '2026-12-11T00:00:00+09:00']) {
     const wrongDeadline = harness({env: {EDU_CAMPUS_ARRIVAL_REMINDER_PURGE_AT: invalidTime}});
     await assert.rejects(wrongDeadline.runArrivalLiveReminderDelivery(() => Date.parse(proposedSendAt)), /deletion time is not configured/);
     assert.equal(wrongDeadline.calls.length, 0);
@@ -212,17 +214,20 @@ test('calling before the window, with production mismatch or with sending paused
   const paused = harness({recipientCount: 2, env: {EDU_CAMPUS_ARRIVAL_REMINDER_SEND_ENABLED: 'false', SOLAPI_API_KEY: ''}});
   assert.deepEqual(await paused.runArrivalLiveReminderDelivery(() => Date.parse(proposedSendAt)), {state: 'waiting'});
   assert.deepEqual(await paused.runArrivalLiveReminderDelivery(() => Date.parse(purgeAt)), {state: 'purged', removed: 4, unclaimed: 0});
-  const followingYear = Date.parse('2027-12-07T12:00:00Z');
+  const followingYear = Date.parse('2028-01-19T12:00:00Z');
   assert.deepEqual(await paused.runArrivalLiveReminderDelivery(() => followingYear), {state: 'disabled'});
   assert.deepEqual(await paused.runArrivalLiveReminderDelivery(() => followingYear, true), {state: 'purged', removed: 4, unclaimed: 0});
   assert.equal(paused.posts.length, 0);
 });
 
-test('the second cron date only purges once the approved retention deadline arrives', async () => {
+test('manual campaign never dispatches even with old switches on, then purges at midnight KST', async () => {
   const cron = JSON.parse(read('vercel.json')).crons.find(job => job.path === '/api/cron/moonshot-live-reminder');
-  assert.equal(cron.schedule, '* 11-15 7,10 12 *');
-  const h = harness({recipientCount: 3});
-  for (const time of ['2026-12-08T01:00:00+09:00', '2026-12-10T20:00:00+09:00', '2026-12-10T23:58:59+09:00']) {
+  assert.equal(cron.schedule, '0,5,15,30 15 19 1 *');
+  const {liveReminderPreview} = load('features/campus/arrival/live-reminder-server.ts', {
+    './live-reminder-consent': consent, '@/lib/supabase/admin': {},
+  }, {}, undefined);
+  const h = harness({recipientCount: 3, automaticDelivery: liveReminderPreview.automaticDelivery});
+  for (const time of [proposedSendAt, startsAt, '2027-01-19T23:59:59+09:00']) {
     assert.deepEqual(await h.runArrivalLiveReminderDelivery(() => Date.parse(time)), {state: 'waiting'});
   }
   assert.equal(h.calls.length, 0);
