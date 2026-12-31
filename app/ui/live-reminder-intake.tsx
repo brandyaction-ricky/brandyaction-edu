@@ -10,6 +10,7 @@ import styles from './live-reminder-intake.module.css';
 type Reminder = { maskedPhone: string; consentedAt: string };
 type Intake = {
   count: number;
+  configured: boolean;
   latest: Reminder[];
   preview: typeof liveReminderPreview;
   delivery: Awaited<ReturnType<typeof readArrivalReminderDeliverySummary>>;
@@ -61,29 +62,20 @@ export function LiveReminderIntake() {
       <summary>문샷 무료 라이브 알림 신청 <span>{data ? `발송 대상 ${data.count.toLocaleString('ko-KR')}명` : '대상 확인 필요'}</span></summary>
       <div className="pad">
         <div className={styles.header}>
-          <h2>12월 7일 라이브 안내 문자</h2>
-          {delivery?.windowClosed
-            ? <AdminStatusBadge status="completed" label="발송 시간 종료" />
-            : delivery?.enabled
-              ? <AdminStatusBadge status="scheduled" label="자동 발송 켜짐" />
-              : <AdminStatusBadge status="paused" label="발송 꺼짐" />}
+          <h2>1월 19일 라이브 안내 문자</h2>
+          <AdminStatusBadge status="paused" label="솔라피에서 직접 발송" />
           <AdminButton type="button" variant="outline" size="sm" loading={loading} onClick={reload}>새로 불러오기</AdminButton>
         </div>
         {data ? <>
+          {!data.configured && <AdminInlineError>번호 파기 일정이 설정되지 않아 신청을 받지 않고 있습니다. 운영 설정을 확인해 주세요.</AdminInlineError>}
           <dl className={styles.schedule}>
-            <div><dt>발송 시작{delivery?.enabled ? '' : ' · 검수안'}</dt><dd><time dateTime={data.preview.proposedSendAt}>{kstLabel(data.preview.proposedSendAt)}</time></dd></div>
-            <div><dt>라이브 시작</dt><dd><time dateTime={data.preview.liveStartsAt}>{kstLabel(data.preview.liveStartsAt)}</time></dd></div>
+            <div><dt>첫 번째 안내 · 시작 1시간 전</dt><dd><time dateTime={data.preview.proposedSendAt}>{kstLabel(data.preview.proposedSendAt)}</time></dd></div>
+            <div><dt>두 번째 안내 · 라이브 시작</dt><dd><time dateTime={data.preview.liveStartsAt}>{kstLabel(data.preview.liveStartsAt)}</time></dd></div>
             {delivery && <div><dt>휴대폰 번호 파기{delivery.cleanup ? ' 완료' : ' 예정'}</dt><dd><time dateTime={delivery.cleanup?.purged_at ?? delivery.purgeAt}>{kstLabel(delivery.cleanup?.purged_at ?? delivery.purgeAt)}</time></dd></div>}
           </dl>
-          <div className={styles.message}>
-            <h3>문자 내용 미리보기</h3>
-            <p>{data.preview.message}</p>
-          </div>
-          {delivery ? <p className="meta mt8 mb24" role="status">
-            발송 업체 접수 {delivery.accepted.toLocaleString('ko-KR')}건 · 전송 성공 {delivery.delivered.toLocaleString('ko-KR')}건 · 실패 {delivery.failed.toLocaleString('ko-KR')}건 · 결과 대기 {delivery.pending.toLocaleString('ko-KR')}건 · 결과 미확인 {delivery.unconfirmed.toLocaleString('ko-KR')}건 · 발송 시간 만료 {(delivery.skipped + (delivery.cleanup?.eligible_unsent_count ?? 0)).toLocaleString('ko-KR')}건
-          </p> : <p className="meta mt8 mb24">발송 시각과 문구를 확인할 수 있어요. 자동 발송은 꺼져 있습니다.</p>}
+          <p className="meta mt8 mb24">사이트에서는 문자를 보내지 않습니다. 발송 결과는 솔라피에서 확인해 주세요.</p>
           <h3>발송 대상</h3>
-          <p className="meta mt8 mb24">웰컴 라운지에서 문샷 라이브 안내 문자 수신에 동의한 번호만 포함됩니다. 같은 번호는 한 번만 집계하며 표에는 최근 50건까지 표시합니다.</p>
+          <p className="meta mt8 mb24">7기 신청자 페이지에서 문샷 라이브 안내 문자 수신에 동의한 번호만 포함됩니다. 같은 번호는 한 번만 집계하며 표에는 최근 50건까지 표시합니다.</p>
           <AdminDataTable label="라이브 안내 문자 발송 대상" sticky={false}>
             <thead><tr><th scope="col">휴대폰 번호</th><th scope="col">동의 시각</th></tr></thead>
             <tbody>

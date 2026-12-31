@@ -55,3 +55,23 @@ test('retention form scopes cohort and elapsed days, only offers Alimtalk and st
  expect(writes[0]).toMatchObject({triggerType:'learning_stalled',cohortId:'55555555-5555-4555-8555-555555555555',thresholdDays:5,templateId:'approved'});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+test('live reminder intake shows the two manual sends and keeps phone numbers masked', async ({page}) => {
+  let configured = true;
+  await page.route('**/api/admin/crm/live-reminders', route => route.fulfill({json:{
+    count:1, configured, latest:[{maskedPhone:'010-****-0042',consentedAt:'2027-01-10T02:00:00Z'}],
+    preview:{proposedSendAt:'2027-01-19T11:00:00Z',liveStartsAt:'2027-01-19T12:00:00Z',automaticDelivery:false},
+    delivery:configured ? {purgeAt:'2027-01-19T15:00:00Z', cleanup:null} : null,
+  }}));
+  await page.goto('/marketing-qa-test?section=campaigns');
+  const box = page.locator('#moonshot-live-reminder');
+  await box.locator('summary').click();
+  await expect(box).toContainText('솔라피에서 직접 발송');
+  await expect(box.locator('dt')).toHaveCount(3);
+  await expect(box.locator('tbody')).toContainText('010-****-0042');
+  await expect(box.locator('button')).toHaveCount(1);
+  expect(await box.evaluate(el => el.scrollWidth <= el.clientWidth+1)).toBe(true);
+  configured = false;
+  await box.getByRole('button',{name:'새로 불러오기'}).click();
+  await expect(box).toContainText('신청을 받지 않고 있습니다');
+});

@@ -1,52 +1,54 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import * as previewGate from '../features/campus/arrival/preview-gate.ts';
+import {join} from 'node:path';
 import ts from 'typescript';
 
-const pageSource = await readFile('app/experience/moonshot/page.tsx', 'utf8');
+const pageSource = await readFile('app/experience/moonshot/preview/page.tsx', 'utf8');
 const calendarSource = await readFile('app/experience/moonshot/live.ics/route.ts', 'utf8');
 const compileOptions = {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX};
-const defaultArrival = {title: '기본 체험', description: '무료 라이브 전에 체험해 보세요.', liveTitle: '문샷 무료 라이브', startsAt: '2026-12-07T12:00:00.000Z', endsAt: null, liveUrl: ''};
-
-function loadModule(source, mocks, env) {
+function loadModule(source, mocks) {
   const exports = {};
   const compiled = ts.transpileModule(source, {compilerOptions: compileOptions}).outputText;
   new Function('exports', 'require', 'process', compiled)(exports, name => {
     assert.ok(name in mocks, name);
     return mocks[name];
-  }, {env});
+  }, {cwd: process.cwd});
   return exports;
 }
 
-function fixture(env = {}) {
-  let allowed = false;
-  let reads = 0;
-  let authReads = 0;
-  let publicReads = 0;
-  let arrival = {...defaultArrival, title: '관리자 모집 초안', liveTitle: '아직 편집 중인 라이브'};
-  let published = null;
+const files = {'node:fs/promises': {readFile}, 'node:path': {join}};
+
+test('anonymous applicants see the approved page with no operator, member or publication reads', async () => {
+  const visitor = loadModule(await readFile('app/experience/moonshot/route.ts', 'utf8'), files);
+  const response = await visitor.GET();
+  assert.equal(response.headers.get('Content-Type'), 'text/html; charset=utf-8');
+  assert.match(response.headers.get('X-Robots-Tag'), /noindex/);
+  const html = await response.text();
+  assert.match(html, /<title>1월 19일 무료 라이브 신청자 전용/);
+  assert.match(html, /property="og:title" content="신청자 전용 무료 자료 3종"/);
+  assert.equal(html.match(/data-open="m[123]"/g).length, 3);
+  assert.equal(html.match(/data-open="pw"/g).length, 2);
+  assert.match(html, /data-endpoint="\/api\/campus\/arrival\/live-reminder" data-consent-version="3"/);
+  assert.match(html, /2027년 1월 20일 0시/);
+  assert.match(html, /dates=20270119T120000Z\/20270119T140000Z/);
+  assert.match(html, /href="\/experience\/moonshot\/live.ics"/);
+  const calendar = await loadModule(calendarSource, files).GET();
+  assert.equal(calendar.headers.get('Content-Type'), 'text/calendar; charset=utf-8');
+  assert.equal(calendar.headers.get('Content-Disposition'), 'inline; filename="live-0119.ics"');
+  const ics = await calendar.text();
+  assert.match(ics, /DTSTART:20270119T120000Z\r\nDTEND:20270119T140000Z\r\n/);
+  assert.match(ics, /TRIGGER:-PT30M/);
+});
+
+function fixture() {
+  let allowed = false, reads = 0, authReads = 0;
+  const arrival = {title: '관리자 모집 초안'};
   const jsx = (type, props) => ({type, props});
-  const mocks = {
-    '@/features/campus/arrival/preview-gate': previewGate,
-    react: {cache: handler => handler},
+  const page = loadModule(pageSource, {
     'react/jsx-runtime': {jsx, jsxs: jsx}, 'next/link': {default: 'link'},
     'next/navigation': {notFound: () => {throw Error('404');}},
-    '@/lib/edu-seo': {EDU_SITE_NAME: '브랜디에듀'},
-    '@/features/campus/arrival/config': {
-      DEFAULT_ARRIVAL: defaultArrival,
-      arrivalIntroDescription: config => config.description,
-      arrivalLiveEvent: config => ({id: 'moonshot-test', title: config.liveTitle}),
-    },
     '@/features/campus/arrival/experience': {ArrivalExperience: 'arrival'},
-    '@/features/campus/arrival/model': {
-      calendarIcs: event => `SUMMARY:${event.title}`,
-    },
-    '@/features/campus/arrival/live-reminder-server': {
-      arrivalLiveReminderEnabled: () => env.reminder === true,
-      arrivalLiveReminderOpen: () => true,
-    },
-    '@/features/campus/arrival/publication-server': {readPublishedArrival: async () => {publicReads++; return published;}},
     '@/lib/operator-permissions': {
       getOperatorUser: async scope => {assert.equal(scope, 'marketing'); authReads++; return allowed ? {id: 'operator'} : null;},
     },
@@ -57,43 +59,21 @@ function fixture(env = {}) {
       },
     },
     '@/features/campus/webinar/domain': {slugPattern: /^[a-z0-9][a-z0-9-]{2,59}$/, uuid: value => /^[a-f0-9-]{36}$/.test(value)},
-  };
-  const page = loadModule(pageSource, mocks, env);
-  const calendar = loadModule(calendarSource, mocks, env);
+  });
   return {
     render: query => page.default({searchParams: Promise.resolve(query)}),
-    metadata: query => page.generateMetadata({searchParams: Promise.resolve(query)}),
-    calendar: () => calendar.GET(),
+    metadata: page.metadata,
     allow: () => {allowed = true;},
     reads: () => reads,
-    publicReads: () => publicReads,
     authReads: () => authReads,
     draft: () => arrival,
-    saveDraft: next => {arrival = next;},
-    publishDraft: () => {published = {config: structuredClone(arrival)};},
   };
 }
 
-test('production stays closed until a reviewed snapshot is published, then serves it with phone reminders', async () => {
-  const f = fixture({VERCEL_ENV: 'production', NEXT_PUBLIC_APP_ENV: 'production', reminder: true});
-  await assert.rejects(f.render({}), /404/);
-  assert.equal((await f.calendar()).status, 404);
-  f.publishDraft();
-  const page = await f.render({});
-  assert.equal(page.type, 'arrival');
-  assert.equal(page.props.liveReminderEnabled, true);
-  assert.equal((await f.calendar()).status, 200);
-  assert.equal(f.reads(), 0);
-  assert.equal(f.authReads(), 0);
-});
-
-test('anonymous preset never reads member settings and saved draft requires marketing access first', async () => {
-  const f = fixture({reminder: true});
-  const publicPage = await f.render({});
-  assert.equal(publicPage.type, 'arrival');
-  assert.equal(f.reads(), 0);
-  assert.equal(f.authReads(), 0);
-  assert.equal(publicPage.props.liveReminderEnabled, true);
+test('event drafts remain private with no applicant intake in operator preview', async () => {
+  const f = fixture();
+  assert.deepEqual(f.metadata.robots, {index: false, follow: false});
+  assert.equal(f.metadata.openGraph, undefined);
   assert.notEqual((await f.render({event: 'test-event'})).type, 'arrival');
   assert.equal(f.reads(), 0);
   f.allow();
@@ -105,72 +85,6 @@ test('anonymous preset never reads member settings and saved draft requires mark
   assert.equal(result.props.liveReminderEnabled, undefined);
   assert.equal(JSON.stringify(result).includes('구매자 전용 공지'), false);
   assert.equal(f.reads(), 1);
-  assert.equal(f.publicReads(), 1);
-});
-
-test('fixed DEV visitor and calendar use the same published snapshot through later draft edits', async () => {
-  const f = fixture({VERCEL_ENV: 'production', NEXT_PUBLIC_APP_ENV: 'development'});
-  const assertPublic = async (config) => {
-    const page = await f.render({});
-    assert.deepEqual(page.props.config, config);
-    const calendar = await f.calendar();
-    assert.equal(calendar.status, 200);
-    assert.equal(calendar.headers.get('Content-Type'), 'text/calendar; charset=utf-8');
-    assert.equal(calendar.headers.get('Content-Disposition'), 'inline; filename="moonshot-test.ics"');
-    assert.equal(calendar.headers.get('Cache-Control'), 'private, no-store');
-    assert.equal(await calendar.text(), `SUMMARY:${config.liveTitle}`);
-  };
-  const firstDraft = {...f.draft(), liveTitle: '검수용 변경 일정 안내'};
-  f.saveDraft(firstDraft);
-  await assertPublic(defaultArrival);
-
-  f.publishDraft();
-  await assertPublic(firstDraft);
-  f.saveDraft({...firstDraft, liveTitle: '다음 검수용 초안'});
-  await assertPublic(firstDraft);
-  assert.equal(f.reads(), 0);
-  assert.equal(f.authReads(), 0);
-
-  f.allow();
-  const preview = await f.render({event: 'test-event'});
-  assert.equal(preview.props.config.liveTitle, '다음 검수용 초안');
-});
-
-test('branch preview uses the preset without reading a fixed DEV publication', async () => {
-  const f = fixture({VERCEL_ENV: 'preview', NEXT_PUBLIC_APP_ENV: 'development'});
-  f.publishDraft();
-  assert.deepEqual((await f.render({})).props.config, defaultArrival);
-  assert.equal(await (await f.calendar()).text(), `SUMMARY:${defaultArrival.liveTitle}`);
-  assert.equal(f.publicReads(), 0);
-});
-
-test('sharing metadata follows the published visitor copy; a saved draft cannot reach the public or preview metadata', async () => {
-  const f = fixture({VERCEL_ENV: 'production', NEXT_PUBLIC_APP_ENV: 'production'});
-  const draft = {...f.draft(), title: 'AI 직원과\n함께 일하기', description: '문샷을 먼저 둘러보고\n무료 라이브를 준비하세요.'};
-  f.saveDraft(draft);
-  assert.equal((await f.metadata({})).openGraph, undefined);
-
-  f.publishDraft();
-  f.saveDraft({...draft, title: '편집 중인 제목', description: '편집 중인 설명'});
-  const publicMeta = await f.metadata({utm_source: 'kakao'});
-  assert.equal(publicMeta.title, 'AI 직원과 함께 일하기');
-  assert.equal(publicMeta.description, '문샷을 먼저 둘러보고 무료 라이브를 준비하세요.');
-  assert.deepEqual(publicMeta.openGraph, {
-    title: publicMeta.title, description: publicMeta.description, siteName: '브랜디에듀', locale: 'ko_KR', type: 'website',
-  });
-  const publicReads = f.publicReads();
-  const previewMeta = await f.metadata({event: 'test-event'});
-  assert.equal(previewMeta.openGraph, undefined);
-  assert.deepEqual(previewMeta.robots, {index: false, follow: false});
-  assert.doesNotMatch(JSON.stringify(previewMeta), /편집 중인/);
-  assert.equal(f.publicReads(), publicReads);
-  assert.equal(f.reads(), 0);
-  assert.equal(f.authReads(), 0);
-
-  const preview = fixture({VERCEL_ENV: 'preview', NEXT_PUBLIC_APP_ENV: 'development'});
-  preview.publishDraft();
-  assert.equal((await preview.metadata({})).openGraph.title, defaultArrival.title);
-  assert.equal(preview.publicReads(), 0);
 });
 
 test('private preview rejects a stale revision and accepts the matching saved revision', async () => {
@@ -194,5 +108,4 @@ test('malformed and repeated event parameters do not query stored content', asyn
   }
   assert.equal(f.reads(), 0);
   assert.equal(f.authReads(), 0);
-  assert.equal(f.publicReads(), 0);
 });

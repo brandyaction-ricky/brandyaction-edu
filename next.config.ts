@@ -9,6 +9,18 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "qitqxizuwmmlhlcgsrqe.supabase.co", pathname: "/storage/v1/object/public/course-assets/**" },
     ],
   },
+  // Keep saved webinar previews behind their existing operator check.
+  async rewrites() {
+    return {
+      beforeFiles: [{
+        source: '/experience/moonshot',
+        has: [{type: 'query', key: 'event', value: '.*'}],
+        destination: '/experience/moonshot/preview',
+      }],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     return [{ source: "/edu-push-sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }, {
       source: "/:path*",

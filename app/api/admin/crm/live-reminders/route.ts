@@ -1,4 +1,4 @@
-import { arrivalLiveReminderEnabled, liveReminderPreview, readArrivalLiveReminders } from '@/features/campus/arrival/live-reminder-server';
+import { arrivalLiveReminderEnabled, arrivalLiveReminderReady, liveReminderPreview, readArrivalLiveReminders } from '@/features/campus/arrival/live-reminder-server';
 import { readArrivalReminderDeliverySummary } from '@/features/campus/arrival/live-reminder-delivery';
 import { getOperatorUser } from '@/lib/operator-permissions';
 
@@ -13,6 +13,7 @@ export async function GET() {
     const [{ count, latest }, delivery] = await Promise.all([readArrivalLiveReminders(), readArrivalReminderDeliverySummary()]);
     return Response.json({
       count,
+      configured: arrivalLiveReminderReady(),
       preview: liveReminderPreview,
       delivery,
       latest: latest.slice(0, 50).map(({ maskedPhone, consentedAt }) => ({

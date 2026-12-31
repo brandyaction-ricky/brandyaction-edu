@@ -1,7 +1,7 @@
 import {createHmac, randomBytes, randomUUID} from 'node:crypto';
 import {loadSmsSettings} from '@/lib/crm-sms-settings';
 import {createAdminClient} from '@/lib/supabase/admin';
-import {arrivalLiveReminderConsentVersion, arrivalLiveReminderRetentionAt} from './live-reminder-consent';
+import {arrivalLiveReminderConsentVersion, arrivalLiveReminderRetentionAt, reminderPurgeConfigured} from './live-reminder-consent';
 import {
   arrivalLiveReminderEvent, arrivalLiveReminderProduction, liveReminderPreview,
 } from './live-reminder-server';
@@ -13,21 +13,19 @@ const start = Date.parse(liveReminderPreview.liveStartsAt);
 const sendAt = Date.parse(liveReminderPreview.proposedSendAt);
 // The final cron invocation includes consent submitted just before the live.
 const sendUntil = start + 60_000;
-const receiptWindowEnd = Date.parse('2026-12-08T01:00:00+09:00');
+const receiptWindowEnd = start + 4 * 60 * 60_000;
 const retentionDeadline = Date.parse(arrivalLiveReminderRetentionAt);
 const {id: eventId} = arrivalLiveReminderEvent;
 const solapiOrigin = 'https://api.solapi.com';
 const groupId = /^G4V[A-Za-z0-9]{29}$/;
 
 function purgeAt(env = process.env) {
-  const date = env.EDU_CAMPUS_ARRIVAL_REMINDER_PURGE_AT || '';
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/.test(date)) return NaN;
-  const time = Date.parse(date);
-  return time === retentionDeadline ? time : NaN;
+  return reminderPurgeConfigured(env.EDU_CAMPUS_ARRIVAL_REMINDER_PURGE_AT) ? retentionDeadline : NaN;
 }
 
 function sendEnabled(env = process.env) {
-  return env.EDU_CAMPUS_ARRIVAL_REMINDER_SEND_ENABLED === 'true'
+  return liveReminderPreview.automaticDelivery === true
+    && env.EDU_CAMPUS_ARRIVAL_REMINDER_SEND_ENABLED === 'true'
     && env.CRM_DELIVERY_ENABLED === 'true' && env.CRM_CRON_ENABLED !== 'false';
 }
 
@@ -127,8 +125,7 @@ export async function runArrivalLiveReminderDelivery(now: () => number = Date.no
   if (!recoverPurge && new Date(started).getUTCFullYear() !== new Date(start).getUTCFullYear()) return {state: 'disabled'};
   const deleteAt = purgeAt();
   if (!Number.isFinite(deleteAt)) {
-    if (sendEnabled()) throw Error('Live reminder deletion time is not configured');
-    return {state: 'disabled'};
+    throw Error('Live reminder deletion time is not configured');
   }
   // Deletion runs even when sending is stopped or the provider is unavailable.
   if (started >= deleteAt) {

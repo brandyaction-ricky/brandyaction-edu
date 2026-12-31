@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/edu-live-7-1231": false,
       "codex/edu-curriculum-confirm-1225": false,
       "codex/edu-journey-1225": false,
       "codex/edu-bank-1229": false,
@@ -206,7 +207,7 @@
     },
     {
       "path": "/api/cron/moonshot-live-reminder",
-      "schedule": "* 11-15 7,10 12 *"
+      "schedule": "0,5,15,30 15 19 1 *"
     }
   ]
 }

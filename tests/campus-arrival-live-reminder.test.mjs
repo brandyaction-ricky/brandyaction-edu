@@ -16,7 +16,7 @@ async function loadModule(path, mocks) {
   return exports;
 }
 
-const event = {id:'moonshot-live-20261207', startsAt:'2026-12-07T21:00:00+09:00'};
+const event = {id:'moonshot-live-20270119', startsAt:'2027-01-19T21:00:00+09:00'};
 const dev = {
   VERCEL_ENV:'preview', NEXT_PUBLIC_APP_ENV:'development',
   EDU_CAMPUS_ARRIVAL_REMINDERS_ENABLED:'1',
@@ -36,7 +36,6 @@ const recipients = [
   {event_id:event.id,consent_version:1,phone:'01000000044',consented_at:'2026-11-19T05:14:00Z'},
 ];
 const reminder = await loadModule('features/campus/arrival/live-reminder-server.ts', {
-  './config': {DEFAULT_ARRIVAL:{startsAt:event.startsAt},arrivalLiveEvent:() => event},
   [consentPath]: consent,
   '@/lib/supabase/admin': {createAdminClient:() => ({
     rpc(name, args) {
@@ -80,7 +79,7 @@ test('CRM previews only this live event’s one-time consent and shows the plann
     count:1,
     latest:[{maskedPhone:'010-****-0042',consentedAt:recipients[0].consented_at}],
   });
-  assert.equal(reminder.liveReminderPreview.proposedSendAt, '2026-12-07T11:30:00.000Z');
+  assert.equal(reminder.liveReminderPreview.proposedSendAt, '2027-01-19T11:00:00.000Z');
   assert.equal(reminder.liveReminderPreview.liveStartsAt, event.startsAt);
   assert.match(reminder.liveReminderPreview.message, /오후 9시.*문샷 무료 라이브/);
   assert.match(reminder.liveReminderPreview.message, /카카오톡방 공지/);
@@ -91,6 +90,13 @@ test('reminders run on the DEV database anywhere and on production only with the
   assert.equal(reminder.arrivalLiveReminderEnabled({...dev, VERCEL_ENV:'production'}), true);
   const production = {VERCEL_ENV:'production', NEXT_PUBLIC_APP_ENV:'production', NEXT_PUBLIC_SUPABASE_URL:'https://qitqxizuwmmlhlcgsrqe.supabase.co/', SUPABASE_SERVICE_ROLE_KEY:'unit-test-placeholder'};
   assert.equal(reminder.arrivalLiveReminderEnabled(production), true);
+  const armed = {...production, CRON_SECRET:'test', EDU_CAMPUS_ARRIVAL_REMINDER_PURGE_AT:'2027-01-20T00:00:00+09:00'};
+  assert.equal(reminder.arrivalLiveReminderReady(armed), true);
+  assert.equal(reminder.arrivalLiveReminderReady({...armed,CRON_SECRET:''}), false);
+  assert.equal(reminder.arrivalLiveReminderReady({...armed,EDU_CAMPUS_ARRIVAL_REMINDER_PURGE_AT:'2026-12-10T23:59:00+09:00'}), false);
+  assert.equal(reminder.arrivalLiveReminderReady(dev), true);
+  assert.equal(reminder.liveReminderPreview.automaticDelivery, false);
+  assert.equal(consentVersion, 3);
   for (const [base, name, value] of [
     [dev, 'SUPABASE_SERVICE_ROLE_KEY', ''],
     [dev, 'NEXT_PUBLIC_SUPABASE_URL', 'https://qitqxizuwmmlhlcgsrqe.supabase.co'],
@@ -106,11 +112,12 @@ test('reminders run on the DEV database anywhere and on production only with the
 const body = await loadModule('features/campus/space/body.ts', {
   '../snapshot':{campusError: (status,message) => {throw Object.assign(Error(message), {status});}},
 });
-let enabled = true, open = true, fail = false;
+let enabled = true, ready = true, open = true, fail = false;
 const route = await loadModule('app/api/campus/arrival/live-reminder/route.ts', {
   [consentImport]: consent,
   '@/features/campus/arrival/live-reminder-server': {
     ...reminder,
+    arrivalLiveReminderReady:() => ready,
     arrivalLiveReminderEnabled:() => enabled,
     arrivalLiveReminderOpen:() => open,
     registerArrivalLiveReminder:phone => {
@@ -139,11 +146,14 @@ test('endpoint requires same-origin, a bounded submission, valid phone and curre
     {...national,phone:'call 01000000042'}, {...national,phone:'02-000-1234'},
     {...national,phone:'0'.repeat(260)}, {...national,event_id:'other-event'},
   ]) assert.equal((await route.POST(request(input))).status, 400);
-  for (const stale of [undefined, 1, String(consentVersion)]) {
+  for (const stale of [undefined, 1, 2, String(consentVersion)]) {
     const response = await route.POST(request({...national,consentVersion:stale}));
     assert.equal(response.status, 409);
     assert.deepEqual(await response.json(), {error:'refresh'});
   }
+  ready = false;
+  assert.equal((await route.POST(request(national))).status, 503);
+  ready = true;
   assert.equal(stores.length, 0);
   fail = true;
   const unavailable = await route.POST(request(national));

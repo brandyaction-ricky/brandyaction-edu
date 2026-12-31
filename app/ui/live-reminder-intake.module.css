@@ -30,19 +30,3 @@
   margin: 4px 0 0;
   font-weight: 600;
 }
-
-.message {
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: var(--adm-bg, #f5f6f8);
-}
-
-.message h3 {
-  margin: 0 0 6px;
-}
-
-.message p {
-  margin: 0;
-  line-height: 1.65;
-  white-space: pre-line;
-}

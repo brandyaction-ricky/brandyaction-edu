@@ -1,15 +1,16 @@
 import {createAdminClient} from '@/lib/supabase/admin';
-import {arrivalLiveEvent, DEFAULT_ARRIVAL} from './config';
-import {arrivalLiveReminderConsentVersion} from './live-reminder-consent';
+import {arrivalLiveReminderConsentVersion, arrivalLiveReminderEvent, reminderPurgeConfigured} from './live-reminder-consent';
 
 const reminderTable = 'edu_campus_arrival_live_reminders';
-export const arrivalLiveReminderEvent = arrivalLiveEvent(DEFAULT_ARRIVAL);
+export {arrivalLiveReminderEvent};
 const devDatabaseUrl = 'https://vjmjhaidlqkmascdjocw.supabase.co';
 const productionDatabaseUrl = 'https://qitqxizuwmmlhlcgsrqe.supabase.co';
 
 export const liveReminderPreview = {
-  proposedSendAt: new Date(Date.parse(DEFAULT_ARRIVAL.startsAt) - 30 * 60_000).toISOString(),
-  liveStartsAt: DEFAULT_ARRIVAL.startsAt,
+  // Staff send both notices in SOLAPI. A stale automatic-send switch must not send another one.
+  automaticDelivery: false,
+  proposedSendAt: new Date(Date.parse(arrivalLiveReminderEvent.startsAt) - 60 * 60_000).toISOString(),
+  liveStartsAt: arrivalLiveReminderEvent.startsAt,
   message: '[브랜디액션] 오늘 오후 9시 문샷 무료 라이브가 시작됩니다.\n참여 링크는 카카오톡방 공지에서 확인해 주세요.',
 };
 
@@ -26,8 +27,13 @@ export function arrivalLiveReminderEnabled(env = process.env) {
     && env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, '') === devDatabaseUrl);
 }
 
+export function arrivalLiveReminderReady(env = process.env) {
+  return !arrivalLiveReminderProduction(env) || Boolean(env.CRON_SECRET?.trim()
+    && reminderPurgeConfigured(env.EDU_CAMPUS_ARRIVAL_REMINDER_PURGE_AT));
+}
+
 export function arrivalLiveReminderOpen(now = Date.now()) {
-  return arrivalLiveReminderEvent.startsAt !== null && now < Date.parse(arrivalLiveReminderEvent.startsAt);
+  return now < Date.parse(arrivalLiveReminderEvent.startsAt);
 }
 
 export function normalizeArrivalReminderPhone(value: unknown): string | null {
