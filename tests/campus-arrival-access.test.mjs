@@ -29,6 +29,11 @@ test('anonymous applicants see the approved page with no operator, member or pub
   assert.match(html, /property="og:title" content="신청자 전용 무료 자료 3종"/);
   assert.equal(html.match(/data-open="m[123]"/g).length, 3);
   assert.equal(html.match(/data-open="pw"/g).length, 2);
+  const video = html.match(/<div [^>]*id="sheet-v1"[^>]*>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/)?.[0] ?? '';
+  assert.match(video, /role="dialog" aria-modal="true" aria-labelledby="vdT"[^>]*hidden>/);
+  assert.equal(video.match(/href="https:\/\/www\.youtube\.com\/watch\?v=WxcgM0hsF24" target="_blank" rel="noopener noreferrer"/g)?.length, 2);
+  assert.match(video, /data-close>무료 자료 먼저 보기/);
+  assert.doesNotMatch(video, /<iframe|autoplay/);
   assert.match(html, /data-endpoint="\/api\/campus\/arrival\/live-reminder" data-consent-version="3"/);
   assert.match(html, /2027년 1월 20일 0시/);
   assert.match(html, /dates=20270119T120000Z\/20270119T140000Z/);
