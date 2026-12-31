@@ -59,7 +59,7 @@ test('retention form scopes cohort and elapsed days, only offers Alimtalk and st
 test('live reminder intake shows the two manual sends and keeps phone numbers masked', async ({page}) => {
   let configured = true;
   await page.route('**/api/admin/crm/live-reminders', route => route.fulfill({json:{
-    count:1, configured, latest:[{maskedPhone:'010-****-0042',consentedAt:'2027-01-10T02:00:00Z'}],
+    count:1, configured, canExport:false, latest:[{maskedPhone:'010-****-0042',consentedAt:'2027-01-10T02:00:00Z'}],
     preview:{proposedSendAt:'2027-01-19T11:00:00Z',liveStartsAt:'2027-01-19T12:00:00Z',automaticDelivery:false},
     delivery:configured ? {purgeAt:'2027-01-19T15:00:00Z', cleanup:null} : null,
   }}));
@@ -74,4 +74,35 @@ test('live reminder intake shows the two manual sends and keeps phone numbers ma
   configured = false;
   await box.getByRole('button',{name:'새로 불러오기'}).click();
   await expect(box).toContainText('신청을 받지 않고 있습니다');
+});
+
+test('7th-cohort deep link opens the full export without exposing raw numbers on screen',async({page})=>{
+  const box=page.locator('#moonshot-live-reminder');
+  const button=box.getByRole('button',{name:'엑셀 다운로드'});
+  let blocked=false, exports=0;
+  await page.route('**/api/admin/crm/live-reminders', route=>route.fulfill({json:{
+    configured:true, canExport:true, expired:false, count:1251, latest:[{maskedPhone:'010-****-0042',consentedAt:'2027-01-10T02:00:00Z'}],
+    preview:{proposedSendAt:'2027-01-19T11:00:00Z',liveStartsAt:'2027-01-19T12:00:00Z'},
+    delivery:{purgeAt:'2027-01-19T15:00:00Z',cleanup:null},
+  }}));
+  await page.route('**/api/admin/crm/live-reminders/export',route=>{
+    expect(route.request().method()).toBe('POST');
+    exports++;
+    return blocked?route.fulfill({status:410}):route.fulfill({
+      headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','X-Recipient-Count':'1251'},body:'mock'});
+  });
+  await page.goto('/marketing-qa-test?section=campaigns#moonshot-live-reminder');
+  await expect(button).toBeVisible();
+  await expect(box).toContainText('직접 발송한 뒤');
+  await expect(box).not.toContainText('01000000042');
+  expect(await box.evaluate(el=>el.scrollWidth <= el.clientWidth+1)).toBe(true);
+  expect(exports).toBe(0);
+  const wait=page.waitForEvent('download');
+  await button.click();
+  expect((await wait).suggestedFilename()).toBe('moonshot-7-20270119-solapi.xlsx');
+  await expect(box.getByRole('status')).toContainText('1,251명');
+  blocked=true;
+  await button.click();
+  await expect(box.getByRole('status')).toContainText('보관 기한');
+  expect(exports).toBe(2);
 });

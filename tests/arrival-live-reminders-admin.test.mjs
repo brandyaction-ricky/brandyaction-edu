@@ -7,10 +7,11 @@ const source = readFileSync(new URL('../app/api/admin/crm/live-reminders/route.t
 const compiled = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText;
 const preview = {automaticDelivery:false,proposedSendAt:'2027-01-19T11:00:00.000Z',liveStartsAt:'2027-01-19T21:00:00+09:00',message:'안내 문자 초안'};
 
-function loadRoute({enabled = true, authorised = true, read, readDelivery = async () => null}) {
+function loadRoute({enabled = true, authorised = true, members = false, read, readDelivery = async () => null}) {
   const permissions = [];
   const exports = {};
   const dependencies = {
+    '@/features/campus/arrival/live-reminder-consent': {arrivalLiveReminderRetentionAt:'2099-01-01T00:00:00Z'},
     '@/features/campus/arrival/live-reminder-server': {
       arrivalLiveReminderEnabled: () => enabled,
       arrivalLiveReminderReady: () => true,
@@ -21,7 +22,7 @@ function loadRoute({enabled = true, authorised = true, read, readDelivery = asyn
     '@/lib/operator-permissions': {
       getOperatorUser: async scope => {
         permissions.push(scope);
-        return authorised ? {id: 'marketing-staff'} : null;
+        return authorised ? {id: 'marketing-staff', permissions:{members}} : null;
       },
     },
   };
@@ -64,6 +65,7 @@ test('live reminder CRM reports the total and at most 50 recent masked entries',
   const result = JSON.parse(text);
   assert.equal(result.count, 54);
   assert.equal(result.configured, true);
+  assert.equal(result.canExport, false);
   assert.deepEqual(result.preview, preview);
   assert.equal(result.latest.length, 50);
   assert.deepEqual(result.latest[0], {maskedPhone: '010-****-3344', consentedAt});
@@ -76,4 +78,14 @@ test('live reminder CRM hides upstream read errors', async () => {
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   assert.doesNotMatch(await response.text(), /private upstream data/);
+});
+
+test('only staff with both scopes can download and an already purged event returns no contacts', async () => {
+  const route = loadRoute({members:true,read:async()=>({count:1,latest:[{maskedPhone:'010-****-0042'}]}),
+    readDelivery:async()=>({cleanup:{purged_at:'2027-01-20T00:00:02+09:00'}})});
+  const res = await (await route.GET()).json();
+  assert.equal(res.canExport, true);
+  assert.equal(res.expired, true);
+  assert.deepEqual(res.latest, []);
+  assert.equal(res.count, 0);
 });
