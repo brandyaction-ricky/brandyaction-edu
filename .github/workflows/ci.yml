@@ -36,7 +36,21 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
-          if [ "$HEAD_REF" = "codex/edu-live-7-1231" ]; then
+          if [ "$HEAD_REF" = "codex/edu-7-intro-video-1231" ]; then
+            # OS 11b0b387. Only the reviewed intro, its regression tests and preview isolation.
+            expected_main=545aa61da586e8ec169a049202e5ededb20366c1
+            intro_patch=1e47e03a884ad30c7144b1bcc6f63fe679a970fe
+            jq -e --arg repo "$GITHUB_REPOSITORY" '.pull_request.head.repo.full_name == $repo and .pull_request.base.ref == "main"' "$GITHUB_EVENT_PATH" >/dev/null
+            test "$(git rev-parse HEAD^1)" = "$expected_main"
+            test "$(git show -s --format=%P HEAD^2)" = "$intro_patch"
+            test "$(git show -s --format=%P "$intro_patch")" = "$expected_main"
+            git diff --exit-code HEAD^2 HEAD
+            test "$(git diff --name-only "$intro_patch" HEAD)" = ".github/workflows/ci.yml"
+            test "$(git diff --name-only "$expected_main" "$intro_patch")" = "$(printf '%s\n' app/experience/moonshot/applicants.html tests/arrival-fixture/applicants-qa.mjs tests/campus-arrival-access.test.mjs vercel.json)"
+            diff -u <(git show "$expected_main:vercel.json" | jq -S --arg branch "$HEAD_REF" '.git.deploymentEnabled[$branch] = false') <(git show "$intro_patch:vercel.json" | jq -S .)
+            echo "Verified the 7th applicant video, unchanged booking schedule and isolated preview."
+            exit 0
+          elif [ "$HEAD_REF" = "codex/edu-live-7-1231" ]; then
             # Pin this review to the January applicant page, deletion schedule and scoped export.
             expected_main=49365d0c4ab1de59581fe729137128e700cd78e2
             applicant_patch=557cecb2667e7465ffa611b60524c0d8001b3fae

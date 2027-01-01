@@ -239,6 +239,14 @@ html.sheet-on,html.sheet-on body{overflow:hidden}
 .pw-m{margin-top:6px;font-size:12px;line-height:1.5;color:#6f6c66;text-wrap:balance}
 .pw-rm{display:flex;align-items:center;justify-content:center;gap:6px;min-height:54px;border-top:1px solid var(--line-lt);font-size:15.5px;font-weight:800;color:var(--acc-deep)}
 .pw-rm svg{width:18px;height:18px}
+.vd-in{position:relative;width:100%;max-width:400px;margin:auto;border-radius:var(--r);overflow:hidden;background:var(--acc-ink);color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.5);animation:shUp .3s cubic-bezier(.2,0,0,1)}
+.vd-hd{padding:20px 52px 16px 20px}
+.vd-k{font-size:13.5px;font-weight:800;color:var(--acc-soft)}
+.vd-t{margin-top:5px;font-size:21px;font-weight:800;line-height:1.32;letter-spacing:-.04em}
+.vd-a{position:relative;display:block;background:#000}
+.vd-a img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.vd-b{padding:16px 16px 8px}
+.vd-s{display:block;width:100%;text-align:center;min-height:50px;margin-top:4px;color:rgba(255,255,255,.74);font-size:15px;font-weight:700}
 
 /* ----- 자료 창: 결과 예시 ----- */
 .sh-hero .btn{margin-top:22px}
@@ -644,6 +652,24 @@ html.sheet-on,html.sheet-on body{overflow:hidden}
   </div>
 </div>
 
+<!-- ===== 여는 순간 먼저 뜨는 영상 창 =====
+     주소에 자료 바로가기(#m1, ?d=1 등)나 #remind, #pw 가 없고 라이브 시작 전이면 페이지를 열 때 한 번 뜹니다.
+     영상을 바꾸려면 아래 주소 두 군데와 제목, 길이를 고칩니다. 썸네일은 아래 영상 묶음에 있는 같은 영상의 그림을 그대로 씁니다. -->
+<div class="sheet pw vd" id="sheet-v1" role="dialog" aria-modal="true" aria-labelledby="vdT" tabindex="-1" hidden>
+  <div class="vd-in">
+    <div class="vd-hd">
+      <p class="vd-k">무료 강의 전에 먼저 보세요</p>
+      <h3 class="vd-t" id="vdT">평범한 자영업자가<br>매출 10배 오르는 과정</h3>
+    </div>
+    <button type="button" class="pw-x" data-close aria-label="닫기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <a class="vd-a" id="vdA" href="https://www.youtube.com/watch?v=WxcgM0hsF24" target="_blank" rel="noopener noreferrer" data-yt="WxcgM0hsF24" aria-label="영상 보기"><img id="vdImg" alt="" width="640" height="360"><span class="yt-d">15:33</span></a>
+    <div class="vd-b">
+      <a class="btn" id="vdBtn" href="https://www.youtube.com/watch?v=WxcgM0hsF24" target="_blank" rel="noopener noreferrer">영상 보기</a>
+      <button type="button" class="vd-s" data-close>무료 자료 먼저 보기</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===== 라이브 특전 비밀번호 창 =====
      특전 카드(button.mt.sp)를 누르면 뜹니다. 주소 끝에 #pw 를 붙여도 바로 뜹니다.
      개발 메모
@@ -992,6 +1018,7 @@ function tick(){
     if(state)state.hidden=true;
   }else{
     var live=now<LIVE_END;
+    if(cur==='v1')show(null);  /* 열어 둔 영상 안내만 닫고 자료·특전 창은 유지합니다. */
     root.classList.add('live-on');
     setText($('cdTop'),live?'지금 라이브 중':'라이브 종료');
     setText($('dockD'),live?'LIVE':'종료');
@@ -1026,7 +1053,7 @@ tick();setInterval(tick,1000);
 })();
 
 /* ========== 3. 자료 창 ========== */
-var sheets={m1:$('sheet-m1'),m2:$('sheet-m2'),m3:$('sheet-m3'),pw:$('sheet-pw')},cur=null,opener=null,pushed=false,onShow=null,closeT=0,afterClose=null;
+var sheets={m1:$('sheet-m1'),m2:$('sheet-m2'),m3:$('sheet-m3'),pw:$('sheet-pw'),v1:$('sheet-v1')},cur=null,opener=null,pushed=false,onShow=null,closeT=0,afterClose=null;
 function cardOf(id){return d.querySelector('.mt[data-open="'+id+'"]')}
 function isLocked(id){var c=cardOf(id),at=c&&c.getAttribute('data-open-at');return !!(at&&Date.now()<Date.parse(at))}
 function show(id){
@@ -1050,7 +1077,7 @@ function show(id){
     if(afterClose){var go=afterClose;afterClose=null;setTimeout(go,60)}
   }
 }
-function hashId(){var h=(location.hash||'').slice(1);return sheets[h]?h:null}
+function hashId(){var h=(location.hash||'').slice(1);return /^(?:m[123]|pw)$/.test(h)?h:null}
 function cleanUrl(){
   var q='';
   try{var sp=new URLSearchParams(location.search);sp.delete('d');q=sp.toString();if(q)q='?'+q}catch(e){}
@@ -1123,7 +1150,13 @@ all('.mt[data-open-at]').forEach(function(c){
   var q=null;try{q=new URLSearchParams(location.search).get('d')}catch(e){}
   var map={'1':'m1','2':'m2','3':'m3',m1:'m1',m2:'m2',m3:'m3'};
   var first=hashId()||map[q]||null;
-  if(first)show(first);
+  var h=(location.hash||'').slice(1),a=$('vdA'),im=$('vdImg');
+  var from=a&&d.querySelector('.yt-c[href*="'+a.getAttribute('data-yt')+'"] img');
+  if(from&&im)im.src=from.src;
+  if(first){show(first);return}
+  /* 바로가기 없이 연 경우: 라이브 시작 전이면 영상 창을 먼저 띄웁니다. 주소는 바꾸지 않습니다. */
+  if(!a||h||Date.now()>=LIVE_START)return;
+  show('v1');
 })();
 
 /* ========== 4. 자료: 내 상품을 넣어 요청문 만들기 ==========

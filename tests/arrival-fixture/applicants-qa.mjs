@@ -39,6 +39,33 @@ async function inspect(browserType, width, height) {
     });
     await expect(page.locator('a.yt-c')).toHaveCount(4);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const video = page.locator('#sheet-v1');
+    const youtube = 'https://www.youtube.com/watch?v=WxcgM0hsF24';
+    const checkIntro = async () => {
+      await expect(video).toBeVisible();
+      await expect(page.locator('#vdImg')).toHaveJSProperty('complete', true);
+      expect(await page.locator('#vdImg').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+      expect(await video.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+      expect(new URL(page.url()).hash).toBe('');
+    };
+    await checkIntro();
+    await snap('video');
+    if (width===390 || width===1280) {
+      // Exercise both links in a real new tab without visiting YouTube in automated QA.
+      await page.context().route('https://www.youtube.com/**', r=>r.fulfill({contentType:'text/html', body:'<title>video</title>'}));
+      for (const selector of ['#vdA', '#vdBtn']) {
+        const link = page.locator(selector);
+        await expect(link).toHaveAttribute('href',youtube);
+        const [tab] = await Promise.all([page.waitForEvent('popup'), mobile ? link.tap() : link.click()]);
+        await tab.waitForURL(youtube);
+        expect(await tab.evaluate(()=>window.opener===null)).toBe(true);
+        await tab.close();
+      }
+    }
+    const skip = video.getByRole('button',{name:'무료 자료 먼저 보기'});
+    if (mobile) await skip.tap(); else await skip.click();
+    await expect(video).toBeHidden();
+    expect(page.url()).toBe(base.href+'?utm_source=kakao');
     await snap('intro');
     for (let i=1; i<=3; i++) {
       const sheet = page.locator('#sheet-m'+i);
@@ -93,18 +120,54 @@ async function inspect(browserType, width, height) {
       for(const [result,message] of [[409,'새로고침'],[410,'마감']]){
         status=result;
         await page.goto(base.href+'?test='+result+'#remind',{waitUntil:'domcontentloaded'});
+        await expect(video).toBeHidden();
         await page.fill('#rmPhone','01000000042');
         await page.check('#rmConsent');
         await page.click('#rmBtn');
         await expect(page.locator('#rmErr')).toContainText(message);
       }
       for(const [suffix,id] of [['?d=1','m1'],['?d=2','m2'],['?d=3','m3'],['#m1','m1'],['#m2','m2'],['#m3','m3'],['#pw','pw']]){
+        // Use a new document for each deep link, including fragment-only links.
+        await page.goto('about:blank');
         await page.goto(base.href+suffix,{waitUntil:'domcontentloaded'});
+        await expect(video).toBeHidden();
         await expect(page.locator('#sheet-'+id)).toBeVisible();
       }
-      await page.clock.setFixedTime(new Date('2027-01-19T21:00:00+09:00'));
+      await page.goto(base.href+'#remind',{waitUntil:'domcontentloaded'});
+      await expect(video).toBeHidden();
+      await expect(page.locator('#rmPhone')).toBeVisible();
+      await page.clock.setFixedTime(new Date('2027-01-19T20:59:59+09:00'));
+      for (const method of ['x','backdrop','escape']) {
+        await page.goto('about:blank');
+        await page.goto(base.href,{waitUntil:'domcontentloaded'});
+        await checkIntro();
+        if(method==='escape') await page.keyboard.press('Escape');
+        if(method==='x') await video.getByRole('button',{name:'닫기'}).click();
+        if(method==='backdrop') {
+          if(mobile) await page.touchscreen.tap(4,4); else await page.mouse.click(4,4);
+        }
+        await expect(video).toBeHidden();
+        expect(page.url()).toBe(base.href);
+      }
+      const before = new Date('2027-01-19T20:59:59+09:00');
+      const start = new Date('2027-01-19T21:00:00+09:00');
+      await page.reload({waitUntil:'domcontentloaded'});
+      await checkIntro();
+      await page.clock.setFixedTime(start);
+      await expect(video).toBeHidden();
+      await expect(page.locator('#liveState')).toBeVisible();
       await page.reload({waitUntil:'domcontentloaded'});
       await expect(page.locator('#rmBtn')).toBeHidden();
+      await expect(video).toBeHidden();
+      await page.goto(base.href+'?test=late#v1',{waitUntil:'domcontentloaded'});
+      await expect(video).toBeHidden();
+      await page.clock.setFixedTime(before);
+      await page.goto(base.href+'?d=1',{waitUntil:'domcontentloaded'});
+      await expect(page.locator('#sheet-m1')).toBeVisible();
+      await page.clock.setFixedTime(start);
+      await expect(page.locator('html')).toHaveClass(/live-on/);
+      await expect(page.locator('#sheet-m1')).toBeVisible();
+      await page.goto(base.href+'#pw',{waitUntil:'domcontentloaded'});
       await page.fill('#pwCode',await page.locator('#pwForm').getAttribute('data-code'));
       await page.click('#pwBtn');
       await expect(page.locator('#pwErr')).toContainText('비밀번호가 맞습니다');

@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "codex/edu-7-intro-video-1231": false,
       "codex/edu-live-7-1231": false,
       "codex/n6-54-reader-1228": false,
       "codex/edu-curriculum-confirm-1225": false,
